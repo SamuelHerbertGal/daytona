@@ -11,6 +11,8 @@ const CARS = [
   { id: 'lambo', name: 'Lamborghini Aventador SVJ', price: 90000, top: 98, acc: 1.45, grip: 1.2, hp: 115, blurb: 'A V12 with wings.', paint: 0xe6ee08, colors: [0xe6ee08, 0xe86a00, 0x2f9e2a, 0x9c7a5a] },
   { id: 'bugatti', name: 'Bugatti Chiron', price: 140000, top: 102, acc: 1.6, grip: 1.22, hp: 130, blurb: '1,500 hp. The final boss of cars.', paint: 0x1784dc, colors: [0x1784dc, 0x16181c, 0xb01020, 0xe8e8e8] },
 ];
+const FLOATS = { tide: 1 }; // cars that can drive on water
+const KITS = {}; // extra bodywork, filled in by unlocks.js
 const SHAPES = {
   maxima: {
     L: 4.9, zf: .2, zr: .768, r: .345, tw: .235, arch: .39, end: [.62, .4], n: 2.5, rake: [.16, .1], tuck: [.1, .06], track: .8,
@@ -328,16 +330,16 @@ function carTrim(id, S, C) {
 const _models = {};
 function carModel(id) {
   if (_models[id]) return _models[id];
-  const S = SHAPES[id], { g, C } = bodyGeometry(S); S.num = lerp(C.yb(.5), C.ys(.5), .55);
-  return _models[id] = { S, C, body: g, atlas: carAtlas(id, S, C), wheel: wheelGeometry(S), trim: carTrim(id, S, C) };
+  const S = SHAPES[id], as = S.base || id, { g, C } = bodyGeometry(S), kit = KITS[id] && new Geo(); if (kit) KITS[id](kit, S); S.num = lerp(C.yb(.5), C.ys(.5), .55);
+  return _models[id] = { S, C, body: g, atlas: carAtlas(as, S, C), wheel: wheelGeometry(S), trim: carTrim(as, S, C), kit: kit && kit.build() };
 }
 let _vm, _blob; const vmat = () => _vm || (_vm = makeVMat());
 function numberTex(n, bg = '#fff', fg = '#111') { return canvasTex(256, 256, c => { c.fillStyle = bg; c.beginPath(); c.arc(128, 128, 120, 0, TAU); c.fill(); c.fillStyle = fg; c.font = 'italic 900 170px "Saira Condensed",Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 120, 138); }); }
 // A ready-to-drive car: group with .wheels, .steer and .mat
 function makeCar(id, paint, num) {
   const M = carModel(id), S = M.S, G = new THREE.Group(), body = new THREE.Group(), mat = bodyMaterial(M, paint, num != null ? numberTex(num) : null);
-  const b = new THREE.Mesh(M.body, mat), t = new THREE.Mesh(M.trim, vmat()); b.castShadow = t.castShadow = b.receiveShadow = true; body.add(b, t); G.add(body);
-  const wheels = []; for (const [tz, front] of [[S.zf, 1], [S.zr, 0]]) for (const s of [1, -1]) { const h = new THREE.Group(), w = new THREE.Mesh(M.wheel, vmat()), sp = new THREE.Group(); h.position.set(s * S.track, S.r, S.L * (.5 - tz)); if (s < 0) w.rotation.y = Math.PI; w.castShadow = true; sp.add(w); h.add(sp); G.add(h); wheels.push({ h, sp, front }); }
+  const b = new THREE.Mesh(M.body, mat), t = new THREE.Mesh(M.trim, vmat()); b.castShadow = t.castShadow = b.receiveShadow = true; body.add(b, t); if (M.kit) { const k = new THREE.Mesh(M.kit, vmat()); k.castShadow = k.receiveShadow = true; body.add(k); if (S.only) { b.visible = t.visible = false; k.material = makeVMat({ color: paint }); } } G.add(body);
+  const wheels = []; for (const [tz, front] of [[S.zf, 1], [S.zr, 0]]) for (const s of [1, -1]) { const h = new THREE.Group(), w = new THREE.Mesh(M.wheel, vmat()), sp = new THREE.Group(); h.position.set(s * S.track, S.r, S.L * (.5 - tz)); if (s < 0) w.rotation.y = Math.PI; w.castShadow = true; sp.add(w); h.add(sp); G.add(h); if (S.only) h.visible = false; wheels.push({ h, sp, front }); }
   if (!_blob) _blob = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: 0, map: canvasTex(128, 256, (c, w, h) => { const im = c.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = Math.abs(x / w * 2 - 1), q = Math.abs(y / h * 2 - 1), d = Math.hypot(Math.max(0, a - .45) / .55, Math.max(0, q - .68) / .32); im.data[(y * w + x) * 4 + 3] = 235 * smooth(1, 0, d); } c.putImageData(im, 0, 0); }) });
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(2.7, S.L * 1.18), _blob); sh.rotation.x = -Math.PI / 2; sh.position.y = .025; sh.renderOrder = 1; G.add(sh);
   return { id, G, body, wheels, mat, S, len: S.L, wid: M.C.w(.5) * 2, top: Math.max(...S.h.map(q => q[1])) };
