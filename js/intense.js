@@ -1,0 +1,121 @@
+// The Intense version: a six-race season with a rival who holds a grudge, police, the figure-8 crossing,
+// and two players on one screen. Fills in the hooks that game.js, extras.js and ui.js call if they exist.
+const SEASON = [['oval', 'day'], ['eight', 'sunset'], ['oval', 'storm'], ['eight', 'night'], ['oval', 'snow'], ['eight', 'storm']];
+const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PRIZES = [150000, 60000, 25000], TRACKS = { oval: 'Speedway', eight: 'Figure-8' }, NEM = 'Viper Kane';
+const TAUNTS = { start: ['Stay out of my way.', 'You again? Good.', 'I remember what you did.', 'Today you walk home.'], hit: ['That was for last time!', 'Too slow!', 'Read my bumper.'], hurt: ['You will pay for that!', 'Now it is personal.', 'I am coming for you!'] };
+KILLS.tbone = ['T-boned', 3500]; Object.assign(EARN, { cop: 'Police cars wrecked', nem: `Beating ${NEM}`, taxi: 'Taxis wrecked', away: 'Got away from the police', season: 'Season purse, half extra' });
+const pick = L => L[Math.random() * L.length | 0];
+
+const newSeason = () => { const names = [...RIVALS].sort(() => Math.random() - .5).slice(0, 8), nums = [3, 7, 11, 21, 24, 42, 48, 88].sort(() => Math.random() - .5); return { round: 0, grudge: 1, pts: {}, prize: 0, roster: [{ name: NEM, num: 13, tier: 2, nem: 1 }, ...names.map((name, i) => ({ name, num: nums[i], tier: (Math.random() * 4 | 0) - 1, hue: Math.random() * 4 | 0 }))] }; };
+const table = S => ['You', ...S.roster.map(r => r.name)].map(n => [n, S.pts[n] || 0]).sort((a, b) => b[1] - a[1] || (a[0] === 'You' ? -1 : 0));
+
+const basePay = Game.payday;
+Object.defineProperty(Game, 'stars', { get() { return Math.min(5, this.heat / 2 | 0); } }); // Object.assign would freeze a getter
+Object.assign(Game, {
+  mode: 'single', heat: 0,
+  // swap one of the generated cars for a chosen one, keeping its place on the grid
+  recast(i, id, paint, num, o) { const c = this.cars[i], keep = {}; for (const k of ['s', 'd', 'v', 'lane', 'laneT', 'st', 'skill', 'gun', 'spec']) keep[k] = c[k]; this.dropCar(c); this.addCar(id, paint, num, { ...keep, me: false, spec: CARS.find(q => q.id === id), ...o }); const n = this.cars.pop(); this.cars[i] = n; return n; },
+  fieldReady(old) {
+    const own = CARS.findIndex(c => c.id === Save.car), car = t => CARS[clamp(own + t, 0, 7)], S = Save.season, G = this.mode === 'season' && S ? S.grudge : 2; carModel('maxima');
+    if (!old) {
+      if (this.mode === 'season') S.roster.forEach((r, i) => { const c = car(r.tier + (S.round >> 1) - 1); if (!r.nem) this.recast(i, c.id, c.colors[r.hue], r.num, { name: r.name }); });
+      const n = this.mode === 'season' ? 0 : 1, v = car(1); this.recast(n, v.id, 0xb00012, 13, { name: NEM, nem: 1, gun: true, heavy: G >= 4 ? 1 : 0, skill: 1.014 + Math.min(.012, G * .002), st: { ...this.cars[n].st, hp: 100 + G * 9 } });
+      if (this.mode === 'two') { const id = Save.cars[Save.opt.car2] ? Save.opt.car2 : Save.car, spec = CARS.find(c => c.id === id), a = spec.colors[1]; this.players[0].name = 'Player 1'; this.recast(8, id, a, 2, { me: true, name: 'Player 2', st: carStats(id), skill: 1, gun: false }); }
+      if (TRK.cross) { const g = this.players[0].st.grip; for (const c of this.cars) if (!c.me) c.st = { ...c.st, grip: g * 1.02 }; } // tight corners: keep rivals catchable
+    }
+    for (const c of this.cars) c.wild = !c.me && (c.nem || Math.random() < .25); // these ones never brake for the crossing
+  },
+  raceReady(old) {
+    this.heat = old ? old.heat || 0 : 0; this.calm = 0; this.copT = 3; this.blockT = 14; this.fined = 0; this.nemHits = old ? old.nemHits || 0 : 0; this.sirenT = 0; this.taxiT = 1; this.busts = 0; this.bust = 0; this.said = {}; this.offender = this.players[0];
+    for (const c of this.cars) if (c.nem) { if (!c.mark) { c.mark = this.beacon(0xff1a1a); c.mark.position.y = c.top + 1.2; c.G.add(c.mark); } this.nem = c; }
+  },
+  snapMore() { return { mode: this.mode, heat: this.heat, nemHits: this.nemHits }; },
+  stopped() { this.nem = null; },
+  payday(place) {
+    const L = basePay.call(this, place), first = this.P === this.players[0]; if (this.mode === 'season' && PAY[place]) L.splice(1, 0, [EARN.season, PAY[place] / 2]); if (this.stars && this.P === this.offender) L.push([`${EARN.away} (${this.stars} stars)`, 1500 * this.stars]); if (this.nem && !this.nem.fin && place < this.rank.indexOf(this.nem)) L.push([EARN.nem, 2000]); if (this.fined && first) L.push(['Police fines', -this.fined]); return L;
+  },
+
+  // ---- the crossing on the figure-8 ----
+  yields(c) { // slow down if someone will reach the crossing just before you
+    if (c.wild || c.cop) return false; for (const i of [0, 1]) { const x = lapGap(TRK.cross[i], c.s); if (x < 14 || x > 120) continue; const t = x / Math.max(c.v, 12); for (const o of this.cars) { if (o === c || o.wreck) continue; const y = lapGap(TRK.cross[1 - i], o.s); if (y < -8 || y > 140) continue; const q = y / Math.max(o.v, 12); if (t >= q && t - q < .34) return true; } } return false;
+  },
+  crossing() {
+    const near = [0, 1].map(i => this.cars.filter(c => !c.wreck && !(c.inv > 0) && Math.abs(lapGap(c.s, TRK.cross[i])) < 20)); for (const a of near[0]) for (const b of near[1]) {
+      if (a.wreck || b.wreck || Math.abs(a.h - b.h) > 1.6 || Math.hypot(a.wpos.x - b.wpos.x, a.wpos.z - b.wpos.z) > 3.3 * Math.max(a.big || 1, b.big || 1)) continue; const me = a.me ? a : b.me ? b : null, o = me === a ? b : a; Snd.play('crash', this.near(a));
+      if (!me) { this.hurt(a.v < b.v ? a : b, 9999, null, 0, 'tbone'); (a.v < b.v ? b : a).v *= .7; continue; }
+      if (o.me) { for (const p of [a, b]) { this.hurt(p, 55, p === a ? b : a, 1, 'tbone'); p.v *= .6; p.inv = Math.max(p.inv, .8); this.jolt(p, 1); } continue; }
+      this.hurt(o, 9999, me, 0, 'tbone'); this.hurt(me, 45, null, 1); if (!(me.jug > 0 || me.rkt > 0)) me.v *= .65; this.jolt(me, 1);
+    }
+  },
+
+  // ---- drivers who are out to get you ----
+  hunt(c, P, tgt) {
+    if (P.wreck || P.out || P.inv > 0) return tgt; const g = this.gap(P, c), wait = c.nem && Math.sin(this.time * .7 + c.num) < -.35; if (wait) return tgt;
+    if (Math.abs(g) < 6.5) return clamp(P.d + Math.sign(P.d - c.d || 1) * 1.6, -11, 11); return (g > 0 && g < 70) || (g < 0 && g > -40) ? clamp(P.d, -11, 11) : tgt;
+  },
+  copPace(c, P) { const g = this.gap(P, c); if (P.v < 22 && Math.abs(g) < 60) return clamp(g * .9, 0, 24); /* pull up beside a slow car */ return clamp(P.v + clamp(this.gap(P, c) * .35, -13, 24), 24, 124); },
+  crime(c) { // called whenever a player wrecks someone; true if it was a police car
+    this.offender = this.P; this.calm = 0; const was = this.stars; this.heat = Math.min(11, this.heat + (c.cop ? 1.4 : 1)); if (this.stars > was) { UI.msg(this.stars === 1 ? 'Police! They are after you' : `Wanted level ${this.stars}!`, 1); this.copT = Math.min(this.copT, 1.2); }
+    if (c.nem) { this.nemHits++; this.award('nem', `Got ${NEM}`, 3000 * Math.pow(.6, this.nemHits - 1)); setTimeout(() => { if (this.state === 'race') UI.msg(`${NEM}: "${pick(TAUNTS.hurt)}"`); }, 1500); }
+    if (c.cop) { this.busts = (this.busts || 0) + 1; this.award('cop', 'Police car wrecked', this.busts > 5 ? 200 : 1200, false); } if (c.taxi) this.award('taxi', 'Taxi wrecked', 400, false); return !!(c.cop || c.taxi);
+  },
+  spawnCop(s, d, park) {
+    const big = this.stars >= 4, c = makeCar(big ? 'ram' : 'maxima', big ? 0x0c0e14 : 0xf0f2f4, 'P'); this.scene.add(c.G); Object.assign(c, this.blankCar(), { cop: 1, npc: 1, park, wild: 1, name: 'Police', spec: CARS[0], st: { hp: big ? 150 : 95, top: 124, acc: 2.3, grip: 1.7 }, skill: 1, s, d, v: park ? 0 : this.offender.v + 6, mass: big ? 1.7 : 1.3, wid0: c.wid, len0: c.len, gun: !park && this.stars >= 3, fireT: 3 + Math.random() * 3 }); c.hp = c.hpMax = c.st.hp;
+    const box = this.cbg || (this.cbg = new THREE.BoxGeometry(.52, .16, .3)); this.copM = this.copM || [0xff1010, 0x1040ff].map(q => new THREE.MeshBasicMaterial({ color: q, fog: false })); this.copM.forEach((m, i) => { const b = new THREE.Mesh(box, m); b.position.set(i ? .32 : -.32, c.top + .07, 0); c.body.add(b); }); this.cars.push(c); this.place(c, 0); return c;
+  },
+  spawnTaxi(s) { // cross traffic on the figure-8, so the crossing is never safe
+    const c = makeCar('maxima', 0xffb800, 'T'); this.scene.add(c.G); Object.assign(c, this.blankCar(), { taxi: 1, npc: 1, wild: 1, name: 'Taxi', spec: CARS[0], st: { hp: 45, top: 60, acc: 1, grip: 1.3 }, pace: 38 + Math.random() * 8, skill: 1, s, d: Math.random() * 10 - 5, v: 40, mass: 1, wid0: c.wid, len0: c.len }); c.hp = c.hpMax = 45; const b = new THREE.Mesh(this.txg || (this.txg = new THREE.BoxGeometry(.75, .22, .3)), this.txm || (this.txm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.8, .5) }))); b.position.set(0, c.top + .09, 0); c.body.add(b); this.cars.push(c); this.place(c, 0);
+  },
+  intenseStep(dt) {
+    if (TRK.cross) { this.taxiT = (this.taxiT || 0) - dt; const n = this.cars.filter(c => c.taxi).length; if (n < 4 && this.taxiT < 0) { this.taxiT = 4; this.spawnTaxi(this.players[0].s + TRK.LEN * (.36 + Math.random() * .3)); } }
+    const P = this.offender, st = this.stars, cops = this.cars.filter(c => c.cop); this.calm += dt;
+    if (this.copM) { const on = this.time * 5 % 1 < .5; this.copM[0].color.setRGB(on ? 7 : .3, .1, .1); this.copM[1].color.setRGB(.1, .3, on ? .4 : 8); }
+    for (const c of cops) { const g = this.gap(c, this.nearest(c)); if ((c.park ? g < -90 : Math.abs(g) > 420) || (!st && Math.abs(g) > 70)) c.gone = 1; }
+    if (st && !P.out) {
+      this.copT -= dt; if (this.copT < 0 && cops.filter(c => !c.park).length < Math.min(4, st)) { this.copT = 5; this.spawnCop(P.s - 95, P.d > 0 ? -4 : 4); }
+      this.blockT -= dt; if (st >= 3 && this.blockT < 0) { this.blockT = 24; const open = Math.random() * 4 | 0; for (let i = 0; i < 4; i++) if (i !== open) this.spawnCop(P.s + 480, -6.6 + i * 4.4, 1); this.as(P, () => UI.msg('Roadblock ahead! Find the gap')); }
+      if (this.calm > 16 && !cops.some(c => !c.wreck && Math.abs(this.gap(c, P)) < 55)) { this.calm = 6; this.heat = Math.max(0, (this.stars - 1) * 2 + .5); this.as(P, () => { if (!this.stars) { this.heat = 0; UI.msg('You lost the police!'); this.award('away', 'Lost the police', 2500); } }); }
+      this.sirenT -= dt; const close = Math.max(0, ...cops.filter(c => !c.wreck).map(c => this.near(c))); if (this.sirenT < 0 && close > .2) { this.sirenT = .62; Snd.tone(620, 1150, .3, .07 * close, 'triangle'); setTimeout(() => Snd.tone(1150, 620, .3, .07 * close, 'triangle'), 310); }
+      // stopped with police right beside you: busted
+      if (!P.wreck && P.v < 15 && cops.some(c => !c.wreck && c.wpos.distanceTo(P.wpos) < 11)) { this.bust = (this.bust || 0) + dt; if (this.bust > 1.6) this.as(P, () => { this.bust = 0; const f = Math.round(this.earned * .25 / 10) * 10; this.earned -= f; this.fined += P === this.players[0] ? f : 0; this.heat = 0; P.inv = 2; UI.msg(f ? `Busted! Fined ${cash(f)}` : 'Busted!', 1); Snd.play('beep'); }); } else this.bust = 0;
+    }
+    const n = this.nem; if (n) { if (this.time > 5 && !this.said.a) { this.said.a = 1; UI.msg(`${NEM}: "${pick(TAUNTS.start)}"`); } for (const p of this.players) { if (p.wreck > 3 && p.lastBy === n && !this.said[p.name]) { this.said[p.name] = 1; setTimeout(() => { if (this.state === 'race') this.as(p, () => UI.msg(`${NEM}: "${pick(TAUNTS.hit)}"`)); }, 900); } if (!p.wreck && p.lastBy) { p.lastBy = null; this.said[p.name] = 0; } } }
+  },
+  raceOver(rank) {
+    const S = Save.season; if (this.mode !== 'season' || !S) return; rank.forEach((c, i) => { const n = c.me ? 'You' : c.name; S.pts[n] = (S.pts[n] || 0) + POINTS[i]; }); S.grudge = Math.min(8, S.grudge + this.nemHits + (rank.findIndex(c => c.me) < rank.findIndex(c => c.nem) ? 1 : 0)); S.round++;
+    if (S.round >= SEASON.length) { S.place = table(S).findIndex(q => q[0] === 'You'); S.prize = PRIZES[S.place] || 0; Save.money += S.prize; if (!S.place) Save.titles = (Save.titles || 0) + 1; } save();
+  },
+});
+
+// ---- menus, second display, second set of keys ----
+const baseLaunch = UI.launch, baseResults = UI.results;
+Object.assign(UI, {
+  booted() { document.body.classList.add('intense'); document.title = 'Thunder 500 Intense'; document.querySelector('header strong').textContent = 'Thunder 500 Intense'; let go; try { go = JSON.parse(sessionStorage.getItem('thunder-go')); sessionStorage.removeItem('thunder-go'); } catch (e) { } this.render(); if (go) { if (go.old && Save.race) this.launch(Save.race.tod, Save.race); else if (!go.old) this.launch(Save.opt.time); } },
+  launch(time, old) {
+    const O = Save.opt; O.mode = O.mode || 'single'; let mode = old ? old.mode || 'single' : O.mode, track = old ? old.track : O.track || 'oval'; if (!old && mode === 'season') { if (!Save.season || Save.season.round >= SEASON.length) Save.season = newSeason(); [track, time] = SEASON[Save.season.round]; } save();
+    if (track !== TRACK) { sessionStorage.setItem('thunder-go', JSON.stringify({ old: !!old })); location.href = `?v=intense&track=${track}`; return; } // the other track loads with a fresh page
+    Game.mode = mode; baseLaunch.call(this, time, old);
+  },
+  more(a, v) { const O = Save.opt; if (a === 'mode') O.mode = v; else if (a === 'track') O.track = v; else if (a === 'car2') O.car2 = v; else if (a === 'newseason') { Save.season = newSeason(); O.mode = 'season'; if (Save.race?.mode === 'season') Save.race = null; } else return false; return true; },
+  keys2(e, down) {
+    const p = Game.players[1]; if (!p) return false; const k = { ArrowUp: 'gas', ArrowDown: 'brk', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'fire', Numpad0: 'fire', ShiftRight: 'nitro', Backslash: 'nitro', NumpadDecimal: 'nitro', Period: 'rear' }[e.code], once = { Slash: () => Game.useSpecial(), Comma: () => { if (p.arms.length) Game.setWeapon((p.wi + 1) % p.arms.length); } }[e.code]; if (!k && !once) return false; e.preventDefault();
+    Game.as(p, () => { if (k) Game.keys[k] = down; else if (down && !e.repeat) once(); }); return true;
+  },
+  splitHud(on) {
+    $('hud2')?.remove(); const two = on && Game.players.length > 1; document.body.classList.toggle('split', two); Game.views = two ? 2 : 1; Game.zoom = two ? .62 : 1; if (two !== !!this.lite) { this.lite = two; Game.bloom.enabled = !two; if (two) { this.full = [Game.scale, Game.msaa]; Game.setAA(2); Game.scale = Math.min(Game.scale, .75); } else { Game.scale = this.full[0]; if (this.full[1]) Game.setAA(this.full[1]); } const m = Game.sun.shadow; m.mapSize.setScalar(two ? 1024 : 2048); m.map?.dispose(); m.map = null; } Game.resize(); if (two) { const w = document.createElement('div'); w.id = 'hud2'; const h = $('hud').cloneNode(true); h.hidden = false; w.append(h); $('hud').after(w); }
+  },
+  intenseTick(G) { const e = $('heat'); e.innerHTML = G.stars && G.P === G.offender ? `<b>${'★'.repeat(G.stars)}<i>${'★'.repeat(5 - G.stars)}</i></b><span>${G.bust > .2 ? 'Get moving!' : 'Wanted'}</span>` : ''; },
+  standings(S) { return `<ol class="stand">${table(S).map(([n, p]) => `<li class="${n === 'You' ? 'me' : n === NEM ? 'nem' : ''}">${n}<b>${p}</b></li>`).join('')}</ol>`; },
+  raceTab(cur, photo) {
+    const O = Save.opt, mode = O.mode || 'single', S = Save.season, chips = (act, L, now) => `<div class="chips" role="group">${L.map(([k, n]) => `<button data-do="${act}" data-v="${k}" aria-pressed="${now === k}">${n}</button>`).join('')}</div>`; let body = '', side = '';
+    if (mode === 'season') { const over = S && S.round >= SEASON.length, r = S ? Math.min(S.round, 5) : 0; body = `<p>Six races on two tracks. Points for every finish, bigger purses, and ${cash(PRIZES[0])} for the champion. ${NEM} remembers every time you wreck them, and gets meaner.</p>${over ? `<p><b>You finished the season in ${ORD[S.place]}${S.prize ? ` and won ${cash(S.prize)}` : ''}.</b></p>` : `<p><b>Race ${r + 1} of 6: ${TRACKS[SEASON[r][0]]}, ${TIMES[SEASON[r][1]].name}</b></p>`}`; side = S ? `<section class="season">${this.standings(S)}<ol class="cal">${SEASON.map(([t, w], i) => `<li class="${i < S.round ? 'done' : i === S.round ? 'now' : ''}"><b>${i + 1}</b>${TRACKS[t]}<span>${TIMES[w].name}</span></li>`).join('')}</ol></section>` : ''; }
+    else { body = `<p>${mode === 'two' ? 'Two players, one screen. You share the bank and the weapons.' : `One race. ${NEM} is out there, and so are the police if you wreck too many cars.`}</p>${chips('track', Object.entries(TRACKS), O.track || 'oval')}${chips('time', Object.entries(TIMES).map(([k, t]) => [k, t.name]), O.time)}${TIMES[O.time]?.note ? `<p>${TIMES[O.time].note}</p>` : ''}${mode === 'two' ? `<p>Player 2 drives</p>${chips('car2', CARS.filter(c => Save.cars[c.id]).map(c => [c.id, c.name]), Save.cars[O.car2] ? O.car2 : Save.car)}` : ''}`; }
+    const R = Save.race, me = R && R.cars.find(c => c.me), go = mode === 'season' ? (S && S.round < SEASON.length && S.round ? 'Next race' : 'Start season') : 'Start race';
+    const keys = mode === 'two' ? '<div class="keys"><span><b>Player 1</b></span><span><kbd>A D S</kbd> drive</span><span><kbd>Left Shift</kbd> nitro</span><span><kbd>Space</kbd> fire</span><span><kbd>R</kbd> backward</span><span><kbd>X</kbd> special</span><span><kbd>E</kbd> weapon</span></div><div class="keys"><span><b>Player 2</b></span><span><kbd>Arrows</kbd> drive</span><span><kbd>Right Shift</kbd> nitro</span><span><kbd>Enter</kbd> fire</span><span><kbd>.</kbd> backward</span><span><kbd>/</kbd> special</span><span><kbd>,</kbd> weapon</span></div><p>Game controllers work too, and avoid keyboard jams. With one connected, it goes to Player 2.</p>' : '<div class="keys"><span><kbd>A D</kbd> or arrows steer</span><span><kbd>S</kbd> brake</span><span><kbd>Shift</kbd> nitro</span><span><kbd>Space</kbd> fire</span><span><kbd>R</kbd> fire backward</span><span><kbd>X</kbd> special</span><span><kbd>T</kbd> auto-fire</span><span><kbd>Q E</kbd> weapon</span></div>';
+    return `<section class="hero">${photo(cur)}<div class="pane"><h1>${cur.name}</h1>${chips('mode', [['season', 'Season'], ['single', 'Single race'], ['two', 'Two players']], mode)}${body}<div class="btns">${R ? '<button class="go" data-do="continue">Resume race</button>' : ''}<button class="${R ? '' : 'go'}" data-do="go">${R ? `${go} instead` : go}</button>${mode === 'season' && S && S.round ? '<button data-do="newseason">Restart season</button>' : ''}</div>${R ? `<p>Saved on lap ${Math.max(1, me.lap)} in ${ORD[R.place]} place on the ${TRACKS[R.track]}. A new race replaces it.</p>` : ''}${keys}<p class="vers">Other versions: <a href="training/">Training</a> <a href="./">Main</a></p></div></section>${side}`;
+  },
+  resultTop() { const [a, b] = Game.players; return b ? `<p><b>Player 1: ${ORD[a.result.place]}, ${cash(a.result.pay)}. Player 2: ${ORD[b.result.place]}, ${cash(b.result.pay)}.</b></p>` : ''; },
+  resultMore() { const S = Save.season; return Game.mode === 'season' && S ? `<h2>${S.round >= SEASON.length ? (S.place ? `Season over: you finished ${ORD[S.place]}` : 'You are the champion!') : `After race ${S.round} of 6`}</h2>${S.round >= SEASON.length && S.prize ? `<p>Season prize: ${cash(S.prize)}</p>` : ''}${this.standings(S)}` : ''; },
+  resultGo() { const S = Save.season; return Game.mode === 'season' && S ? `<button class="go" data-do="go">${S.round >= SEASON.length ? 'New season' : 'Next race'}</button>` : ''; },
+  results(r, rank) { baseResults.call(this, r, rank); const h = $('hud2'); if (h) h.hidden = true; },
+});

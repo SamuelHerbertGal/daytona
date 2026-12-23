@@ -18,9 +18,10 @@
   <ol id="board"></ol>
   <canvas id="map" width="420" height="190"></canvas>
   <div id="arms"></div>
+  <div id="earn"><b id="cash">$0</b><span id="chain"></span></div><ol id="feed"></ol><div id="spc" hidden></div><div id="heat"></div>
   <div id="dash"><svg viewBox="0 0 200 120" aria-hidden="true"><path d="M18 108A84 84 0 0 1 182 108" pathLength="100" class="tr"/><path id="arc" d="M18 108A84 84 0 0 1 182 108" pathLength="100"/></svg><div id="spd"><b id="mph">0</b><span>mph</span></div><div class="g"><span>Car</span><div><i id="hp"></i></div></div><div class="g n"><span>Nitro</span><div><i id="nos"></i></div></div></div>
   <div id="draft">Drafting</div><div id="msg" role="status"></div><div id="count"></div><div id="lock"><svg viewBox="-50 -50 100 100"><path d="M-40-20V-40H-20M20-40H40V-20M40 20V40H20M-20 40H-40V20" fill="none" stroke="#ff3b24" stroke-width="7"/></svg></div>
-  <div id="pads"><button data-t="l" aria-label="Steer left">◀</button><button data-t="r" aria-label="Steer right">▶</button><button data-t="brk">Brake</button><button data-t="w">Swap</button><button data-t="nitro">Nitro</button><button data-t="fire">Fire</button></div>
+  <div id="pads"><button data-t="l" aria-label="Steer left">◀</button><button data-t="r" aria-label="Steer right">▶</button><button data-t="brk">Brake</button><button data-t="w">Swap</button><button data-t="nitro">Nitro</button><button data-t="fire">Fire</button><button data-t="rear">Rear</button><button data-t="special">Special</button></div>
 </div>
 <div id="menu">
   <header><strong>Thunder 500</strong><nav><button data-do="tab" data-v="race">Race</button><button data-do="tab" data-v="cars">Cars</button><button data-do="tab" data-v="guns">Weapons</button><button data-do="tab" data-v="tune">Tune</button><button data-do="tab" data-v="more">More</button></nav><b id="money">$2,000</b></header>
@@ -28,7 +29,7 @@
 </div>
 <div id="load"><div><strong>Thunder 500</strong><p id="lmsg">Paving the speedway</p></div></div>
 <div id="over" class="sheet" hidden><div id="res"></div></div>
-<div id="pause" class="sheet" hidden><div><h1>Paused</h1><div class="btns"><button class="go" data-do="resume">Keep racing</button><button data-do="garage" data-v="race">Quit to garage</button></div></div></div>
+<div id="pause" class="sheet" hidden><div><h1>Paused</h1><p>Save and quit keeps this race exactly where it is, so you can finish it later.</p><div class="btns"><button class="go" data-do="resume">Keep racing</button><button data-do="saveq">Save and quit</button><button data-do="quit">Quit without saving</button></div></div></div>
 <div id="sure" class="sheet" hidden><div><h1>Start over?</h1><p>This erases your money, cars and weapons.</p><div class="btns"><button class="go" data-do="noreset">Keep my garage</button><button data-do="wipe">Erase it</button></div></div></div>
 <div id="toast" role="status"></div>
 <script src="js/util.js"></script><script src="js/credits.js"></script><script src="js/cars.js"></script>
@@ -43,14 +44,14 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 Object.assign(window, { THREE, RoundedBoxGeometry, BufferGeometryUtils, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass });
 const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.append(s); });
-for (const f of ['track', 'fx', 'game', 'ui']) await load(`js/${f}.js`);
+for (const f of [...(TRACK === 'eight' ? ['eight'] : []), 'track', 'fx', 'game', 'extras', 'ui', ...(INTENSE ? ['intense'] : [])]) await load(`js/${f}.js`);
 await Promise.race([Promise.all(['900 40px "Saira Condensed"', 'italic 900 40px "Saira Condensed"', 'italic 800 40px "Saira Condensed"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
 await new Promise(r => setTimeout(r, 30));
 window.start?.();
 </script>
 <script>
 // Runs once the library and game files are in
-window.start = () => { try { UI.init(); Game.init($('view')); window.booted = true; $('load').hidden = true; } catch (e) { console.error(e); $('lmsg').textContent = 'Could not start 3D graphics: ' + e.message; } };
+window.start = () => { try { UI.init(); Game.init($('view')); window.booted = true; $('load').hidden = true; UI.booted?.(); } catch (e) { console.error(e); $('lmsg').textContent = 'Could not start 3D graphics: ' + e.message; } };
 </script>
 </body>
 </html>
