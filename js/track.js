@@ -48,11 +48,14 @@ const PIT = TRACK !== 'oval' ? { half: -1e9, end: -1e9, wall: -99, c: () => -48,
 // Dirt road off the back stretch that jumps the corner of the lake
 const DIRT = TRACK !== 'oval' ? { s0: 1e9, s3: -1, b: 1e9, d: () => 0, on: () => false } : { s0: 1470, s1: 1880, s2: 2190, s3: 2560, d: s => { s = TRK.wrap(s); return lerp(-12.5, -71, smooth(1470, 1880, s) * smooth(2560, 2190, s)); }, on(s, d, w = 6.8) { s = TRK.wrap(s); return s > 1470 && s < 2560 && Math.abs(d - this.d(s)) < w; } };
 if (TRACK === 'oval') { const v = new THREE.Vector3(); let a = 0, b = 0; for (let s = 1700; s < 2400; s++) { TRK.pos(s, DIRT.d(s), 0, v); if (LAKE.inside(v.x, v.z)) { a = a || s; b = s; } } DIRT.a = a; DIRT.b = b; } // where the road meets the water
+// every ramp has its own shape. bow above 0 is a rounded mound, below 0 curls up into a kicker; lean tips it to one side; back is the far slope
+const rampH = (r, x, d = r.d) => { const u = Math.min(1, x / r.len), f = u + (r.bow || 0) * u * (1 - u), b = r.back && !r.box && x > r.len ? Math.max(0, 1 - (x - r.len) / r.back) : 1; return Math.max(0, (r.hgt + (r.lean || 0) * (d - r.d)) * f * b); };
+const rampUp = (r, x) => r.back && x > r.len ? r.box ? 0 : -r.hgt / r.back : r.hgt / r.len * (1 + (r.bow || 0) * (1 - 2 * Math.min(1, x / r.len)));
 const RAMPS = TRACK !== 'oval' ? TRK.ramps : [
   { s: 300, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
   { s: DIRT.a - 38, d: DIRT.d(DIRT.a - 20), w: 14, len: 34, hgt: 8.5, lake: 1, hoop: { x: 136, h: 21, r: 5.5 } },
-  { s: 2060, d: -12.6, w: 5.6, len: 16, hgt: 2.6 },
-  { s: 3640, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
+  { s: 2060, d: -12.8, w: 6.4, len: 20, hgt: 2.7, bow: .1, back: 14, look: 'mound' },
+  { s: 3640, d: -12.6, w: 5, len: 15, hgt: 2.3, bow: -.45, look: 'kicker', hoop: { x: 100, h: 9, r: 4 } },
 ];
 // Weather controls shared by the ground materials
 const ENV = { tint: { value: new THREE.Color(1, 1, 1) }, amt: { value: 0 }, wet: { value: 0 }, snow: { value: 0 } };
