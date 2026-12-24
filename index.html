@@ -24,12 +24,12 @@
   <div id="pads"><button data-t="l" aria-label="Steer left">◀</button><button data-t="r" aria-label="Steer right">▶</button><button data-t="brk">Brake</button><button data-t="w">Swap</button><button data-t="nitro">Nitro</button><button data-t="fire">Fire</button><button data-t="drift">Drift</button><button data-t="rear">Rear</button><button data-t="special">Special</button></div>
 </div>
 <div id="menu">
-  <header><strong>Thunder 500</strong><nav><button data-do="tab" data-v="race">Race</button><button data-do="tab" data-v="cars">Cars</button><button data-do="tab" data-v="guns">Weapons</button><button data-do="tab" data-v="tune">Tune</button><button data-do="tab" data-v="legends">Legends</button><button data-do="tab" data-v="secrets">Secrets</button><button data-do="tab" data-v="more">More</button></nav><b id="money">$2,000</b></header>
+  <header><strong>Thunder 500</strong><nav><button data-do="tab" data-v="race">Race</button><button data-do="tab" data-v="cars">Cars</button><button data-do="tab" data-v="guns">Weapons</button><button data-do="tab" data-v="secrets">Secrets</button><button data-do="tab" data-v="more">More</button></nav><b id="money">$2,000</b></header>
   <main id="main"></main>
 </div>
 <div id="load"><div><strong>Thunder 500</strong><p id="lmsg">Paving the speedway</p></div></div>
 <div id="over" class="sheet" hidden><div id="res"></div></div>
-<div id="pause" class="sheet" hidden><div><h1>Paused</h1><p>Save and quit keeps this race exactly where it is, so you can finish it later.</p><div class="btns"><button class="go" data-do="resume">Keep racing</button><button data-do="saveq">Save and quit</button><button data-do="quit">Quit without saving</button></div></div></div>
+<div id="pause" class="sheet" hidden><div><h1>Paused</h1><p>Save and quit keeps this race exactly where it is, so you can finish it later.</p><div id="pkeys"></div><div class="btns"><button class="go" data-do="resume">Keep racing</button><button data-do="saveq">Save and quit</button><button data-do="quit">Quit without saving</button></div></div></div>
 <div id="sure" class="sheet" hidden><div><h1>Start over?</h1><p>This erases your money, cars and weapons.</p><div class="btns"><button class="go" data-do="noreset">Keep my garage</button><button data-do="wipe">Erase it</button></div></div></div>
 <div id="toast" role="status"></div>
 <script src="js/util.js"></script><script src="js/credits.js"></script><script src="js/cars.js"></script>

@@ -1,5 +1,5 @@
 // Secrets: things that happen when you use the right thing in the right place. The game only gives riddles.
-// Each row is [id, name, pay the first time, riddle, how it is really done]. Repeats pay a quarter, once per race.
+// Each row is [id, name, pay the first time, riddle, how it is really done]. Listed at double: everything pays half of this. Repeats pay a tenth, once per race.
 const SECRETS = [
   // Juggernaut
   ['lead', 'Lead balloon', 40000, 'How much can a blimp carry? Get very, very heavy up there.', 'Use Juggernaut while riding the blimp.'],
@@ -55,7 +55,7 @@ const SECRETS = [
   ['balloon', 'Pop star', 15000, 'Past the first ramp, there are balloons. They look bouncy.', 'Hit the ramp after the start line at 200 mph and land on a balloon.'],
   ['trail', 'Around the world', 60000, 'One balloon is a stunt. Five is a journey.', 'Bounce along all five balloons, steering from one to the next.'],
   ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. The helicopter catches you and drops you on the leader.'],
-  ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive over the green lift near the end of the lap at 150 mph. It throws you onto the grandstand roof.'],
+  ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive over the green lift near the end of the lap at 180 mph. It throws you onto the grandstand roof.'],
   // No special needed
   ['flame', 'Flaming corkscrew', 15000, 'Through the ring, but not the right way up.', 'Barrel roll through a ring of fire.'],
   ['valet', 'Special delivery', 20000, 'Let someone else drive you over the line.', 'Cross the start and finish line riding the catapult truck.'],
@@ -69,28 +69,28 @@ const SECRETS = [
   ['eyes', 'Eyes in the back', 10000, 'Someone behind you? Say hello.', 'Wreck a rival by firing backward.'],
   ['pinata', 'Pinata', 10000, 'It is big, it is full of money, and it floats.', 'Fire a missile near the lake with nobody in your sights. It goes for the blimp.'],
   ['bounce', 'Barrel jump', 15000, 'Red barrels are bad for you. Unless you are going fast enough.', 'Hit a red barrel with nitro on.'],
-  ['demo', 'Demolition derby', 25000, 'Glass, brick, steel. Collect the set.', 'Break glass, a brick wall and the vault in one race.'],
+  ['demo', 'Demolition derby', 25000, 'One wall is good. The bank as well is better.', 'Break the wall and the vault in the same race.'],
   ['hat', 'Hat trick', 15000, 'Three in the blink of an eye.', 'Wreck three rivals within three seconds.'],
   ['rally', 'Rally driver', 8000, 'Dirt is more fun sideways.', 'Drift on the dirt road for a second and a half.'],
   ['sound', 'Walking on sound', 40000, 'Break the sound barrier where there is no road.', 'Hit 300 mph on or over the lake.'],
   ['thor', 'Thunder god', 40000, 'Lightning is stronger in the hands of a giant.', 'Land while charged with lightning and Juggernaut at once.'],
   ['sunday', 'Sunday driver', 5000, 'Everyone is in such a hurry.', 'Drive under 25 mph for six seconds.'],
   ['parked', 'Parking ticket', 10000, 'The best parking spot at the speedway is painted black and white.', 'Stop on the start and finish line for three seconds.'],
-].map(([id, name, pay, hint, how]) => ({ id, name, pay, hint, how }));
+].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 2, hint, how }));
 const secretCount = () => SECRETS.filter(q => Save.secrets[q.id]).length;
 const MILES = [
-  { n: 5, name: 'Lucky start', text: 'Start every race already holding a random special' },
-  { n: 10, name: 'Double pockets', text: 'Carry two specials at once, so you can combine them' },
-  { n: 18, name: 'Chaos', text: 'A special that sets off three others at the same time' },
-  { n: 26, name: 'Rocketship', text: 'A special that launches you into space from anywhere' },
-  { n: 36, name: 'The Saucer', text: 'A car that is not from around here' },
+  { n: 8, name: 'Lucky start', text: 'Start every race already holding a random special' },
+  { n: 16, name: 'Double pockets', text: 'Carry two specials at once, so you can combine them' },
+  { n: 26, name: 'Chaos', text: 'A special that sets off three others at the same time' },
+  { n: 38, name: 'Rocketship', text: 'A special that launches you into space from anywhere' },
+  { n: 50, name: 'The Saucer', text: 'A car that is not from around here' },
   { n: SECRETS.length, name: 'Everything', text: 'One million dollars' },
 ];
-const HINT_COST = 10000, LOAD_COST = 8000, BIG_PAY = 1000000, COPTER = 18;
+const HINT_COST = 10000, LOAD_COST = 15000, BIG_PAY = 1000000, COPTER = 18;
 const shutQ = q => q.lock ? !Save.feats[q.lock] : q.need ? secretCount() < q.need : false; // is this car, weapon or special still locked?
 const shutWhy = q => q.need ? `Find ${q.need} secrets to unlock it. You have ${secretCount()}.` : `Do the ${howTo(q.lock).name} legend to unlock it: ${howTo(q.lock).how}`;
-SPECIALS.push({ id: 'chaos', name: 'Chaos', need: 18, blurb: 'Sets off three random specials at once.' }, { id: 'space', name: 'Rocketship', need: 26, blurb: 'Straight up into space, along the stars, and back down like a meteor.' });
-CARS.push({ id: 'ufo', name: 'The Saucer', need: 36, price: 200000, top: 110, acc: 1.9, grip: 1.45, hp: 140, blurb: 'It hovers. Grass, water and gravity are only suggestions.', paint: 0xcfd8e0, colors: [0xcfd8e0, 0x60ff9a, 0xc080ff, 0xffc21a] });
+SPECIALS.push({ id: 'chaos', name: 'Chaos', need: 26, blurb: 'Sets off three random specials at once.' }, { id: 'space', name: 'Rocketship', need: 38, blurb: 'Straight up into space, along the stars, and back down like a meteor.' });
+CARS.push({ id: 'ufo', name: 'The Saucer', need: 50, price: 200000, top: 110, acc: 1.9, grip: 1.45, hp: 140, blurb: 'It hovers. Grass, water and gravity are only suggestions.', paint: 0xcfd8e0, colors: [0xcfd8e0, 0x60ff9a, 0xc080ff, 0xffc21a] });
 SHAPES.ufo = { ...SHAPES.bugatti, base: 'bugatti', only: 1 }; FLOATS.ufo = 1;
 KITS.ufo = g => {
   const M = { metal: .9, rough: .22 }; g.add(new THREE.SphereGeometry(1, 48, 20), { at: [0, .85, 0], scale: [2.1, .34, 2.1], ...M }); g.add(new THREE.TorusGeometry(2.02, .1, 12, 60), { at: [0, .85, 0], rot: [1.57, 0, 0], color: 0x9aa4ae, ...M }); g.add(new THREE.SphereGeometry(.92, 32, 18, 0, TAU, 0, 1.57), { at: [0, 1.05, 0], scale: [1, .85, 1], color: 0x1c5a50, rough: .06, metal: .3, glow: .5 }); g.add(new THREE.TorusGeometry(.94, .05, 10, 40), { at: [0, 1.07, 0], rot: [1.57, 0, 0], color: 0x55606a, ...M });
@@ -98,14 +98,15 @@ KITS.ufo = g => {
 };
 Object.assign(KILLS, { wave: ['Washed away', 2000], shark: ['Eaten by a shark', 3000], truck: ['Run over by the truck', 2500] }); Object.assign(EARN, { secret: 'Secret combos' });
 
-const baseUse = Game.useSpecial, baseGive = Game.giveSpecial, baseWave = Game.weatherView, baseSnap = Game.snap, baseKilled = Game.killed, basePaying = Game.payday, baseFinish = Game.finish, baseFeat = Game.feat, baseRide = Game.riding;
+const baseUse = Game.useSpecial, baseGive = Game.giveSpecial, baseWave = Game.weatherView, baseSnap = Game.snap, baseKilled = Game.killed, basePaying = Game.payday, baseFinish = Game.finish, baseFeat = Game.feat, baseFire = Game.fire, baseRide = Game.riding;
 Object.assign(Game, {
   secret(id, quiet) {
     if ((this.auto && !this.testing) || this.state === 'menu') return; const q = SECRETS.find(q => q.id === id), P = this.P; this.seenS = this.seenS || {}; const first = !Save.secrets[id];
+    if (first && this.play) { if (!this.seenS[id]) { Save.told[id] = 1; this.big(`${q.name}! Now do it in a real race`); save(); } this.seenS[id] = 1; return; }
     if (first) {
       Save.secrets[id] = 1; Save.money += q.pay; UI.pop(`Secret: ${q.name}`, q.pay, 1); this.big(`Secret found! ${q.name}`); Snd.play('go'); setTimeout(() => Snd.play('cash'), 350); this.found = (this.found || []).concat(q); const n = secretCount(), M = MILES.find(m => m.n === n);
-      if (M) { if (n === 36) Save.cars.ufo = 1; if (n === SECRETS.length) Save.money += BIG_PAY; (this.got = this.got || []).push({ item: M }); setTimeout(() => { this.big(`${n} secrets! Unlocked: ${M.name}`); Snd.play('go'); }, 2300); } save();
-    } else if (!this.seenS[id] && !this.play) this.award('secret', q.name, q.pay * .25); else if (!quiet) this.big(`${q.name}!`);
+      if (M) { if (n === 50) Save.cars.ufo = 1; if (n === SECRETS.length) Save.money += BIG_PAY; (this.got = this.got || []).push({ item: M }); setTimeout(() => { this.big(`${n} secrets! Unlocked: ${M.name}`); Snd.play('go'); }, 2300); } save();
+    } else if (!this.seenS[id] && !this.play) this.award('secret', q.name, q.pay * .1); else if (!quiet) this.big(`${q.name}!`);
     this.seenS[id] = 1;
   },
   big(t) { UI.msg(t, 1); this.bigT = performance.now(); },
@@ -116,7 +117,7 @@ Object.assign(Game, {
   },
 
   // ---- pockets ----
-  giveSpecial(id) { const P = this.P; if (P.sp && !P.sp2 && secretCount() >= 10) { const a = P.sp; P.sp = null; baseGive.call(this, id); P.sp2 = P.sp; P.sp = a; return; } baseGive.call(this, id); },
+  giveSpecial(id) { const P = this.P; if (P.sp && !P.sp2 && secretCount() >= 16) { const a = P.sp; P.sp = null; baseGive.call(this, id); P.sp2 = P.sp; P.sp = a; return; } baseGive.call(this, id); },
   crateIds() { return SPECIALS.filter(q => !shutQ(q)).map(q => q.id); },
   useSpecial() {
     const P = this.P, id = P?.sp; if (!id || P.space || P.lift) return; const at = this.where(P);
@@ -138,7 +139,7 @@ Object.assign(Game, {
     }
     if (id === 'strike') {
       if (at === 'blimp') { this.strikes = this.cars.filter(o => o !== P && !o.wreck && !o.haul).map((o, i) => ({ t: .5 + i * .25, o })); this.secret('bomber'); } if (at === 'air') { this.strikes = this.cars.filter(o => o !== P && !o.wreck && !o.haul).sort((a, b) => Math.abs(this.gap(a, P)) - Math.abs(this.gap(b, P))).slice(0, 8).map((o, i) => ({ t: .5 + i * .3, o })); this.secret('support'); }
-      if (wet || at === 'ice') { this.fishing(P); this.secret('fish'); } if (at === 'pit') { this.strikes = []; for (const a of P.arms) { a.left = a.ammo; a.told = 0; } UI.ammo(P); P.nitro = 1; const L = this.crateIds().filter(q => q !== 'strike'); P.sp = L[Math.random() * L.length | 0]; if (!P.sp2 && secretCount() >= 10) P.sp2 = L[Math.random() * L.length | 0]; this.rain(P.wpos, 60); this.secret('airdrop'); }
+      if (wet || at === 'ice') { this.fishing(P); this.secret('fish'); } if (at === 'pit') { this.strikes = []; for (const a of P.arms) { a.left = a.ammo; a.told = 0; } UI.ammo(P); P.nitro = 1; const L = this.crateIds().filter(q => q !== 'strike'); P.sp = L[Math.random() * L.length | 0]; if (!P.sp2 && secretCount() >= 16) P.sp2 = L[Math.random() * L.length | 0]; this.rain(P.wpos, 60); this.secret('airdrop'); }
       if (at === 'line') { for (let i = 0; i < 6; i++) setTimeout(() => { if (this.state !== 'menu') this.fireworks(P.wpos.clone().addScaledVector(P.vel, .7)); }, i * 350); this.secret('flyover'); }
     }
     if (id === 'shock') {
@@ -187,28 +188,39 @@ Object.assign(Game, {
     const N = 900, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(1500); p.set([v.x, v.y, v.z], i * 3); } const st = new THREE.BufferGeometry(); st.setAttribute('position', new THREE.BufferAttribute(p, 3)); this.stars3 = new THREE.Points(st, new THREE.PointsMaterial({ color: 0xffffff, size: 2.6, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false })); this.stars3.frustumCulled = false; this.stars3.visible = false; this.scene.add(this.stars3);
   },
   predict(c, H) { const g = this.gravity(c), u = c.vh * c.vh - 2 * g * (H - c.h); return u > 0 ? (c.vh + Math.sqrt(u)) / g : c.wing > 0 && c.h > H ? 1 : -1; }, // seconds until a jump comes back down to height H
+  // the blimp is solid: hit the top half and it bounces you onto its back, hit the belly and it shakes out some cash
+  bumpBlimp(c) {
+    const b = this.world.blimp; if (!b || this.rider || !c.air || c.meteor || c.wreck || c.bumpT > this.time) return; const p = this.bq = (this.bq || new THREE.Vector3()).copy(c.wpos); p.y += c.h + .6; b.updateMatrixWorld(); b.worldToLocal(p); if ((p.x / 24.6) ** 2 + (p.y / 7.1) ** 2 + (p.z / 7.4) ** 2 > 1) return;
+    c.bumpT = this.time + 2.5; c.tr = 0; this.shake = .8; Snd.play('crash', .6); Snd.tone(90, 260, .5, .7, 'sine'); this.rain(c.wpos.clone().setY(c.wpos.y + c.h), 50);
+    if (p.y > -.5) { c.vh = Math.sqrt(2 * GRAV * Math.max(1, DECK + 1.5 - c.h)); c.wing = 0; c.homing = 0; c.from = { lake: 1 }; this.catchAt = c.s + c.v * this.predict(c, DECK); this.catchD = c.d; this.catchT = 4; this.award('stunt', 'Blimp bounce', 2000); UI.msg('Boing! Up you go', 1); }
+    else { c.vh = Math.min(c.vh, -5); c.v *= .85; this.award('cash', 'Shook the blimp', 2500); UI.msg('You hit its belly! Go faster to land on top', 1); }
+  },
+  popBalloon(b) { b.gone = 40; b.m.visible = false; const p = b.m.position.clone(); Snd.noise(4000, 500, .18, .9); for (let i = 0; i < 70; i++) this.fx.p(1, p, { x: this.P.vel.x * .4 + (Math.random() - .5) * 26, y: (Math.random() - .3) * 18, z: this.P.vel.z * .4 + (Math.random() - .5) * 26 }, 1.4, .5, .3, [[3, .5, .6], [.5, 1.4, 3.4], [3.2, 2.2, .4], [.6, 3, 1]][i % 4], 1, 9, .5); this.award('cash', 'Balloon popped', 1000); },
   hopStep(dt) {
+    for (const P of this.players) this.as(P, () => this.bumpBlimp(P));
     for (const b of this.balls) { // each balloon drifts to where the jump will come down
+      if (!(b.gone > 0)) b.m.visible = b.i === 0 || this.players.some(p => p.hopI >= 0 && p.hopI <= 4 && b.i <= p.hopI + 1);
+      if (b.gone > 0) { b.gone -= dt; if (b.gone <= 0) b.up = 40; }
       const P = this.players.find(p => p.hopI === b.i && p.air && !p.wreck); if (P) { b.up = damp(b.up, 0, 6, dt); b.s = damp(b.s, P.hopS, 7, dt); } else { b.up = damp(b.up, 14, .8, dt); b.s = damp(b.s, b.s0, .7, dt); } b.sq = damp(b.sq, 1, 6, dt); const p = TRK.pos(b.s, b.d, 0, b.m.position); p.y += b.top + b.up - 3.1 * b.sq + Math.sin(this.time * .8 + b.i) * .15; b.m.scale.set(2 - b.sq, b.sq, 2 - b.sq);
     }
     for (const P of this.players) {
-      if (!P.air || P.wreck) { P.hopI = -1; continue; } if (P.from && P.from === RAMPS[0] && P.airT < .05 && !P.hopped && this.balls.length) { P.hopped = 1; if (P.v >= 89) { const t = this.predict(P, 7); if (t > 0) { P.hopI = 0; P.hopS = P.s + P.v * t; } } else this.as(P, () => UI.msg('Hit that ramp at 200 mph to reach the balloons')); }
+      if (!P.air || P.wreck) { P.hopI = -1; continue; } if (P.from && P.from === RAMPS[0] && P.airT < .05 && !P.hopped && this.balls.length) { P.hopped = 1; if (P.v >= 89) { for (const b of this.balls) if (b.gone > 0) { b.gone = 0; b.m.visible = true; b.up = 40; } const t = this.predict(P, 7); if (t > 0) { P.hopI = 0; P.hopS = P.s + P.v * t; } } else this.as(P, () => UI.msg('Hit that ramp at 200 mph to reach the balloons')); }
       if (P.airT > .3) P.hopped = 0; if (P.wing > 0 && P.from?.lake && P.vh < 0 && P.h > DECK - 3 && !this.rider && this.world.blimp) { this.catchAt = clamp(P.s + P.v * .25, 2140, 2480); this.catchD = P.d; this.catchT = 2; }
-      for (const b of this.balls) if (P.vh < 0 && !P.meteor && Math.abs(lapGap(P.s, b.s)) < 9 && Math.abs(P.d - b.d) < 4.2 && P.h < b.top + b.up + 1 && P.h > b.top + b.up - 3) this.as(P, () => {
-        b.sq = .45; Snd.tone(180, 620, .28, .5, 'sine'); this.shake = .3; P.balls = b.i ? (P.balls || 0) + 1 : 1; P.h = b.top; this.award('stunt', `Balloon ${b.i + 1}`, 1000 * (b.i + 1)); P.tr = 0; this.secret('balloon', 1); const n = this.balls[b.i + 1], T = 1.9; if (n) { P.vh = (n.top - P.h) / T + GRAV * T / 2; P.hopI = b.i + 1; P.hopS = P.s + P.v * T; UI.msg(n.d > b.d ? 'Steer right to the next one!' : 'Steer left to the next one!'); } else { P.vh = 34; P.hopI = -1; if (P.balls >= 5) { this.rain(P.wpos.clone().setY(P.wpos.y + P.h), 140); this.secret('trail'); } } P.from = null; });
+      for (const b of this.balls) if (!(b.gone > 0) && P.vh < 0 && !P.meteor && Math.abs(lapGap(P.s, b.s)) < 9 && Math.abs(P.d - b.d) < 3.6 - b.i * .25 && P.h < b.top + b.up + 1 && P.h > b.top + b.up - 3) this.as(P, () => {
+        b.sq = .45; Snd.tone(180, 620, .28, .5, 'sine'); this.shake = .3; P.balls = b.i ? (P.balls || 0) + 1 : 1; P.h = b.top; this.award('stunt', `Balloon ${b.i + 1}`, 1000 * (b.i + 1)); P.tr = 0; this.secret('balloon', 1); const n = this.balls[b.i + 1], T = 1.9; if (n) { P.vh = (n.top - P.h) / T + GRAV * T / 2; P.hopI = b.i + 1; P.hopS = P.s + P.v * T; UI.msg(n.d > b.d ? 'Steer right to the next one!' : 'Steer left to the next one!'); } else { P.vh = 34; P.hopI = -1; if (P.balls >= 5) { this.rain(P.wpos.clone().setY(P.wpos.y + P.h), 140); this.secret('trail'); } } P.from = null; }); else if (b.m.visible && !(b.gone > 0) && P.hopI !== b.i && !P.ride && !P.space && P.airT > .2 && Math.abs(lapGap(P.s, b.s)) < 4 && Math.abs(P.d - b.d) < 4 && P.h > b.top + b.up - 9 && P.h <= b.top + b.up - 3) this.as(P, () => this.popBalloon(b));
     }
     // helicopter
     const H = this.hs, R = this.players.find(p => p.heli), F = !R && this.players.find(p => p.air && !p.wreck && !p.meteor && !(p.homing || p.drop) && !(p.hopI >= 0) && this.predict(p, COPTER) > 0 && p.h > 6 && this.time > (this.heliT || 0) && !(TRACK === 'oval' && TRK.wrap(p.s) > 1700 && TRK.wrap(p.s) < 2600)); let t = null;
-    if (F) { t = this.predict(F, COPTER); const k = F.wing > 0 ? .2 : t; H.s = damp(H.s, H.s + lapGap(F.s + F.v * k, H.s), 9, dt); H.d = damp(H.d, F.d, 9, dt); H.h = damp(H.h, COPTER, 7, dt); if (F.vh < 0 && F.h < COPTER + 1.4 && F.h > COPTER - 3 && Math.abs(lapGap(F.s, H.s)) < 14) this.as(F, () => { this.freeP(F); F.air = 0; F.wing = 0; F.heli = { t: 0 }; F.charged = F.charged || 0; this.shake = .6; Snd.play('crash', .5); UI.msg('Air taxi! Next stop: the leader', 1); this.award('stunt', 'Helicopter landing', 4000); this.secret('copter', 1); }); }
-    else if (!R) { const P = this.players[0]; H.s += lapGap(P.s + 150, H.s) * Math.min(1, dt * .5) + P.v * dt * .9; H.d = damp(H.d, 10, 1, dt); H.h = damp(H.h, 34, 1, dt); }
+    if (F) { t = this.predict(F, COPTER); const k = F.wing > 0 ? .2 : t; H.s = damp(H.s, H.s + lapGap(F.s + F.v * k, H.s), 9, dt); H.lane = H.lane ?? clamp(F.d + (Math.random() < .5 ? -1 : 1) * 4.5, -9, 9); H.d = damp(H.d, H.lane, 9, dt); H.h = damp(H.h, COPTER, 7, dt); if (F.vh < 0 && F.h < COPTER + 1.4 && F.h > COPTER - 3 && Math.abs(lapGap(F.s, H.s)) < 14 && Math.abs(F.d - H.d) < 3) this.as(F, () => { this.freeP(F); F.air = 0; F.wing = 0; F.heli = { t: 0 }; F.charged = F.charged || 0; this.shake = .6; Snd.play('crash', .5); UI.msg('Air taxi! Next stop: the leader', 1); this.award('stunt', 'Helicopter landing', 4000); this.secret('copter', 1); }); }
+    else if (!R) { const P = this.players[0]; H.s += lapGap(P.s + 320, H.s) * Math.min(1, dt * .5) + P.v * dt * .9; H.d = damp(H.d, -95, .6, dt); H.h = damp(H.h, 75, .6, dt); H.lane = null; }
     const m = this.heliM, p = TRK.pos(H.s, H.d, 0, m.position); p.y += H.h; m.rotation.set(0, Math.PI - TRK.head(H.s) * 0, 0); m.quaternion.setFromRotationMatrix(TRK.basis(H.s, 0, this.M)); m.rotateY(Math.PI); m.rotateX(.08); for (const r of this.rotors) r.rotation.y += dt * 38;
     // the lift, which only appears once the vault is open
-    if (this.pad) { const v = this.bars.find(q => q.k === 'vault'); this.pad.visible = v.t > 0; if (this.pad.visible) for (const P of this.players) if (!P.air && !P.wreck && !P.roof && !P.lift && Math.abs(lapGap(P.s, 3330)) < 5 && Math.abs(P.d - 3) < 3.6 + P.wid / 2) this.as(P, () => { if (P.v < 67) { UI.msg('The lift needs 150 mph!'); return; } P.lift = { t: 0, s: P.s, d: P.d }; P.drift = 0; Snd.play('nitro'); Snd.tone(120, 900, 1.2, .5, 'sawtooth'); this.shake = .8; this.secret('lift'); }); }
+    if (this.pad) { const v = this.bars.find(q => q.k === 'vault'); this.pad.visible = v.t > 0; if (this.pad.visible) for (const P of this.players) if (!P.air && !P.wreck && !P.roof && !P.lift && Math.abs(lapGap(P.s, 3330)) < 5 && Math.abs(P.d - 3) < 2.4 + P.wid / 2) this.as(P, () => { if (P.v < 80.5) { UI.msg('The lift needs 180 mph!'); return; } P.lift = { t: 0, s: P.s, d: P.d }; P.drift = 0; Snd.play('nitro'); Snd.tone(120, 900, 1.2, .5, 'sawtooth'); this.shake = .8; this.secret('lift'); }); }
   },
   liftStep(c, dt) { const L = c.lift; L.t += dt; const k = Math.min(1, L.t / 1.35); c.v = Math.max(c.v, 99); c.s += c.v * dt; c.d = lerp(L.d, ROOF.d, smooth(0, 1, k)); c.psi = c.ax = c.yaw = c.slip = 0; c.vh = (1 - k) * 34; const y = ROOF.y - TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()).y; c.h = y * Math.sin(k * 1.571) + 9 * Math.sin(k * Math.PI); this.fx.sparks(c.wpos.clone().setY(c.wpos.y + c.h), c.vel, 3, 8); if (k >= 1) { c.lift = null; c.roof = 1; c.roofT = 0; c.roofUp = Math.max(0, c.h - y); this.big('ROOF RUN!'); } },
   heliStep(c, dt, inp) {
     const S = c.heli, H = this.hs; S.t += dt; const L = this.cars.filter(o => o !== c && !o.npc && !o.wreck).sort((a, b) => b.prog - a.prog)[0], g = L ? this.gap(L, c) : 1e9, go = L && L.prog > c.prog; c.v = damp(c.v, go && g > 0 && g < 60 ? L.v + g * .7 : 150, 2, dt); c.s += c.v * dt; c.steer = damp(c.steer, inp.steer, 8, dt); H.d = damp(H.d, go && g > -20 && g < 160 ? L.d : 0, 1.6, dt) + c.steer * 5 * dt; H.s = c.s; H.h = damp(H.h, 24, 1, dt); c.d = H.d; c.h = H.h + .1; c.psi = c.ax = c.yaw = c.slip = c.vh = 0;
-    if (S.t - (S.c || 0) > 1) { S.c = S.t; this.award('cash', 'Live on TV', 500, false); } if ((go && Math.abs(g) < 5 && S.t > 1.5) || S.t > 11 || (!go && S.t > 5)) { c.heli = null; this.heliT = this.time + 25; c.air = 1; c.airT = 0; c.vh = 2; c.homing = 0; if (L) c.v = Math.min(c.v, Math.max(L.v, 60) + 4); UI.msg(go ? 'Land on the leader!' : 'Thanks for riding!', 1); Snd.play('nitro'); }
+    if (S.t - (S.c || 0) > 1) { S.c = S.t; this.award('cash', 'Live on TV', 500, false); } if ((go && Math.abs(g) < 5 && S.t > 1.5) || S.t > 11 || (!go && S.t > 5)) { c.heli = null; this.heliT = 1e9; c.air = 1; c.airT = 0; c.vh = 2; c.homing = 0; if (L) c.v = Math.min(c.v, Math.max(L.v, 60) + 4); UI.msg(go ? 'Land on the leader!' : 'Thanks for riding!', 1); Snd.play('nitro'); }
   },
 
   // ---- once per step ----
@@ -229,6 +241,10 @@ Object.assign(Game, {
       if (P.lap === LAPS && P.last == null && this.rank) P.last = this.rank.indexOf(P);
     });
   },
+  fire(c, w, back) { // guns pop balloons when no car is in the way
+    baseFire.call(this, c, w, back); if (!c.me || back || !['pistol', 'mg', 'tesla', 'frost'].includes(w.id) || this.target(c, back, w.range) || this.propAhead(c, back, w.range)) return;
+    const b = this.balls.filter(b => b.m.visible).map(b => [lapGap(b.s, c.s), b]).filter(([g, b]) => g > 6 && g < Math.min(170, this.T.sight || 170) && Math.abs(b.d - c.d) < 7).sort((a, b) => a[0] - b[0])[0]; if (b) { this.fx.beam(this.muzzle(c), b[1].m.position, 0xffe0a0, .06, .1); this.as(c, () => this.popBalloon(b[1])); }
+  },
   mover(c, dt, inp) { if (c.space) this.spaceStep(c, dt, inp); else if (c.heli) this.heliStep(c, dt, inp); else this.liftStep(c, dt); },
   riding(c, dt, inp) { const R = c.ride, t = R.t; baseRide.call(this, c, dt, inp); if (R.slow && c.ride) { c.s -= c.v * dt * .5; R.t = t + dt * .5; this.blimpSpot(c.s, c.d - (R.roof ? 0 : R.x || 0), c.h, 0); } },
   killed(c, by, kind) {
@@ -239,17 +255,18 @@ Object.assign(Game, {
   feat(id) { if (!this.play) baseFeat.call(this, id); }, // legends only count in real races
   snap() { return this.play ? null : baseSnap.call(this); },
   finish() { if (!this.play) return baseFinish.call(this); const r = Save.races, w = Save.wins, b = Save.best, R = Save.race; baseFinish.call(this); Save.races = r; Save.wins = w; Save.best = b; Save.race = R; save(); },
-  resetCombos(old) { this.seenS = {}; this.found = []; this.kt = []; this.rage = this.unfog = this.dark = this.heliT = 0; this.broke = {}; for (const m of this.sharks) m.visible = false; for (const f of this.fishes || []) { f.t = 0; f.m.visible = false; } this.hs.s = this.P.s + 200; if (this.play) this.P.sp = Save.opt.playSp || 'rocket'; else if (!old && secretCount() >= 5) for (const p of this.players) if (!p.sp) { const L = this.crateIds(); p.sp = L[Math.random() * L.length | 0]; } else if (secretCount() >= 10) { const L = this.crateIds(); p.sp2 = L[Math.random() * L.length | 0]; } },
+  resetCombos(old) { this.seenS = {}; this.found = []; this.kt = []; this.rage = this.unfog = this.dark = this.heliT = 0; this.broke = {}; for (const m of this.sharks) m.visible = false; for (const f of this.fishes || []) { f.t = 0; f.m.visible = false; } this.hs.s = this.P.s + 200; if (this.play) this.P.sp = Save.opt.playSp || 'rocket'; else if (!old && secretCount() >= 8) for (const p of this.players) if (!p.sp) { const L = this.crateIds(); p.sp = L[Math.random() * L.length | 0]; } else if (secretCount() >= 16) { const L = this.crateIds(); p.sp2 = L[Math.random() * L.length | 0]; } },
   weatherView(dt) { baseWave.call(this, dt); const k = clamp((this.P.h - 70) / 260, 0, 1), T = this.T, s = this.scene, e = this.dark > 0 ? .75 * Math.min(1, this.dark) : 0, dim = 1 - Math.max(k * .97, e); s.backgroundIntensity = dim; if (this.unfog > 0) s.fog.density = T.fd * lerp(1, .15, Math.min(1, this.unfog)); if (k > 0) s.fog.density = (T.fd || .0004) * (1 - k * .9); else if (T !== TIMES.fog) s.fog.density = T.fd || (T === TIMES.sunset ? .0005 : .00036); this.stars3.visible = k > .15 || e > .3; if (this.stars3.visible) { this.stars3.position.copy(this.camera.position); this.stars3.material.opacity = Math.max(k, e); } if (k > .3) this.wx.visible = false; else this.wx.visible = !!T.wx; },
 });
 
 // ---- the Secrets page ----
 const secretsPage = () => {
   const n = secretCount(), S = SPECIALS.filter(q => !shutQ(q)), sp = Save.opt.playSp && S.some(q => q.id === Save.opt.playSp) ? Save.opt.playSp : 'rocket', next = MILES.find(m => m.n > n);
-  return `<section class="secrets"><div class="lead"><h1>Secrets</h1><p>${n} of ${SECRETS.length} found. Try the wrong thing in the right place: on the blimp, over the lake, in the pits, at the finish line, in bad weather. Each secret pays the first time and a quarter of that in later races.${next ? ` ${next.n - n} more for ${next.name}.` : ''}</p>
-  <h2>Playground</h2><p>A race with no prize money and endless specials. Pick one here, press <kbd>X</kbd> to use it and <kbd>Y</kbd> to switch. Secrets count. Legends do not.</p><div class="chips" role="group" aria-label="Special">${S.map(q => `<button data-do="playsp" data-v="${q.id}" aria-pressed="${q.id === sp}">${q.name}</button>`).join('')}</div><div class="btns"><button class="go" data-do="play">Open the playground</button><button data-do="load" data-v="${sp}" ${Save.rocket ? 'disabled' : ''}>${Save.rocket ? `${SPECIALS.find(q => q.id === loaded()).name} loaded for your next race` : `Load it for a real race: ${cash(LOAD_COST)}`}</button></div>
+  return `<section class="secrets"><div class="lead">${goals('secrets')}<h1>Secrets</h1><p>${n} of ${SECRETS.length} found. Try the wrong thing in the right place: on the blimp, over the lake, in the pits, at the finish line, in bad weather. Each secret pays the first time, and a tenth of that in later races.${next ? ` ${next.n - n} more for ${next.name}.` : ''}</p>
+  <h2>Playground</h2><p>A race with no prize money and endless specials. Pick one here, press <kbd>X</kbd> to use it and <kbd>Y</kbd> to switch. What you discover here is written down, but it only counts once you do it in a real race.</p><div class="chips" role="group" aria-label="Special">${S.map(q => `<button data-do="playsp" data-v="${q.id}" aria-pressed="${q.id === sp}">${q.name}</button>`).join('')}</div><div class="btns"><button class="go" data-do="play">Open the playground</button><button data-do="load" data-v="${sp}" ${Save.rocket ? 'disabled' : ''}>${Save.rocket ? `${SPECIALS.find(q => q.id === loaded()).name} loaded for your next race` : `Load it for a real race: ${cash(LOAD_COST)}`}</button></div>
   <h2>Rewards</h2><ul class="miles">${MILES.map(m => `<li class="${n >= m.n ? 'done' : ''}"><b>${m.n}</b><span><strong>${m.name}.</strong> ${m.text}</span></li>`).join('')}</ul></div>
   <ol>${SECRETS.map(q => { const f = Save.secrets[q.id], t = Save.told[q.id]; return `<li class="${f ? 'done' : ''}"><h2>${f ? q.name : '? ? ?'}</h2><b>${f ? 'Found' : cash(q.pay)}</b><p>${f || t ? q.how : q.hint}</p>${f || t ? '' : `<button data-do="tell" data-v="${q.id}">Tell me for ${cash(HINT_COST)}</button>`}</li>`; }).join('')}</ol></section>`;
 };
 const loaded = () => Save.rocket === 1 ? 'rocket' : Save.rocket;
 const hintLine = () => { const L = SECRETS.filter(q => !Save.secrets[q.id]); return L.length ? `<p class="hint"><b>Secret to find:</b> ${L[Math.random() * L.length | 0].hint}</p>` : ''; };
+const goals = now => `<div class="chips" role="group">${[['secrets', 'Secrets'], ['legends', 'Legends']].map(([k, n]) => `<button data-do="tab" data-v="${k}" aria-pressed="${k === now}">${n}</button>`).join('')}</div>`;
