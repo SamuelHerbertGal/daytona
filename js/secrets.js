@@ -54,7 +54,7 @@ const SECRETS = [
   // Things to hop on
   ['balloon', 'Pop star', 15000, 'Past the first ramp, there are balloons. They look bouncy.', 'Hit the ramp after the start line at 200 mph and land on a balloon.'],
   ['trail', 'Around the world', 60000, 'One balloon is a stunt. Five is a journey.', 'Bounce along all five balloons, steering from one to the next.'],
-  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. The helicopter catches you and drops you on the leader.'],
+  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. On some flights the helicopter comes and catches you and drops you on the leader.'],
   ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive over the green lift near the end of the lap at 180 mph. It throws you onto the grandstand roof.'],
   // No special needed
   ['flame', 'Flaming corkscrew', 15000, 'Through the ring, but not the right way up.', 'Barrel roll through a ring of fire.'],
@@ -80,7 +80,7 @@ const SECRETS = [
   ['flip', 'Head over heels', 20000, 'There are two ways to spin a flying car. Nobody said to pick one.', 'In the air, hold S to backflip and hold left or right to roll. Land one of each in the same jump.'],
   ['hang', 'Hang loose', 25000, 'The blimp crew left something with wings lying around up there.', 'While riding the blimp, hold S. You sail off on its hang glider.'],
   ['thermal', 'Hot air', 15000, 'Burning cars make warm air, and warm air goes up. So could you.', 'With glider wings or the hang glider open, fly over a car that has just been wrecked. The heat lifts you.'],
-  ['goose', 'Honorary goose', 30000, 'Fly long enough, and somebody may think you are one of them.', 'Glide at 40 feet or higher for a moment and a flock of geese joins you. Stay in the middle of the V for five seconds.'],
+  ['goose', 'Honorary goose', 30000, 'Fly long enough, and somebody may think you are one of them.', 'Glide at 40 feet or higher for a moment and a flock of geese may join you. Stay in the middle of the V for five seconds.'],
   ['deflect', 'Bulletproof ballet', 20000, 'Someone shooting at you? Give them a twirl.', 'Barrel roll or backflip in the air while a car is shooting at you. The bullets bounce back.'],
   ['rodeo', 'Missile rodeo', 25000, 'A missile with nobody to chase could carry a passenger.', 'Fire a missile in midair with no car ahead in your sights. You ride it. Press S to let it go.'],
   ['skyhook', 'Skyhook', 25000, 'The helicopter never comes close enough. Do you own any rope?', 'Fire the grapple hook in midair with no rival ahead in your sights. It catches the TV helicopter.'],
@@ -92,6 +92,10 @@ const SECRETS = [
   ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Hit two rivals or police cars with the tail of your car in one drift.'],
   ['mudpie', 'Mud in the eye', 15000, 'Whoever is right behind you gets whatever your tyres throw.', 'Drift through mud or snow with a car close behind you. The driver cannot see and has to slow down.'],
   ['frisbee', 'Frisbee', 20000, 'Take a slide with you when you leave the ground.', 'Drift up a ramp and keep holding S. The car spins flat in the air. Let go in time, and land after a full turn.'],
+  // Flying down the pass
+  ['eagle', 'Off the mountain', 60000, 'The road goes round the mountain. At three hundred and fifty miles an hour, you do not have to.', 'On the Himalayan pass, be in the air at 350 mph or more. You leave the road, fly across the valley and come down like a bomb. A rocket engine and nitro over a crest will do it.'],
+  ['echo', 'Echo', 20000, 'Loud noises and loose rocks do not mix. How loud can a car be?', 'Break the sound barrier, 300 mph, on the Himalayan pass. The boom shakes rocks loose on the cars ahead.'],
+  ['feather', 'Light as a feather', 15000, 'Anyone can fall off a mountain. Try doing it neatly.', 'On the Himalayan pass, make five clean landings in one race: a second and a half in the air, wheels level and steering straight as you touch down.'],
   // The highway
   ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and hit the ramp at 190 mph. You fly over the bridge.'],
   ['salmon', 'Salmon run', 15000, 'Some fish only swim upstream.', 'Drive on the wrong side of the highway for ten seconds in a row.'],
@@ -251,7 +255,7 @@ Object.assign(Game, {
         b.sq = .45; Snd.tone(180, 620, .28, .5, 'sine'); this.shake = .3; P.balls = b.i ? (P.balls || 0) + 1 : 1; P.h = b.top; this.award('stunt', `Balloon ${b.i + 1}`, 1000 * (b.i + 1)); P.tr = 0; this.secret('balloon', 1); const n = this.balls[b.i + 1], T = 1.9; if (n) { P.vh = (n.top - P.h) / T + GRAV * T / 2; P.hopI = b.i + 1; P.hopS = P.s + P.v * T; UI.msg(n.d > b.d ? 'Steer right to the next one!' : 'Steer left to the next one!'); } else { P.vh = 34; P.hopI = -1; if (P.balls >= 5) { this.rain(P.wpos.clone().setY(P.wpos.y + P.h), 140); this.secret('trail'); } } P.from = null; }); else if (b.m.visible && !(b.gone > 0) && P.hopI !== b.i && !P.ride && !P.space && P.airT > .2 && Math.abs(lapGap(P.s, b.s)) < 4 && Math.abs(P.d - b.d) < 4 && P.h > b.top + b.up - 9 && P.h <= b.top + b.up - 3) this.as(P, () => this.popBalloon(b));
     }
     // helicopter
-    const H = this.hs, R = this.players.find(p => p.heli), F = !R && this.players.find(p => p.air && !p.wreck && !p.meteor && !(p.homing || p.drop) && !(p.hopI >= 0) && this.predict(p, COPTER) > 0 && p.h > 6 && this.time > (this.heliT || 0) && !(TRACK === 'oval' && TRK.wrap(p.s) > 1700 && TRK.wrap(p.s) < 2600)); let t = null;
+    const H = this.hs, R = this.players.find(p => p.heli), F = !R && this.players.find(p => p.air && p.guest === 'taxi' && !p.wreck && !p.meteor && !(p.homing || p.drop) && !(p.hopI >= 0) && this.predict(p, COPTER) > 0 && p.h > 6 && this.time > (this.heliT || 0) && !(TRACK === 'oval' && TRK.wrap(p.s) > 1700 && TRK.wrap(p.s) < 2600)); let t = null;
     if (F) { t = this.predict(F, COPTER); const k = F.wing > 0 ? .2 : t; H.s = damp(H.s, H.s + lapGap(F.s + F.v * k, H.s), 9, dt); H.lane = H.lane ?? clamp(F.d + (Math.random() < .5 ? -1 : 1) * 4.5, -9, 9); H.d = damp(H.d, H.lane, 9, dt); H.h = damp(H.h, COPTER, 7, dt); if (F.vh < 0 && F.h < COPTER + 1.4 && F.h > COPTER - 3 && Math.abs(lapGap(F.s, H.s)) < 14 && Math.abs(F.d - H.d) < 3) this.as(F, () => { this.freeP(F); F.air = 0; F.wing = 0; F.heli = { t: 0 }; F.charged = F.charged || 0; this.shake = .6; Snd.play('crash', .5); UI.msg('Air taxi! Next stop: the leader', 1); this.award('stunt', 'Helicopter landing', 4000); this.secret('copter', 1); }); }
     else if (!R) { const P = this.players[0]; H.s += lapGap(P.s + 320, H.s) * Math.min(1, dt * .5) + P.v * dt * .9; H.d = damp(H.d, -95, .6, dt); H.h = damp(H.h, 75, .6, dt); H.lane = null; }
     const m = this.heliM, p = TRK.pos(H.s, H.d, 0, m.position); p.y += H.h; m.rotation.set(0, Math.PI - TRK.head(H.s) * 0, 0); m.quaternion.setFromRotationMatrix(TRK.basis(H.s, 0, this.M)); m.rotateY(Math.PI); m.rotateX(.08); for (const r of this.rotors) r.rotation.y += dt * 38;

@@ -1,7 +1,8 @@
 // Things you can do without any special weapon: flips, gliding tricks, riding a missile, the grapple in midair, the wall and burnouts.
 // Nothing here puts anything on the track. Loaded last, and wraps the methods from the other files.
-const skillBase = {}; for (const k of ['input', 'fly', 'liftStep', 'land', 'place', 'terrain', 'bounds', 'limits', 'gravity', 'hurt', 'fire', 'riding', 'extraStep', 'wreck', 'resetCombos', 'view', 'target', 'killed']) skillBase[k] = Game[k];
+const skillBase = {}; for (const k of ['input', 'fly', 'liftStep', 'land', 'place', 'terrain', 'bounds', 'limits', 'gravity', 'hurt', 'fire', 'riding', 'extraStep', 'wreck', 'resetCombos', 'view', 'target', 'killed', 'sonic']) skillBase[k] = Game[k];
 KILLS.whip = ['Whipped off the road', 2500];
+const RD_WILD = !!(ROAD && RD.wild), EAGLE_V = 156.5; // 350 mph
 const offTurn = a => Math.abs(a - Math.round(a / TAU) * TAU), FLIP = 7.4, WALL_V = 58, wallSide = s => TRACK === 'oval' ? 1 : TRACK === 'eight' && Math.abs(TRK.k(s)) > .001 ? Math.sign(TRK.k(s)) : 0; // which side has a tall fence to drive on
 
 Object.assign(Game, {
@@ -37,10 +38,12 @@ Object.assign(Game, {
   },
   liftStep(c, dt, inp) {
     const L = c.lift; if (!L.at || L.fall) return skillBase.liftStep.call(this, c, dt, inp); this.tumbling(c, dt, inp?.flip); const end = L.k + L.v * dt / (L.p.D * 1.1) >= 1, n = Math.round((c.fl || 0) / TAU), rolls = Math.round(L.tr / TAU), hp = c.hp; if (end && offTurn(c.fl || 0) > 1.1) L.tr = 1.6;
-    skillBase.liftStep.call(this, c, dt, inp); if (!c.lift) { c.fl = 0; if (!L.miss && !c.wreck && c.hp === hp) this.flipped(n, rolls); }
+    if (L.eagle) { const keep = [this.leapt, this.leaps]; this.leapt = new Set(); this.leaps = 1; try { skillBase.liftStep.call(this, c, dt, inp); } finally { [this.leapt, this.leaps] = keep; } /* not one of the two cliff jumps */ for (let i = 0; i < 4; i++) { const p = c.lift ? L.at.clone() : c.wpos.clone(); p.x += (Math.random() - .5) * 3; p.y += .6 + Math.random(); p.z += (Math.random() - .5) * 3; this.fx.p(1, p, { x: c.vel.x * .85, y: c.vel.y * .85, z: c.vel.z * .85 }, .4, 2, .5, i % 2 ? [4, 1.4, .2] : [4, 2.6, .5], .8); } if (!c.lift && !c.wreck) { this.slam(c, 2); c.rkt = 0; c.v = Math.min(c.v, 88); c.inv = 1.8; } }
+    else skillBase.liftStep.call(this, c, dt, inp); if (!c.lift) { c.fl = 0; if (!L.miss && !c.wreck && c.hp === hp) this.flipped(n, rolls); }
   },
   land(c) {
-    if (c.mis > 0) this.loose(c, 1); if (!c.me) return skillBase.land.call(this, c); const n = Math.round((c.fl || 0) / TAU), rolls = Math.round(c.tr / TAU), hp = c.hp, flat = Math.abs(Math.round((c.fs || 0) / TAU)), bad = offTurn(c.fl || 0) > 1.1 || offTurn(c.fs || 0) > 1.1 || offTurn(c.tr) > 1.1; if (bad) c.tr = 1.6; c.fl = c.fs = 0; skillBase.land.call(this, c); if (!bad && !c.wreck && !c.air && c.hp === hp) { this.flipped(n, rolls); if (flat) { this.award('stunt', flat > 1 ? `Flat spin x${flat}` : 'Flat spin', 1000 * flat * flat); this.secret('frisbee'); } }
+    if (c.mis > 0) this.loose(c, 1); if (!c.me) return skillBase.land.call(this, c); const n = Math.round((c.fl || 0) / TAU), rolls = Math.round(c.tr / TAU), hp = c.hp, r = c.from, T = c.airT, off = Math.max(offTurn(c.tr), offTurn(c.fl || 0), offTurn(c.fs || 0)), flat = Math.abs(Math.round((c.fs || 0) / TAU)), bad = offTurn(c.fl || 0) > 1.1 || offTurn(c.fs || 0) > 1.1 || offTurn(c.tr) > 1.1; if (r?.crest && T < 1.2) r.jump = 1; /* short hops forgive a crooked landing */ if (bad) c.tr = 1.6; c.fl = c.fs = 0; skillBase.land.call(this, c); if (!bad && !c.wreck && !c.air && c.hp === hp) { this.flipped(n, rolls); if (flat) { this.award('stunt', flat > 1 ? `Flat spin x${flat}` : 'Flat spin', 1000 * flat * flat); this.secret('frisbee'); } }
+    this.touchdown(c, off, T, r);
   },
   flipped(n, rolls) { if (!n) return; this.award('stunt', n > 1 ? `${n} backflips` : 'Backflip', 1200 * n * n); if (rolls) this.secret('flip'); },
 
@@ -89,8 +92,11 @@ Object.assign(Game, {
     const wing = s => { const g = new Geo(); g.quad([0, 0, .34], [s * 1.05, .1, .26], [s * 1.05, .1, -.3], [0, 0, -.36], F); g.quad([s * 1.05, .1, .26], [s * 1.95, 0, -.22], [s * 1.9, 0, -.4], [s * 1.05, .1, -.3], { color: 0x3a322a, rough: .9 }); return g.build(); }, W = [wing(1), wing(-1)];
     return this.geese = Array.from({ length: 7 }, (_, i) => { const G = new THREE.Group(), w = W.map(g => new THREE.Mesh(g, this.stuntM)); G.add(new THREE.Mesh(body, this.stuntM), ...w); G.visible = false; this.scene.add(G); const n = Math.ceil(i / 2), q = i % 2 ? 1 : -1; return { G, w, x: i ? q * (n * 1.9 + .3) : 0, z: 21 - n * 3, p: i * .7 }; });
   },
+  visitor(P) { // who turns up while you fly: the geese, the TV helicopter or, mostly, nobody. Never both, and rarer once you know their secrets
+    const up = P.air && !(P.from?.crest && !(P.wing > 0)), open = up && P.wing > 0; if (!up) P.guest = ''; else if ((!P.wasUp || (open && !P.wasOpen && !P.guest)) && !(this.guestT > this.time)) { const u = Math.random(), k = Save.secrets.goose ? .12 : .4, q = Save.secrets.copter ? .12 : .4; P.guest = open && u < k ? 'geese' : u > 1 - q ? 'taxi' : ''; if (P.guest) this.guestT = this.time + 40; } P.wasUp = up; P.wasOpen = open;
+  },
   gooseStep(dt) {
-    let F = this.vee; if (!F) { const c = this.players.find(p => p.glT > 1.2 && p.h > 11 && p.geesed == null && !p.wreck); if (!c) return; c.geesed = !Save.secrets.goose || Math.random() < .4 ? 1 : 0; if (!c.geesed) return; /* a rare sight once you know about them */ F = this.vee = { c, t: 0, near: 0, far: 0, d0: 0, d: c.d, h: 16, up: 0 }; this.flock(); this.as(c, () => UI.msg('Geese! Stay in the V', 1)); Snd.tone(420, 300, .16, .25, 'sawtooth'); setTimeout(() => Snd.tone(440, 310, .18, .25, 'sawtooth'), 260); }
+    let F = this.vee; if (!F) { const c = this.players.find(p => p.glT > 1.2 && p.h > 11 && p.guest === 'geese' && !p.wreck); if (!c) return; c.guest = ''; F = this.vee = { c, t: 0, near: 0, far: 0, d0: 0, d: c.d, h: 16, up: 0 }; this.flock(); this.as(c, () => UI.msg('Geese! Stay in the V', 1)); Snd.tone(420, 300, .16, .25, 'sawtooth'); setTimeout(() => Snd.tone(440, 310, .18, .25, 'sawtooth'), 260); }
     const c = F.c, on = c.glT > 0 && !c.wreck; F.t += dt; if (!F.go && (!on || F.far > 2.2 || F.t > 15)) F.go = .01; if (F.go) F.go += dt; if (F.go > 3) { this.vee = null; for (const g of this.geese) g.G.visible = false; return; }
     if (!F.go) { const m = clamp(F.t - 1.5, 0, 1); F.d0 = damp(F.d0, Math.sin(F.t * .85) * 4.2 * m, 3, dt); F.d = clamp(damp(F.d, c.d * .15, .5, dt), 2 - TRK.W / 2, TRK.W / 2 - 2); F.h = damp(F.h, 0, 1.6, dt); const x = Math.abs(F.d + F.d0 - c.d); if (F.t > 1.5) { if (x < 2.7) { F.near += dt; F.far = 0; c.wing = Math.max(c.wing, 1.4); c.vh = damp(c.vh, c.h < 26 ? 2 : 0, 3, dt); if (F.near > 5 && !F.done) { F.done = 1; this.as(c, () => { this.award('stunt', 'Flew with the geese', 3000); this.secret('goose'); }); } } else F.far += dt; } F.s = c.s; F.y = c.h; F.v = c.v; } else { F.s += (F.v + 8) * dt; F.y += 9 * dt; }
     for (const g of this.geese) { const a = Math.sin(this.time * 7 + g.p); g.G.visible = F.t > .05; TRK.basis(F.s + g.z, F.d, this.M); g.G.quaternion.setFromRotationMatrix(this.M); g.G.rotateY(Math.PI); TRK.pos(F.s + g.z, F.d + F.d0 + g.x * 1.15, F.y + F.h + 1 + a * .12, g.G.position); g.w[0].rotation.z = a * .55; g.w[1].rotation.z = -a * .55; }
@@ -98,7 +104,7 @@ Object.assign(Game, {
 
   // ---- up on the wall: nitro, and steer into the fence ----
   terrain(c, dt) {
-    skillBase.terrain.call(this, c, dt); if (!c.me) return; const W = c.wall; if (W && (c.air || c.wreck || c.onr)) { c.wall = null; return; } const q = wallSide(c.s), lim = TRK.W / 2 - c.wid / 2 + .42, st = c.steer;
+    if (c.me && RD_WILD && c.air) this.falling(c, dt); skillBase.terrain.call(this, c, dt); if (!c.me) return; if (RD_WILD && !c.air) this.crest(c); const W = c.wall; if (W && (c.air || c.wreck || c.onr)) { c.wall = null; return; } const q = wallSide(c.s), lim = TRK.W / 2 - c.wid / 2 + .42, st = c.steer;
     if (!W) { if (q && c.nOn && c.nitro > .15 && c.v > WALL_V && st * q > .4 && c.d * q > lim - .25 && !c.air && !c.onr && !(c.wallT > this.time)) { c.wall = { q, t: 0, up: 0 }; c.drift = 0; Snd.noise(500, 1600, .8, .5, 'bandpass'); } return; }
     if (!c.nOn && !(st * W.q < -.2)) W.off = 1; const on = !W.off && q === W.q && c.nOn && st * W.q > -.2 && c.v > WALL_V - 8; W.up = damp(W.up, on ? 1 : 0, on ? 4.5 : 3.5, dt); c.h = W.up * 2.7; c.vh = 0; if (on) { W.t += dt; c.nitro = Math.min(1, c.nitro + dt / (6.4 * c.st.nitro)); if (W.t > 2.5 && !W.done) { W.done = 1; this.secret('wall'); } this.shake = Math.max(this.shake, .16); if (Math.random() < .7) this.fx.sparks(TRK.pos(c.s - 1.4, c.d + W.q * .8, c.h, this.v[0]), c.vel, 2, 5); if (Math.random() < .12) Snd.play('scrape'); }
     if (st * W.q < -.45 && W.up > .3) { c.wall = null; c.wallT = this.time + 1; c.air = 1; c.airT = 0; c.tr = 0; c.from = { wall: 1, jump: 1 }; /* forgiving: steering away also starts a roll */ c.vh = 10; c.psi = -W.q * .1; Snd.play('nitro'); this.award('stunt', 'Wall jump', 1200); return; }
@@ -114,6 +120,31 @@ Object.assign(Game, {
     }
     if (P.burn > .7 && !P.air) { P.kick = Math.min(1.8, P.burn); P.v = Math.max(P.v, 16 + Math.min(2.5, P.burn) * 10); Snd.play('nitro'); this.fx.sparks(P.wpos, P.vel, 20, 8); } P.burn = P.spinV = P.nuts = 0; P.yawA = damp((P.yawA || 0) - Math.round((P.yawA || 0) / TAU) * TAU, 0, 9, dt);
   },
+
+  // ---- the pass: fast enough, and the road drops away from under you ----
+  fall(s, v) { return -GRAV - v * v * (TRK.slope(s + 5) - TRK.slope(s - 5)) / 10; }, // how hard you are pressed onto the road (minus) or lifted off it (plus)
+  falling(c, dt) {
+    // the ground keeps falling away while you fly, and the drop itself makes you faster
+    if (!(c.wing > 0) && !(c.mis > 0) && !c.meteor) { c.vh += (this.fall(c.s, c.v) + GRAV) * dt; c.v += Math.max(0, -TRK.slope(c.s)) * 20 * dt; if (c.rkt > 0 && c.v < 206) c.v += (c.nOn ? 34 : 24) * dt; else if (c.v < c.st.top) c.v += 4.5 * dt; }
+    if (c.v >= EAGLE_V && c.airT > .3 && !c.wreck && !(c.wing > 0) && !(c.mis > 0) && !(c.eagleT > this.time)) this.eagle(c);
+  },
+  crest(c) {
+    if (c.onr || c.lift || c.wreck || c.v < 48 || c.drift || c.s > TRK.LEN - 150 || c.s < 60 || this.inLane(c) || Math.abs(TRK.k(c.s + c.v * .3)) > 1 / 250 || this.fall(c.s, c.v) < 1) return;
+    let t = 0, h = 0, vh = 0, s = c.s; while (t < 4) { vh += this.fall(s, c.v) * .04; h += vh * .04; s += c.v * .04; t += .04; if (h <= 0) break; } if (t < .5) return; // not worth leaving the ground for
+    if (c.v < 100) for (let x = -20; x < c.v * 1.2; x += 10) if (Math.abs(TRK.k(s + x)) > 1 / 150) return; // no blind jumps into a tight corner, unless you are on a rocket
+    c.air = 1; c.airT = 0; c.tr = c.fl = c.fs = 0; c.vh = 0; c.from = { crest: 1 }; c.airS = c.s; Snd.noise(500, 1300, .5, .35, 'bandpass');
+  },
+  touchdown(c, off, T, r) { // a tidy landing gives you a push, a crooked one costs speed
+    if (!r?.crest || c.wreck || c.air || T < .9) return; const far = Math.round(c.s - c.airS); if (off < .35 && Math.abs(c.steer) < .3) { c.kick = Math.max(c.kick || 0, Math.min(1.8, .3 + T * .5)); c.nitro = Math.min(1, c.nitro + .12 * T); this.award('stunt', 'Clean landing', 250 * T); if (T > 1.5) { c.soft = (c.soft || 0) + 1; if (c.soft === 5) this.secret('feather'); } } else if (off > .35) c.v *= .93;
+    if (far > 200 && far > (Save.far || 0) && !this.play) { Save.far = far; this.award('stunt', `Your longest jump: ${far} m`, far * 4); }
+  },
+  eagle(c) { // off the mountain: straight across the valley to a lower part of the road
+    const L = []; for (let x = 600; x <= 1900; x += 20) { const s = c.s + x; if (s > TRK.LEN - 500 || inPitZone(s) || inPitZone(s + 100) || TRK.crests.some(q => q > s - 40 && q < s + 170) || [0, 50, 100, 150].some(q => Math.abs(TRK.k(s + q)) > 1 / 210)) continue; const D = TRK.pos(s, 0).distanceTo(c.wpos); if (D > 330) L.push([D, s]); }
+    let r, p; for (const [D, s] of L.sort((a, b) => b[0] - a[0])) { const q = { s: c.s, len: 0, d: c.d, hgt: c.h, leap: { s, d: 0, need: 0, arc: 40 + D * .05, id: 'eagle', name: 'Off the mountain', pay: 15000 } }; for (let n = 0; n < 7 && !r; n++) { const w = leapPath(q); let low = 1e9; for (let k = .1; k < .95; k += .03) { const e = w.at(k); low = Math.min(low, e.y - TRK.ground(e.x, e.z)); } if (low > 16) { r = q; p = w; } else q.leap.arc += Math.max(12, 20 - low); } if (r) break; } // the longest flight that clears every ridge
+    if (!r) { c.eagleT = this.time + .5; return; }
+    c.lift = { r, p, miss: false, base: 0, k: 0, tr: c.tr, v: Math.min(c.v, 215), at: p.at(0), dir: new THREE.Vector3(), eagle: 1, v0: c.v }; c.eagleT = this.time + 12; c.air = 0; c.from = null; c.h = 3; c.vh = 0; c.drift = 0; c.psi = 0; this.shake = 1; this.flash = .25; Snd.play('nitro'); Snd.noise(200, 1800, 2.6, 1); this.big('OFF THE MOUNTAIN!');
+  },
+  sonic(P, dt) { const was = P.boomT || 0; skillBase.sonic.call(this, P, dt); if (!RD_WILD || was > 0 || P.boomT !== 15) return; const L = this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && this.gap(o, P) > 0 && this.gap(o, P) < 420).slice(0, 3); L.forEach((o, i) => this.slides.push({ t: .8 + i * .5, o, by: P })); Snd.noise(120, 40, 3.4, 1.2); this.secret('echo'); },
 
   // ---- what a drift throws up depends on the ground, and cars get dirty ----
   ground(c) { // what are the tyres on?
@@ -136,11 +167,11 @@ Object.assign(Game, {
   },
   view(dt) { skillBase.view.call(this, dt); const P = this.P; P.wallC = damp(P.wallC || 0, P.wall ? P.wall.q * P.wall.up : 0, 5, dt); if (!P.out && Math.abs(P.wallC) > .01 && this.cam !== 1) { this.camera.translateX(-P.wallC * 3.2); this.camera.translateY(Math.abs(P.wallC) * .5); this.camera.rotateY(-P.wallC * .2); this.camera.rotateZ(P.wallC * .13); } },
   wreck(c, by, kind) { c.mis = c.reel = c.fl = c.fs = c.burn = c.yawA = 0; c.wall = null; if (c.misM) c.misM.visible = false; skillBase.wreck.call(this, c, by, kind); },
-  resetCombos(old) { skillBase.resetCombos.call(this, old); this.vee = null; for (const g of this.geese || []) g.G.visible = false; },
+  resetCombos(old) { skillBase.resetCombos.call(this, old); this.vee = null; this.guestT = 0; for (const g of this.geese || []) g.G.visible = false; },
   extraStep(dt) {
     skillBase.extraStep.call(this, dt); if (this.state !== 'race') return; for (const c of this.cars) if (!c.wreck) c.warm = 0;
     this.each(P => {
-      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); if (!(P.mis > 0)) return; if (!P.air) { P.mis = 0; P.misM.visible = false; return; }
+      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); this.visitor(P); if (!(P.mis > 0)) return; if (!P.air) { P.mis = 0; P.misM.visible = false; return; }
       P.mis -= dt; const p = P.body.localToWorld(new THREE.Vector3(0, -.28, -2.7)); for (let i = 0; i < 2; i++) this.fx.p(1, p, { x: P.vel.x * .6, y: 0, z: P.vel.z * .6 }, .28, 1.5, .3, i ? [4, 1.8, .4] : [5, 3.4, 1.4], .9); if (Math.random() < .6) this.fx.smoke(p, { x: 0, y: 0, z: 0 }, .9, .55, .4, 1.4); if (P.mis <= 0) this.loose(P);
     }); this.gooseStep(dt);
   },
