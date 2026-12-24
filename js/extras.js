@@ -24,7 +24,7 @@ const FEATS = [
   { id: 'vault', name: 'Bank heist', how: 'Smash through the steel vault. You need speed plus a heavy car, a strong shield or Juggernaut.', pay: 40000 },
   { id: 'surf', name: 'Truck surfer', how: 'Drive up the catapult truck, brake to match its speed and stay on top for five seconds.', pay: 15000 },
   { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof. Get there up the service ramp in the last turn, from the blimp by steering right when told to, or break the bank vault and use the lift it opens. Or fly over the city rooftops three times in one race.', pay: 75000 },
-  { id: 'boom', name: 'Boomtown', how: 'Wreck two rivals with one set of exploding barrels.', pay: 20000 },
+  { id: 'boom', name: 'Boomtown', how: 'Wreck two cars with one set of exploding barrels. Rivals and police cars both count.', pay: 20000 },
   { id: 'zap', name: 'Thunderbolt', how: 'In a thunderstorm, barrel roll in the air and lightning finds you. Then land near two rivals or police cars, on any track. Lightning on the road, a water skip or a blimp ride also charge you up.', pay: 40000 },
   { id: 'twist', name: 'Twister', how: 'In the desert, let the tornado at the speedway throw you onto the blimp. Or let the one on the dirt road throw you, and land in one piece.', pay: 50000 },
   { id: 'ice', name: 'Ice dancer', how: 'In the snow, drive down the dirt road onto the frozen lake, then hold S and steer to drift for four seconds. Or hold one drift on the snowy Himalayan pass until you have spent six seconds in its bends.', pay: 20000 },
@@ -84,13 +84,16 @@ Object.assign(Game, {
   onSpur(s, d) { s = TRK.wrap(s); return s > 1800 && s < DIRT.a && d < DIRT.d(s) - 5 && d > -100; }, // dirt patch left of the lake ramp, leading into the water
   infield(s) { // how far down the infield you can drive here
     if (TRK.both) return .53 - TRK.W / 2;
-    const m = TRK.wrap(s), h = foldS(s); if (h < PIT.half) return PIT.wall + 1.4; const far = lerp(-61, -88, smooth(PIT.half, PIT.end, h)); return m > DIRT.s0 && m < DIRT.s3 ? Math.min(far, lerp(-88, -170, smooth(1740, 1850, m) * smooth(2570, 2430, m))) : far; // the whole infield is open: come and go where you like
+    const m = TRK.wrap(s), h = foldS(s); return h < PIT.half ? PIT.wall + 1.4 : BANK.lim(m); // the whole infield is open: come and go where you like
   },
   roadAim(c) { // off the oval, the car straightens up along the road it is on instead of along the speedway
-    if (ROAD) return this.sideAim(c); if (c.d > -14) return 0; const m = TRK.wrap(c.s); if (this.onSpur(c.s, c.d) && c.d < DIRT.d(c.s) - 6.5) return 0; if (m > DIRT.b && m < DIRT.s3 && c.d < DIRT.d(m) - 6) return clamp((DIRT.d(m) - c.d) * .012, .05, .42); const f = DIRT.on(c.s, c.d, 11) ? s => DIRT.d(s) : foldS(c.s) >= PIT.half && PIT.on(c.s, c.d, 11) ? s => PIT.c(s) : null; if (!f) return 0; const h = c.v * .25; return clamp((f(c.s + h + 1) - f(c.s + h - 1)) / 2 + (f(c.s) - c.d) * .02, -.4, .4);
+    if (ROAD) return this.sideAim(c); if (c.d > -14) return 0; const m = TRK.wrap(c.s); if (this.onSpur(c.s, c.d) && c.d < DIRT.d(c.s) - 6.5) return 0; if (m > DIRT.b && m < DIRT.s3 && c.d < DIRT.d(m) - 6) return clamp((DIRT.d(m) - c.d) * .012, .05, .42); const f = DIRT.on(c.s, c.d, 9) ? s => DIRT.d(s) : foldS(c.s) >= PIT.half && PIT.on(c.s, c.d, 9) ? s => PIT.c(s) : null; if (!f) return 0; const h = c.v * .25, turn = (f(c.s + h + 1) - f(c.s + h - 1)) / 2; if (!this.onPath(c, turn)) return 0; return clamp(turn + (f(c.s) - c.d) * .02, -.4, .4);
+  },
+  onPath(c, turn) { // the car follows a side road by itself only once you have pointed it along that road. Until then it goes straight on
+    if (Math.abs(turn) > .05 && c.psi * turn <= 0 || Math.abs(c.psi) < Math.abs(turn) * .45) { if (Math.abs(turn) > .05) c.follow = 0; } else if (Math.abs(turn) > .05) c.follow = this.time + 1.5; if (c.follow > this.time) c.follow = this.time + 1.5; return Math.abs(turn) <= .05 || c.follow > this.time;
   },
   groundY(s, d) { // the grass sits lower than the raised roads
-    if (ROAD || d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e);
+    if (ROAD || d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e) + BANK.y(s, d);
   },
   fly(c, dt, inp) {
     c.v = Math.max(0, c.v + (inp.nitro ? 5 : -1.5) * dt); c.psi = damp(c.psi, 0, 1.5, dt); c.steer = damp(c.steer, inp.steer, 9, dt); c.slip = c.ax = c.yaw = 0; c.drift = 0; c.slide = damp(c.slide || 0, 0, 6, dt); c.brk = 0; c.thr = inp.thr;
@@ -149,7 +152,7 @@ Object.assign(Game, {
   },
   barrelStep(dt) {
     for (const q of this.barrels) { if (q.t > 0) { q.t -= dt; if (q.t <= 0) q.m.visible = true; continue; } for (const p of this.players) if (!q.fuse && !p.wreck && !p.ride && p.h < 1.4 && Math.abs(lapGap(p.s, q.s)) < 2.8 && Math.abs(p.d - q.d) < p.wid / 2 + .7) { q.fuse = .001; q.by = p; if (p.nOn && p.v > 60) { p.air = 1; p.airT = 0; p.tr = 0; p.onr = null; p.from = null; p.vh = 20; p.inv = Math.max(p.inv, .3); this.as(p, () => this.secret('bounce')); } else this.hurt(p, 18, null, 1); }
-      if (!q.fuse) continue; q.fuse -= dt; if (q.fuse > 0) continue; q.fuse = 0; q.t = 1e9; q.m.visible = false; const c = q.by || this.players[0], k0 = c.kills, p = q.m.position.clone(); p.y += .8; this.blastKind = 'barrel'; this.blast(p, q.s, q.d, c, 150, 13); this.blastKind = null; if (this.time - (c.barT || -9) > 1) c.barN = 0; c.barT = this.time; c.barN += c.kills - k0; if (c.barN >= 2) this.as(c, () => this.feat('boom'));
+      if (!q.fuse) continue; q.fuse -= dt; if (q.fuse > 0) continue; q.fuse = 0; q.t = 1e9; q.m.visible = false; const c = q.by || this.players[0], up = this.cars.filter(o => !o.me && !o.civ && !o.wreck), p = q.m.position.clone(); p.y += .8; this.blastKind = 'barrel'; this.blast(p, q.s, q.d, c, 150, 13); this.blastKind = null; if (this.time - (c.barT || -9) > 3) c.barN = 0; c.barT = this.time; c.barN += up.filter(o => o.wreck).length; /* rivals and police */ if (c.barN >= 2) this.as(c, () => this.feat('boom'));
       if (this.T === TIMES.night) this.fireworks(p); // at night they are fireworks
     }
   },
@@ -254,8 +257,9 @@ Object.assign(Game, {
 
   // ---- pit lane: slower, but four seconds in it makes the car good as new, and the police give up ----
   pit(c, dt) {
-    const inLane = c.me && !c.air && (ROAD ? this.inLane(c) : foldS(c.s) < PIT.half && c.d < PIT.wall), lim = ROAD ? RD.pit.lim : 62; if (!c.me) return; if (inLane && !c.inPit) { c.pitS = 0; const lost = this.stars > 0 && c === this.offender; if (lost) this.dropCops(); UI.msg(lost ? 'Pit stop! You lost the police' : 'Pit stop: full service'); Snd.play('pick'); } c.inPit = inLane; const slow = ROAD ? !c.air && this.pullIn(c) : c.d < -16.5 && !c.air && TRK.wrap(c.s) > 3000 && foldS(c.s) >= PIT.half && PIT.on(c.s, c.d, 14); if (slow) c.d = damp(c.d, ROAD ? laneC(c.s) : PIT.c(c.s), ROAD ? 3 : 1.6, dt); // speed limiter and a guiding hand on the way in
-    if ((inLane || slow) && c.v > lim && !(c.rkt > 0)) c.v = Math.max(lim, c.v - 45 * dt); if (!inLane) return; const was = c.pitS || 0; c.pitS = was + dt;
+    const inLane = c.me && !c.air && (ROAD ? this.inLane(c) : foldS(c.s) < PIT.half && c.d < PIT.wall), lim = ROAD ? RD.pit.lim : 62; if (!c.me) return; if (inLane && !c.inPit) { c.pitS = 0; const lost = this.stars > 0 && c === this.offender; if (lost) this.dropCops(); UI.msg(lost ? 'Pit stop! You lost the police' : 'Pit stop: full service'); Snd.play('pick'); } c.inPit = inLane; if (ROAD && !c.air && this.pullIn(c)) c.d = damp(c.d, laneC(c.s), 1.2, dt); // a guiding hand, only for as long as you steer that way
+    if (inLane && c.v > lim && !(c.rkt > 0)) c.v = Math.max(lim, c.v - 32 * dt); // the speed limiter works inside the lane and nowhere else
+    if (!inLane) return; const was = c.pitS || 0; c.pitS = was + dt;
     if (c.pitS >= 4) { this.goodAsNew(c); if (was < 4) { UI.msg('Good as new!', 1); Snd.play('go'); } return; } c.hp = Math.min(c.hpMax, c.hp + c.hpMax * .25 * dt); c.nitro = Math.min(1, c.nitro + .25 * dt);
     this.pitT = (this.pitT || 0) + dt; if (this.pitT > .5) { this.pitT = 0; for (const a of c.arms) { a.left = Math.min(a.ammo, a.left + Math.max(1, Math.round(a.ammo * .125))); a.told = 0; } UI.ammo(c); this.fx.sparks(c.wpos, c.vel, 6, 5); }
   },
