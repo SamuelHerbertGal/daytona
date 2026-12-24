@@ -54,7 +54,7 @@ const SECRETS = [
   // Things to hop on
   ['balloon', 'Pop star', 15000, 'Past the first ramp, there are balloons. They look bouncy.', 'Hit the ramp after the start line at 200 mph and land on a balloon.'],
   ['trail', 'Around the world', 60000, 'One balloon is a stunt. Five is a journey.', 'Bounce along all five balloons, steering from one to the next.'],
-  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. On some flights the helicopter comes and catches you and drops you on the leader.'],
+  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. On some flights the helicopter comes and catches you and drops you on the leader. On an open road it lets you fly it: steer anywhere you like and hold S to let go.'],
   ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive over the green lift near the end of the lap at 180 mph. It throws you onto the grandstand roof.'],
   // No special needed
   ['flame', 'Flaming corkscrew', 15000, 'Through the ring, but not the right way up.', 'Barrel roll through a ring of fire.'],
@@ -99,6 +99,14 @@ const SECRETS = [
   // Very fast, very twisted
   ['drill', 'Human drill', 40000, 'Three rolls is a corkscrew. What do you call five?', 'Land five or more barrel rolls in one jump. Big leaps and falls from high up give you the time.'],
   ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred. Be the first.', 'Reach 400 mph on any road. Rocket engine and nitro in a very fast car, with a tow or a downhill to help.'],
+  // Off the road
+  ['goat', 'Mountain goat', 30000, 'The road zigzags down the mountain. Goats do not.', 'On the Himalayan pass, fly off the edge and come down on a lower part of the road, cutting off at least 250 metres.'],
+  ['temple', 'Pilgrim', 50000, 'Somebody lives out there, away from the road, under a golden roof. They would love a visitor.', 'On the Himalayan pass, land on the terrace of the monastery. They repair the car and give you a special.'],
+  ['scenic', 'The scenic route', 10000, 'Who says a race has to stay on the road?', 'On an open road, drive across country for eight seconds and get back to the road by yourself.'],
+  ['crop', 'Crop circle', 40000, 'Farmers along the highway tell strange stories about one of their fields.', 'On the highway, leave the road in the farm country and drive into the crop circle on the right. Wings, the air taxi or nitro through the rail all work.'],
+  ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, land on the roof of a barn.'],
+  ['hopper', 'Roof hopper', 40000, 'The best road through the city is not on the ground.', 'Land on three different roofs in one race in the city.'],
+  ['alley', 'Dead end', 15000, 'Side streets go somewhere too.', 'In the city, turn into a side street and drive all the way to the end.'],
   // The highway
   ['beam', 'Balance beam', 20000, 'The highway has a third road, about ten feet wide.', 'On the highway, jump the ramp where the middle barrier starts, land on top of the barrier and stay on it for 500 metres. It wobbles, so keep correcting.'],
   ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and hit the ramp at 190 mph. You fly over the bridge.'],
@@ -254,7 +262,7 @@ Object.assign(Game, {
     }
     for (const P of this.players) {
       if (!P.air || P.wreck) { P.hopI = -1; continue; } if (P.from && P.from === RAMPS[0] && P.airT < .05 && !P.hopped && this.balls.length) { P.hopped = 1; if (P.v >= 89) { for (const b of this.balls) if (b.gone > 0) { b.gone = 0; b.m.visible = true; b.up = 40; } const t = this.predict(P, 7); if (t > 0) { P.hopI = 0; P.hopS = P.s + P.v * t; } } else this.as(P, () => UI.msg('Hit that ramp at 200 mph to reach the balloons')); }
-      if (P.airT > .3) P.hopped = 0; if (P.wing > 0 && P.from?.lake && P.vh < 0 && P.h > DECK - 3 && !this.rider && this.world.blimp) { this.catchAt = clamp(P.s + P.v * .25, 2140, 2480); this.catchD = P.d; this.catchT = 2; }
+      if (P.airT > .3) P.hopped = 0; if (P.wing > 0 && !P.from?.lake && TRACK === 'oval' && !this.catchT && Math.abs(lapGap(P.s, 2200)) < 80 && P.d < -34 && P.h > DECK - 6) { P.from = { lake: 1 }; if (P.h < DECK) P.vh = 7; } /* glide up to the blimp from anywhere */ if (P.wing > 0 && P.from?.lake && P.vh < 0 && P.h > DECK - 3 && !this.rider && this.world.blimp) { this.catchAt = clamp(P.s + P.v * .25, 2140, 2480); this.catchD = P.d; this.catchT = 2; }
       for (const b of this.balls) if (!(b.gone > 0) && P.vh < 0 && !P.meteor && Math.abs(lapGap(P.s, b.s)) < 9 && Math.abs(P.d - b.d) < 3.6 - b.i * .25 && P.h < b.top + b.up + 1 && P.h > b.top + b.up - 3) this.as(P, () => {
         b.sq = .45; Snd.tone(180, 620, .28, .5, 'sine'); this.shake = .3; P.balls = b.i ? (P.balls || 0) + 1 : 1; P.h = b.top; this.award('stunt', `Balloon ${b.i + 1}`, 1000 * (b.i + 1)); P.tr = 0; this.secret('balloon', 1); const n = this.balls[b.i + 1], T = 1.9; if (n) { P.vh = (n.top - P.h) / T + GRAV * T / 2; P.hopI = b.i + 1; P.hopS = P.s + P.v * T; UI.msg(n.d > b.d ? 'Steer right to the next one!' : 'Steer left to the next one!'); } else { P.vh = 34; P.hopI = -1; if (P.balls >= 5) { this.rain(P.wpos.clone().setY(P.wpos.y + P.h), 140); this.secret('trail'); } } P.from = null; }); else if (b.m.visible && !(b.gone > 0) && P.hopI !== b.i && !P.ride && !P.space && P.airT > .2 && Math.abs(lapGap(P.s, b.s)) < 4 && Math.abs(P.d - b.d) < 4 && P.h > b.top + b.up - 9 && P.h <= b.top + b.up - 3) this.as(P, () => this.popBalloon(b));
     }
