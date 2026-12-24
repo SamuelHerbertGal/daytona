@@ -14,8 +14,13 @@ Object.assign(Game, {
   },
 
   // ---- things to do in a drift ----
-  target(c, back, range) { // in a slide the guns also reach whoever is beside you
-    const t = skillBase.target.call(this, c, back, range); if (t || !this.side || back) return t; let g = 26; let b = null; for (const o of this.cars) { if (o === c || o.wreck || o.haul || o.civ || o.h > 6) continue; const q = Math.hypot(this.gap(o, c), o.d - c.d); if (q < g) { g = q; b = o; } } return b;
+  target(c, back, range) { // your guns follow the nose of the car, also in a slide, and reach anybody right beside you
+    const t = skillBase.target.call(this, c, back, range); if (!c.me || back) return t; range = Math.min(range, this.T.sight || 1e9); const A = c.psi + (c.slide || 0); let b = t, bs = t ? Math.hypot(this.gap(t, c), t.d - c.d) + (t.civ ? 500 : 0) : 1e9;
+    for (const o of this.cars) { if (o === c || o.wreck || o.haul || o.civ || o.h > 6) continue; const g = this.gap(o, c), x = o.d - c.d, q = Math.hypot(g, x); if (q > range) continue; let a = Math.atan2(x, g) - A; a = Math.abs(a - Math.round(a / TAU) * TAU); if (!(q < 13 && g > -4) && !(a < .16 + 1.4 / q && g > 0)) continue; const sc = q * (1 + a * .7); if (sc < bs) { bs = sc; b = o; } } return b;
+  },
+  swing(c, t) { // the gun on the roof turns to its target, and what it shoots flies that way too
+    const g = this.gap(t, c), x = t.d - c.d; c.aim = Math.atan2(x, g) - c.psi - (c.slide || 0); c.aimT = .5; const q = this.shots[this.shots.length - 1]; if (!q || q.c !== c || q.born || q.back) return; q.born = 1; if (q.sky) return; const n = Math.hypot(g, x) < 13, T = n ? .13 : Math.max(.12, (g - 3) / Math.max(20, q.v - t.v)); q.lat = Math.abs(x) / T;
+    if (n) { q.t = t; q.s = c.s + clamp(g, -2, 2); q.v = t.v + (g - clamp(g, -2, 2)) / T; if (q.w.id === 'grenade') { q.dr = x / T; q.vh = 2; q.life = .4; } }
   },
   killed(c, by, kind) { if (by.drift && !c.civ && (!kind || kind === 'gun' || kind === 'zap') && by.fired && this.time - by.fired < 1) this.secret('driveby'); return skillBase.killed.call(this, c, by, kind); },
   sliding(P, dt) {
@@ -39,11 +44,20 @@ Object.assign(Game, {
   liftStep(c, dt, inp) {
     const L = c.lift; if (!L.at || L.fall) return skillBase.liftStep.call(this, c, dt, inp); this.tumbling(c, dt, inp?.flip); const end = L.k + L.v * dt / (L.p.D * 1.1) >= 1, n = Math.round((c.fl || 0) / TAU), rolls = Math.round(L.tr / TAU), hp = c.hp; if (end && offTurn(c.fl || 0) > 1.1) L.tr = 1.6;
     if (L.eagle) { const keep = [this.leapt, this.leaps]; this.leapt = new Set(); this.leaps = 1; try { skillBase.liftStep.call(this, c, dt, inp); } finally { [this.leapt, this.leaps] = keep; } /* not one of the two cliff jumps */ for (let i = 0; i < 4; i++) { const p = c.lift ? L.at.clone() : c.wpos.clone(); p.x += (Math.random() - .5) * 3; p.y += .6 + Math.random(); p.z += (Math.random() - .5) * 3; this.fx.p(1, p, { x: c.vel.x * .85, y: c.vel.y * .85, z: c.vel.z * .85 }, .4, 2, .5, i % 2 ? [4, 1.4, .2] : [4, 2.6, .5], .8); } if (!c.lift && !c.wreck) { this.slam(c, 2); c.rkt = 0; c.v = Math.min(c.v, 88); c.inv = 1.8; } }
-    else skillBase.liftStep.call(this, c, dt, inp); if (!c.lift) { c.fl = 0; if (!L.miss && !c.wreck && c.hp === hp) this.flipped(n, rolls); }
+    else skillBase.liftStep.call(this, c, dt, inp); if (!c.lift) { c.fl = 0; if (!L.miss && !c.wreck && c.hp === hp) { this.flipped(n, rolls); this.spun(rolls); if (c.charged > 0) this.discharge(c); } }
   },
   land(c) {
-    if (c.mis > 0) this.loose(c, 1); if (!c.me) return skillBase.land.call(this, c); const n = Math.round((c.fl || 0) / TAU), rolls = Math.round(c.tr / TAU), hp = c.hp, r = c.from, T = c.airT, off = Math.max(offTurn(c.tr), offTurn(c.fl || 0), offTurn(c.fs || 0)), flat = Math.abs(Math.round((c.fs || 0) / TAU)), bad = offTurn(c.fl || 0) > 1.1 || offTurn(c.fs || 0) > 1.1 || offTurn(c.tr) > 1.1; if (r?.crest && T < 1.2) r.jump = 1; /* short hops forgive a crooked landing */ if (bad) c.tr = 1.6; c.fl = c.fs = 0; skillBase.land.call(this, c); if (!bad && !c.wreck && !c.air && c.hp === hp) { this.flipped(n, rolls); if (flat) { this.award('stunt', flat > 1 ? `Flat spin x${flat}` : 'Flat spin', 1000 * flat * flat); this.secret('frisbee'); } }
+    if (c.mis > 0) this.loose(c, 1); if (!c.me) return skillBase.land.call(this, c); const n = Math.round((c.fl || 0) / TAU), rolls = Math.round(c.tr / TAU), hp = c.hp, r = c.from, T = c.airT, off = Math.max(offTurn(c.tr), offTurn(c.fl || 0), offTurn(c.fs || 0)), flat = Math.abs(Math.round((c.fs || 0) / TAU)), bad = offTurn(c.fl || 0) > 1.1 || offTurn(c.fs || 0) > 1.1 || offTurn(c.tr) > 1.1; if (r?.crest && T < 1.2) r.jump = 1; /* short hops forgive a crooked landing */ if (bad) c.tr = 1.6; c.fl = c.fs = 0; skillBase.land.call(this, c); if (!bad && !c.wreck && !c.air && c.hp === hp) { this.flipped(n, rolls); this.spun(rolls); if (flat) { this.award('stunt', flat > 1 ? `Flat spin x${flat}` : 'Flat spin', 1000 * flat * flat); this.secret('frisbee'); } }
     this.touchdown(c, off, T, r);
+  },
+  spun(rolls) { rolls = Math.abs(rolls); if (rolls >= 5) this.secret('drill'); if (rolls < 4 || rolls <= (Save.rolls || 3)) return; Save.rolls = rolls; this.award('stunt', `New record: ${rolls} rolls`, rolls * 1500); }, // most barrel rolls in one jump
+  onWall(P, dt) { // along the top of the highway's middle barrier, on the belly of the car
+    const r = P.onr?.top ? P.onr : null; if (!r) { const n = Math.round((P.s - (P.wall0 ?? P.s))); if (P.wall0 != null && n >= 60 && !P.wreck) this.award('stunt', `Rode the barrier ${n}m`, Math.min(6000, n * 8)); P.wall0 = null; return; }
+    if (P.wall0 == null) { P.wall0 = P.s; Snd.play('scrape'); } if (P.s - P.wall0 > 500) this.secret('beam'); const left = r.s + r.len + r.flat - P.s, st = Math.abs(P.steer); if (r.off && left < 90) { P.d = Math.min(P.d + 6 * dt, -11); P.psi = 0; } else { if (st < .3) P.psi = damp(P.psi, 0, 9, dt); P.d += ((P.d - r.d) * .95 + Math.sin(this.time * 1.7 + P.wall0) * .9) * dt; } /* it is narrow and it tips: keep correcting */ // something stands on the barrier ahead: slide off in time
+    if (P.v > 20) { this.grind(P, 0, Math.random() < .5 ? 1 : -1); if (Math.random() < .2) Snd.play('scrape'); this.shake = Math.max(this.shake, .1); }
+  },
+  rod(P) { // a storm: spin in the air and you are the best lightning rod around
+    if (!this.T.wet || P.charged > 0 || (P.rodT || 0) > this.time || P.h > 60 || !(P.air || P.lift?.at) || Math.abs(P.lift?.at ? P.lift.tr : P.tr) < TAU * .8) return; P.rodT = this.time + 40; this.flash = 1; this.shake = .7; Snd.noise(700, 40, 2.2, 1); const p = P.lift?.at ? P.lift.at.clone() : P.wpos.clone().setY(P.wpos.y + P.h + 1); let a = p.clone(); for (let i = 1; i < 9; i++) { const b = p.clone().add(new THREE.Vector3((Math.random() - .5) * 9, i * 14, (Math.random() - .5) * 9)); this.fx.beam(a, b, 0xb8d0ff, .3, .3); a = b; } this.fx.sparks(p, P.vel, 24, 12, 1); this.charge(P, 'Lightning found you! Land near two cars');
   },
   flipped(n, rolls) { if (!n) return; this.award('stunt', n > 1 ? `${n} backflips` : 'Backflip', 1200 * n * n); if (rolls) this.secret('flip'); },
 
@@ -59,7 +73,7 @@ Object.assign(Game, {
       const t = this.target(c, false, w.range); if (w.id === 'missile' && !t) { c.wing = 0; c.mis = 3.2; c.vh = Math.max(c.vh, 4); this.misMesh(c); Snd.play('missile'); this.shake = .5; UI.msg(`Riding the missile! Press ${this.slowKey()} to let it go`, 1); this.award('stunt', 'Missile ride', 1500); this.secret('rodeo'); return; }
       if (w.id === 'hook' && (!t || t.civ) && !c.reel && !this.players.some(p => p.heli) && this.time > (this.heliT || 0)) { c.reel = 1.1; Snd.tone(300, 1500, .4, .25, 'sawtooth'); UI.msg('Got the helicopter!', 1); return; }
     }
-    this.side = c.me && c.drift && ['pistol', 'mg', 'tesla', 'frost'].includes(w.id); try { return skillBase.fire.call(this, c, w, back); } finally { this.side = false; }
+    const t = c.me && !back && !c.air ? this.target(c, back, w.range) : null, n = this.shots.length, r = skillBase.fire.call(this, c, w, back); if (t) { if (this.shots.length > n || !['grenade', 'blaster', 'missile', 'fireworks'].includes(w.id)) this.swing(c, t); } return r;
   },
   misMesh(c) { if (!c.misM) { if (!this.misG) { const g = new Geo(), W = { color: 0xe8eaec, rough: .3 }, R = { color: 0xd8231c, rough: .35, glow: .15 }; g.cyl(.42, .42, 4.6, 22, { rot: [1.57, 0, 0], ...W }); g.cyl(0, .42, 1.3, 22, { at: [0, 0, 2.95], rot: [1.57, 0, 0], ...R }); for (const z of [1.7, -1.2]) g.cyl(.435, .435, .22, 22, { at: [0, 0, z], rot: [1.57, 0, 0], ...R }); for (const a of [.785, 2.356]) g.box(2.3, .07, .9, { at: [0, 0, -1.9], rot: [0, 0, a], ...R }); g.cyl(.3, .38, .3, 18, { at: [0, 0, -2.4], rot: [1.57, 0, 0], color: 0x222222 }); this.misG = g.build(); } c.misM = new THREE.Mesh(this.misG, vmat()); c.misM.position.y = -.28; c.misM.castShadow = true; c.body.add(c.misM); } c.misM.visible = true; },
   loose(c, hit) { // the missile goes on without you, or blows up under you if you land with it
@@ -151,10 +165,18 @@ Object.assign(Game, {
     if (this.icy() && c.d < -50) return 'ice'; const T = this.T, dirt = TRACK === 'dirt' || (TRACK === 'oval' && c.d < -18 && DIRT.on(c.s, c.d, 9)); return T.snow ? 'snow' : dirt ? T.wet ? 'mud' : 'dirt' : T.wet ? 'water' : TRACK === 'pass' ? 'stones' : 'road';
   },
   driftSpray(c) { // the boost builds up behind you: blue after a moment, then orange. On tarmac it shows as sparks, anywhere else as flames from the exhaust
-    const G = this.ground(c), p = this.sp2 = this.sp2 || new THREE.Vector3(), out = -Math.sign(c.slide || 1), w = Math.abs(c.slide || 0), rnd = q => (Math.random() - .5) * q, hot = c.driftT > 2, col = hot ? [5, 2, .3] : [.7, 2, 6], at = (e, h) => TRK.pos(c.s - c.len * .38, c.d + e * c.wid * .42 - (c.slide || 0) * 1.6, h, p);
-    if (c.driftT > .8 && Math.random() < .7) { if (G === 'road') for (const e of [-1, 1]) this.fx.p(1, at(e, .18), { x: c.vel.x * .72 + rnd(5), y: 1.5 + Math.random() * 3, z: c.vel.z * .72 + rnd(5) }, .32, .16, .05, col, 1, 10); else for (const e of [-.4, .4]) this.fx.p(1, c.body.localToWorld(p.set(e, .35, -c.S.L / 2 - .1)), { x: c.vel.x * .97 + rnd(1.5), y: .4, z: c.vel.z * .97 + rnd(1.5) }, .1, hot ? .75 : .5, .12, col, .9); }
+    const G = this.ground(c), p = this.sp2 = this.sp2 || new THREE.Vector3(), out = -Math.sign(c.slide || 1), w = Math.abs(c.slide || 0), rnd = q => (Math.random() - .5) * q, hot = c.driftT > 2, at = (e, h) => TRK.pos(c.s - c.len * .38, c.d + e * c.wid * .42 - (c.slide || 0) * 1.6, h, p);
+    if (c.driftT > .8) { if (G === 'road') this.grind(c, hot ? 0 : 1, out); else this.exhaust(c, hot ? 0 : 1, hot ? 1.25 : 1); }
     if (G === 'road' || w < .15) return; const S = { mud: [.055, .034, .018], dirt: [.34, .24, .14], stones: [.36, .33, .29], snow: [.93, .95, 1], ice: [.8, .93, 1], water: [.66, .74, .8] }[G], q = this.sp3 = this.sp3 || new THREE.Vector3(); TRK.pos(c.s - c.len * .38, c.d + out * 5, .2, q).sub(at(out, .2)).normalize();
     for (let i = 0; i < (G === 'mud' ? 4 : 2); i++) { const v = 4 + Math.random() * 9 * (.5 + w), chunk = G === 'mud' || G === 'ice' || i; this.fx.p(0, p, { x: c.vel.x * .5 + q.x * v + rnd(4), y: 2.5 + Math.random() * (G === 'mud' ? 7 : 5), z: c.vel.z * .5 + q.z * v + rnd(4) }, .9, chunk ? .14 + Math.random() * .24 : .6, chunk ? .12 : 3, S, chunk ? 1 : .5, chunk ? 17 : 6, .4); }
+  },
+  grind(c, blue, out) { // the floor of the car scrapes the tarmac: a fan of sparks from both back corners, thicker on the outside of the slide
+    const H = this.fx.hot, p = this.sp4 = this.sp4 || new THREE.Vector3(), q = this.sp5 = this.sp5 || new THREE.Vector3(), n = c.driftT > 2 ? 14 : 9, up = this.sp6 = (this.sp6 || new THREE.Vector3()).setFromMatrixColumn(TRK.basis(c.s, c.d, this.M), 1); TRK.pos(c.s, c.d + 1, 0, q).sub(TRK.pos(c.s, c.d, 0, p)).normalize();
+    for (const e of [-1, 1]) { c.G.localToWorld(p.set(e * c.S.L * .17, .06, -c.S.L * .4)); const m = e === -out ? n : n * .5; for (let i = 0; i < m; i++) { const f = .7 + Math.random() * .29, sd = out * Math.random() * 6 + (Math.random() - .5) * 3, u = .6 + 5.2 * Math.random() * Math.random(), b = Math.random() / 60; H.add(p.x - c.vel.x * b, p.y + .04, p.z - c.vel.z * b, c.vel.x * f + q.x * sd + up.x * u, c.vel.y * f + q.y * sd + up.y * u, c.vel.z * f + q.z * sd + up.z * u, .16 + Math.random() * Math.random() * .75, .0028 + Math.random() * Math.random() * .012, blue, .8 + Math.random() * .5); } }
+    this.fx.shine(p, blue, c.onr?.top ? 3 : 11);
+  },
+  exhaust(c, blue, k) { // two short, sharp flames
+    const H = this.fx.hot, p = this.sp4 = this.sp4 || new THREE.Vector3(), b = this.sp5 = (this.sp5 || new THREE.Vector3()).set(0, 0, -1).transformDirection(c.body.matrixWorld); for (const e of [-.34, .34]) for (let i = 0; i < 5; i++) { c.body.localToWorld(p.set(e + (Math.random() - .5) * .05, .33 + (Math.random() - .5) * .04, -c.S.L / 2 - .02)); const v = (6 + Math.random() * 13) * k, r = () => (Math.random() - .5) * 1.4; H.add(p.x, p.y, p.z, c.vel.x + b.x * v + r(), c.vel.y + b.y * v + r(), c.vel.z + b.z * v + r(), .03 + Math.random() * .05, -(.03 + Math.random() * .035) * k, blue, .55); } this.fx.shine(p, blue, 6);
   },
   dirty(c, dt) { // mud sticks until you pull in, cross the lake or drive through the rain for a while
     const u = c.mat.userData.u?.uMud; if (!u || !dt) return; const G = c.air || c.wreck || c.lift ? '' : this.ground(c), k = c.v / 60 * dt, was = c.mud || 0; let m = was; if (G === 'mud') m = Math.min(1, m + k * (c.drift ? .16 : .022)); else if (G === 'dirt') m = m > .42 ? m : Math.min(.42, m + k * (c.drift ? .05 : .01)); else if (G === 'water') m = Math.max(0, m - dt * .03); if (c.skims || (c.d < -50 && !c.air && this.onLake(c))) m = 0; if (c.inPit) m = Math.max(0, m - dt * .5);
@@ -165,13 +187,13 @@ Object.assign(Game, {
   place(c, dt) {
     skillBase.place.call(this, c, dt); this.dirty(c, dt); const g = c.G; if (c.fl) { g.translateY(.7); g.rotateX(-c.fl); g.translateY(-.7); } if (c.wall) g.rotateZ(-c.wall.q * c.wall.up * 1.12); if (c.yawA || c.fs) g.rotateY(-(c.yawA || 0) - (c.fs || 0));
   },
-  view(dt) { skillBase.view.call(this, dt); const P = this.P; P.wallC = damp(P.wallC || 0, P.wall ? P.wall.q * P.wall.up : 0, 5, dt); if (!P.out && Math.abs(P.wallC) > .01 && this.cam !== 1) { this.camera.translateX(-P.wallC * 3.2); this.camera.translateY(Math.abs(P.wallC) * .5); this.camera.rotateY(-P.wallC * .2); this.camera.rotateZ(P.wallC * .13); } },
+  view(dt) { for (const c of this.players) if (c.mount) { c.aimT = (c.aimT || 0) - dt; const a = c.aimT > 0 ? c.aim : 0, y = c.mount.rotation.y; c.mount.rotation.y = y + (((-a - y + Math.PI * 3) % TAU + TAU) % TAU - Math.PI) * Math.min(1, dt * 18); } skillBase.view.call(this, dt); const P = this.P, H = this.fx.hot; H.m.uniforms.cam.value.copy(P.vel); H.m.uniforms.px.value = this.ph; H.m.uniforms.asp.value = this.camera.aspect; P.wallC = damp(P.wallC || 0, P.wall ? P.wall.q * P.wall.up : 0, 5, dt); if (!P.out && Math.abs(P.wallC) > .01 && this.cam !== 1) { this.camera.translateX(-P.wallC * 3.2); this.camera.translateY(Math.abs(P.wallC) * .5); this.camera.rotateY(-P.wallC * .2); this.camera.rotateZ(P.wallC * .13); } },
   wreck(c, by, kind) { c.mis = c.reel = c.fl = c.fs = c.burn = c.yawA = 0; c.wall = null; if (c.misM) c.misM.visible = false; skillBase.wreck.call(this, c, by, kind); },
   resetCombos(old) { skillBase.resetCombos.call(this, old); this.vee = null; this.guestT = 0; for (const g of this.geese || []) g.G.visible = false; },
   extraStep(dt) {
-    skillBase.extraStep.call(this, dt); if (this.state !== 'race') return; for (const c of this.cars) if (!c.wreck) c.warm = 0;
+    const F = []; for (const P of this.players) if (!P.lift && !P.space && !P.heli) { const m = TRK.basis(P.s, P.d, this.M).elements; F.push({ x: P.wpos.x, y: P.wpos.y + (P.onr ? P.h : 0), z: P.wpos.z, nx: m[4], ny: m[5], nz: m[6] }); } this.fx.hot.floor = F; /* the road that sparks bounce on */ skillBase.extraStep.call(this, dt); if (this.state !== 'race') return; for (const c of this.cars) if (!c.wreck) c.warm = 0;
     this.each(P => {
-      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); this.visitor(P); if (!(P.mis > 0)) return; if (!P.air) { P.mis = 0; P.misM.visible = false; return; }
+      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.onWall(P, dt); this.rod(P); if (P.v * 2.237 > (Save.mph || 0)) Save.mph = Math.floor(P.v * 2.237); this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); this.visitor(P); if (!(P.mis > 0)) return; if (!P.air) { P.mis = 0; P.misM.visible = false; return; }
       P.mis -= dt; const p = P.body.localToWorld(new THREE.Vector3(0, -.28, -2.7)); for (let i = 0; i < 2; i++) this.fx.p(1, p, { x: P.vel.x * .6, y: 0, z: P.vel.z * .6 }, .28, 1.5, .3, i ? [4, 1.8, .4] : [5, 3.4, 1.4], .9); if (Math.random() < .6) this.fx.smoke(p, { x: 0, y: 0, z: 0 }, .9, .55, .4, 1.4); if (P.mis <= 0) this.loose(P);
     }); this.gooseStep(dt);
   },

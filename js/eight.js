@@ -19,6 +19,7 @@ function eightTrack() {
   const basis = (s, d, m = new THREE.Matrix4()) => { pos(s + 1.4, d, 0, a[0]).sub(pos(s - 1.4, d, 0, a[1])).normalize(); pos(s, d + .8, 0, a[2]).sub(pos(s, d - .8, 0, a[3])).normalize(); const up = a[1].crossVectors(a[2], a[0]).normalize(); a[2].crossVectors(a[0], up); return m.makeBasis(a[2], up, a[3].copy(a[0]).negate()); };
   const cross = [LEN - FROM, H - FROM]; // where the two straights meet, once per pass
   const ramps = cross.map(c => ({ s: wrap(c - 78), d: -8, w: 6, len: 16, hgt: 2.6, hoop: { x: 78, h: 7.2, r: 3.8 } }));
+  for (const [s, d] of [[560, -8.4], [1590, 8.4]]) ramps.push({ s, d, w: 5.4, len: 16, hgt: 2.4 }); // one more on each big curve
   return { both: 1, laps: 5, par: 188, cross, ramps, LEN, W, APRON: 0, wrap, pos, basis, k: s => at(K, s), bank: s => at(BK, s), head: s => at(HD, s), X, Z, N, L, H };
 }
 

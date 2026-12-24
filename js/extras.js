@@ -25,7 +25,7 @@ const FEATS = [
   { id: 'surf', name: 'Truck surfer', how: 'Drive up the catapult truck, brake to match its speed and stay on top for five seconds.', pay: 15000 },
   { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof. Get there from the blimp by steering right when told to, or break the bank vault and use the lift it opens. Or fly over the city rooftops three times in one race.', pay: 75000 },
   { id: 'boom', name: 'Boomtown', how: 'Wreck two rivals with one set of exploding barrels.', pay: 20000 },
-  { id: 'zap', name: 'Thunderbolt', how: 'In a thunderstorm, get charged by lightning, a water skip or a blimp ride, then land a jump beside two rivals.', pay: 40000 },
+  { id: 'zap', name: 'Thunderbolt', how: 'In a thunderstorm, barrel roll in the air and lightning finds you. Then land near two rivals or police cars, on any track. Lightning on the road, a water skip or a blimp ride also charge you up.', pay: 40000 },
   { id: 'twist', name: 'Twister', how: 'In the desert, let the tornado at the speedway throw you onto the blimp. Or let the one on the dirt road throw you, and land in one piece.', pay: 50000 },
   { id: 'ice', name: 'Ice dancer', how: 'In the snow, drive down the dirt road onto the frozen lake, then hold S and steer to drift for four seconds. Or hold one drift on the snowy Himalayan pass until you have spent six seconds in its bends.', pay: 20000 },
   { id: 'snow', name: 'Snow king', how: 'Win a race in the snow.', pay: 15000 },
@@ -41,7 +41,7 @@ const FEATS = [
 ];
 const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' }, gate: { need: 45, h: 1.5, pay: 400, back: 1e9, label: 'Road opened', soft: 1 }, hay: { need: 30, h: 1.7, pay: 200, back: 1e9, label: 'Hay bale', soft: 1 }, rock: { need: 60, h: 2.4, pay: 600, back: 1e9, label: 'Rock smashed' }, hydrant: { need: 20, h: 1, pay: 300, back: 1e9, label: 'Fire hydrant', soft: 1 } };
 // ramp colours on the open roads: [odd strips, even strips]
-const RAMPTONE = { stone: [{ color: 0x9a978e, rough: .9 }, { color: 0xc6c3ba, rough: .9 }], steel: [{ color: 0x4a5058, rough: .5, metal: .4 }, { color: 0xffc400, rough: .5, glow: .3 }], wood: [{ color: 0x7a5630, rough: .9 }, { color: 0x9a7444, rough: .9 }], rock: [{ color: 0x6e645a, rough: 1 }, { color: 0x7c7166, rough: 1 }], dirt: [{ color: 0x6b4a2c, rough: 1 }, { color: 0x74512f, rough: 1 }] };
+const RAMPTONE = { guard: [{ color: 0x3a3d40, rough: .85 }, { color: 0xe8a800, rough: .6, glow: .12 }], stone: [{ color: 0x9a978e, rough: .9 }, { color: 0xc6c3ba, rough: .9 }], steel: [{ color: 0x4a5058, rough: .5, metal: .4 }, { color: 0xffc400, rough: .5, glow: .3 }], wood: [{ color: 0x7a5630, rough: .9 }, { color: 0x9a7444, rough: .9 }], rock: [{ color: 0x6e645a, rough: 1 }, { color: 0x7c7166, rough: 1 }], dirt: [{ color: 0x6b4a2c, rough: 1 }, { color: 0x74512f, rough: 1 }] };
 const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
 const LEGEND_PAY = 250000, GOLD = 0xffb000;
 const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.MOD) * TRK.MOD; };
@@ -102,8 +102,8 @@ Object.assign(Game, {
   },
   terrain(c, dt) {
     let gh = 0, R = null, X = 0; if (c.haul) return; for (const r of this.ramps || RAMPS) { const x = lapGap(c.s, r.s); if (x < 0 || x > r.len + (r.flat || 0) || Math.abs(c.d - r.d) > r.w / 2 + .5 || (r.haul && !this.hauler)) continue; gh = r.hgt * Math.min(1, x / r.len); R = r; X = x; if (!c.air && gh - c.h > .95) { c.d = r.d + (c.d < r.d ? -1 : 1) * (r.w / 2 + .6); c.psi = 0; R = null; gh = 0; } }
-    if (c.air) { c.airT += dt; c.vh -= this.gravity(c) * dt; c.h += c.vh * dt; if (c.me) { this.hoops(c); if (this.boardBlimp(c)) return; } if (c.h <= gh && c.vh < 0) { c.h = gh; this.land(c); } }
-    else if (R) { c.h = gh; c.vh = X > R.len ? 0 : (c.v - (R.v || 0)) * R.hgt / R.len; if (c.onr !== R) c.surf = c.surfPay = 0; c.onr = R; if (R.haul) this.onHauler(c, X, dt); }
+    if (c.air) { c.airT += dt; c.vh -= this.gravity(c) * dt; c.h += c.vh * dt; if (c.me) { this.hoops(c); if (this.boardBlimp(c)) return; } if (c.h <= gh && c.vh < 0) { c.h = gh; this.land(c); if (R?.top && !c.air) c.onr = R; } }
+    else if (R && !(c.onr && c.onr !== R && c.h - gh > .5)) { c.h = gh; c.vh = X > R.len ? 0 : (c.v - (R.v || 0)) * R.hgt / R.len; if (c.onr !== R) c.surf = c.surfPay = 0; c.onr = R; if (R.haul) this.onHauler(c, X, dt); }
     else if (c.onr) { c.air = 1; c.airT = 0; c.tr = 0; c.from = c.onr; c.onr = null; c.hooped = 0; if (c.from.haul && lapGap(c.s, c.from.s) > 26) { c.vh = 15; c.v += 14; if (c.me) { UI.msg('CATAPULT!', 1); this.award('stunt', 'Catapult', 1000); } } if (c.me) { Snd.play('nitro'); this.callBlimp(c); } }
     else { c.h = 0; c.glide = Math.max(0, (c.glide || 0) - dt); if (c.me && c.d < -50 && !c.wreck) { const p = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()); if (LAKE.inside(p.x, p.z)) { if (FLOATS[c.id]) this.boating(c, dt); else if (!this.icy()) this.water(c); else if (!this.iced) { this.iced = 1; UI.msg('Ice! Hold it straight.'); } } } }
   },
@@ -154,10 +154,10 @@ Object.assign(Game, {
   },
 
   // ---- where weather, weapons and stunts meet ----
-  charge(c, why) { c.charged = 20; c.nitro = 1; UI.msg(why, 1); Snd.tone(200, 1600, .5, .25, 'sawtooth'); },
+  charge(c, why) { c.charged = 30; c.nitro = 1; UI.msg(why, 1); Snd.tone(200, 1600, .5, .25, 'sawtooth'); },
   bolt(a, b) { let p = a.clone(); for (let i = 1; i <= 5; i++) { const q = a.clone().lerp(b, i / 5); if (i < 5) q.add(new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 2, (Math.random() - .5) * 3)); this.fx.beam(p, q, 0xb8d0ff, .16, .25); p = q; } },
   discharge(c) { // a charged car lands: everyone nearby gets the shock
-    c.charged = 0; this.flash = 1; const a = c.wpos.clone().setY(c.wpos.y + 1); this.fx.boom(a, c.vel, .6); this.fx.rings[this.fx.ri].s = 4; Snd.noise(6000, 200, .8, .9, 'bandpass'); let n = 0; for (const o of [...this.cars]) { if (o === c || o.wreck || o.haul || Math.abs(this.gap(o, c)) > 45) continue; this.bolt(a, o.wpos.clone().setY(o.wpos.y + 1)); const k = c.kills; this.hurt(o, 999, c, 0, 'zap'); if (c.kills > k) n++; } if (n >= 2) this.feat('zap'); else if (!n) UI.msg('Zap! Nobody close enough');
+    c.charged = 0; this.flash = 1; const a = c.wpos.clone().setY(c.wpos.y + 1); this.fx.boom(a, c.vel, .6); this.fx.rings[this.fx.ri].s = 4; Snd.noise(6000, 200, .8, .9, 'bandpass'); let n = 0; for (const o of [...this.cars]) { if (o === c || o.wreck || o.haul || Math.abs(this.gap(o, c)) > 60) continue; this.bolt(a, o.wpos.clone().setY(o.wpos.y + 1)); this.hurt(o, 999, c, 0, 'zap'); if (o.wreck > 0 && !o.civ) n++; } if (n >= 2) this.feat('zap'); else UI.msg(n ? 'Zap! One down. Two at once is the trick' : 'Zap! Nobody close enough');
   },
   freeze(o) { if (o.haul || o.wreck) return; o.frozen = 5; for (let i = 0; i < 14; i++) this.fx.p(0, o.wpos, { x: o.vel.x + (Math.random() - .5) * 8, y: 2 + Math.random() * 6, z: o.vel.z + (Math.random() - .5) * 8 }, .9, .6, 2.6, [.92, .96, 1], .8, 8); },
   arc(o, w, c) { // plasma jumps between wet cars
@@ -234,7 +234,8 @@ Object.assign(Game, {
     const b = this.world.blimp; if (!b) return; if (this.rider && !this.rider.ride) this.rider = null; if (this.rider) return; this.catchT = Math.max(0, (this.catchT || 0) - dt); if (!this.catchT) this.catchAt = 0;
     this.blimpSpot(this.catchAt || 2200, this.catchAt ? this.catchD : -71, DECK, dt, this.catchAt ? 5 : .8);
   },
-  sonic(P, dt) { // 300 mph
+  sonic(P, dt) { // 300 mph, and 400
+    P.warpT = Math.max(0, (P.warpT || 0) - dt); if (P.v >= 178.8 && !P.warpT && !P.ride && !P.space && !P.heli) { P.warpT = 20; this.shake = 1; this.flash = .3; Snd.noise(200, 2600, 1.8, 1); this.big('400 MPH!'); this.award('stunt', '400 mph', 10000); this.secret('warp'); }
     P.boomT = Math.max(0, (P.boomT || 0) - dt); if (P.v > 118 && !P.ride) { const p = P.wpos.clone(); p.y += P.h + .8; this.fx.p(0, p, { x: P.vel.x * .9 + (Math.random() - .5) * 14, y: (Math.random() - .3) * 10, z: P.vel.z * .9 + (Math.random() - .5) * 14 }, .22, .6, 3, [.9, .95, 1], .28); }
     if (P.v < SONIC_V || P.boomT || P.ride || P.space || P.heli) return; P.boomT = 15; const p = P.wpos.clone(); p.y += P.h + 1; for (let i = 0; i < 2; i++) { this.fx.boom(p, P.vel, .5); this.fx.rings[this.fx.ri].s = 3 + i * 3; } this.shake = 1; Snd.noise(900, 30, 1.8, 1.4); Snd.tone(70, 22, 1.2, .9, 'sine'); UI.msg('SONIC BOOM!', 1); if (P.skims || this.onLake(P)) this.secret('sound'); this.award('stunt', '300 mph', 4000); this.feat('sonic');
     for (const o of this.cars) if (o !== P && !o.wreck && !o.haul && Math.abs(this.gap(o, P)) < 60) { o.air = 1; o.airT = 0; o.tr = 0; o.vh = 9; o.psi = (Math.random() - .5) * .4; this.hurt(o, 45, P, 0, 'blast'); }
@@ -296,6 +297,7 @@ Object.assign(Game, {
     // ramps with chevrons, and a ring of fire past each one
     this.rings = []; const g = new Geo(), pt = (s, d, h) => { TRK.pos(s, d, 0, V); return [V.x, V.y + h, V.z]; };
     for (const r of RAMPS) {
+      if (r.top) continue; // the barrier itself
       const w = r.w / 2, n = r.lake ? 12 : 8, e = r.s + r.len; for (let i = 0; i < n; i++) { const a = r.s + r.len * i / n, b = r.s + r.len * (i + 1) / n, h0 = r.hgt * i / n + .03, h1 = r.hgt * (i + 1) / n + .03, o = r.tone ? RAMPTONE[r.tone][i % 2] : i % 2 ? { color: 0xffc400, rough: .5, glow: .35 } : { color: 0x15171b, rough: .6 }; g.quad(pt(a, r.d + w, h0), pt(b, r.d + w, h1), pt(b, r.d - w, h1), pt(a, r.d - w, h0), o); for (const q of [w, -w]) g.quad(pt(a, r.d + q, -.7), pt(b, r.d + q, -.7), pt(b, r.d + q, h1), pt(a, r.d + q, h0), r.tone ? { ...RAMPTONE[r.tone][0], glow: 0 } : { color: i % 2 ? 0xd8231c : 0xf2f2ee, rough: .5, glow: .15 }); }
       g.quad(pt(e, r.d - w, -.7), pt(e, r.d + w, -.7), pt(e, r.d + w, r.hgt), pt(e, r.d - w, r.hgt), { color: 0x2a2d32, rough: .6 });
       if (!r.hoop) continue; const hs = r.s + r.hoop.x, t = put(new THREE.Mesh(new THREE.TorusGeometry(r.hoop.r + .35, .26, 10, 44), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1, .15), fog: false })), hs, r.d, r.hoop.h); this.rings.push({ m: t, r });
@@ -306,7 +308,7 @@ Object.assign(Game, {
     const mesh = new THREE.Mesh(g.build(), dbl); mesh.castShadow = mesh.receiveShadow = true; S.add(mesh);
     // overhead signs
     const sign = (s, d, w, lines, bg, fg, y = 6.2) => { const t = canvasTex(1024, 256, (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = fg; c.lineWidth = 12; c.strokeRect(14, 14, W - 28, H - 28); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 128px "Saira Condensed",Arial'; c.fillText(lines[0], W / 2, 92, W - 80); c.font = '800 62px "Saira Condensed",Arial'; c.fillText(lines[1], W / 2, 192, W - 80); }), m = put(new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, color: 0xdddddd })), s, d, y); const q = new Geo(); for (const x of [-w / 2, w / 2]) q.box(.3, y + 1.6, .3, { at: [x, -y / 2 + .6, -.2], color: 0x4a4e54, metal: .6, rough: .4 }); const post = new THREE.Mesh(q.build(), vmat()); post.castShadow = true; m.add(post); };
-    if (ROAD) this.roadSigns(sign); else if (TRACK === 'eight') { for (const r of RAMPS) sign(r.s - 60, r.d, 6.6, ['RAMP', 'JUMP THE CROSSING'], '#111318', '#ffd21f', 5.6); for (const c of TRK.cross) sign(c - 150, 9, 6, ['CROSSING', 'LOOK BOTH WAYS'], '#b3140c', '#ffffff', 5.4); } else {
+    if (ROAD) this.roadSigns(sign); else if (TRACK === 'eight') { for (const r of RAMPS) if (r.hoop) sign(r.s - 60, r.d, 6.6, ['RAMP', 'JUMP THE CROSSING'], '#111318', '#ffd21f', 5.6); for (const c of TRK.cross) sign(c - 150, 9, 6, ['CROSSING', 'LOOK BOTH WAYS'], '#b3140c', '#ffffff', 5.4); } else {
     sign(DIRT.s0 + 70, DIRT.d(DIRT.s0 + 70), 15, ['LAKE JUMP', 'NEEDS NITRO'], '#7a1410', '#ffd21f'); sign(TRK.LEN - 560, PIT.c(560), 14, ['PIT LANE', 'GOOD AS NEW'], '#0b5a3c', '#ffffff'); sign(240, -12.6, 6.6, ['RAMP', '200 MPH?'], '#111318', '#ffd21f', 5.6); }
     // cash: lines of it wherever driving is harder
     const cg = new Geo(); cg.cyl(.55, .55, .12, 24, { rot: [Math.PI / 2, 0, 0], color: 0xffc21a, rough: .25, metal: .6, glow: .5 }); cg.box(.14, .62, .16, { color: 0x2a8a3a, glow: .6 }); const coin = cg.build(), pm = this.picks[0].m.material, add = (s, d, h = 0) => { const m = new THREE.Mesh(coin, pm); S.add(m); this.picks.push({ k: 'cash', m, s, d, h, t: 0 }); };

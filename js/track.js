@@ -51,6 +51,7 @@ if (TRACK === 'oval') { const v = new THREE.Vector3(); let a = 0, b = 0; for (le
 const RAMPS = TRACK !== 'oval' ? TRK.ramps : [
   { s: 300, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
   { s: DIRT.a - 38, d: DIRT.d(DIRT.a - 20), w: 14, len: 34, hgt: 8.5, lake: 1, hoop: { x: 136, h: 21, r: 5.5 } },
+  { s: 2060, d: -12.6, w: 5.6, len: 16, hgt: 2.6 },
   { s: 3640, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
 ];
 // Weather controls shared by the ground materials

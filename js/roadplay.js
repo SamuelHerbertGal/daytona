@@ -15,7 +15,7 @@ Object.assign(Game, {
   // ---- where you can drive ----
   limits(c, lim) {
     const s = TRK.wrap(c.s), hw = TRK.W / 2, e = hw - lim; let inn = -lim, out = lim;
-    if (RD.wrong) { const gap = inGap(s), over = c.d < -14; if (over || gap) inn = RD.wrong[0] + e; if (over && !gap) out = RD.wrong[1] - e; }
+    if (RD.wrong) { const gap = inGap(s), over = c.d < -14; if (c.air || c.onr?.top || c.onr?.kick) { inn = RD.wrong[0] + e; if (over) return [inn, out]; } else if (over || gap) inn = RD.wrong[0] + e; if (over && !gap) out = RD.wrong[1] - e; }
     if (c.d > -14 && inPitZone(s)) { const m = laneC(s), w = LANE.w / 2, [a, b] = LANE.cut, z = pitS(s); if (z < a || z > b) out = m + w - e; else if (c.d > (hw + m - w) / 2 + .2) { inn = m - w + e; out = m + w - e; } }
     if (inSpur(s) && c.d > -14) out = RD.spur.c + RD.spur.w / 2 - e;
     if (c.me && RD.open) for (const q of [1, -1]) if (openEdge(s, q) && c.d * q > lim - .1) { if (c.d * q > hw + .5) { this.tumble(c, q); return [-99, 99]; } if (q > 0) out = 99; else inn = -99; }
@@ -26,7 +26,7 @@ Object.assign(Game, {
   pullIn(c) { const s = pitS(TRK.wrap(c.s)), hw = TRK.W / 2; return s > LANE.at[0] && s < LANE.at[1] + 10 && (c.d > hw + .5 || (s < LANE.cut[0] && c.d > hw - 3.4 && c.steer > .12)); }, // steer right near the side road and it draws you in
   cornerV(c, b) { const g = this.gripAt(c) * .97, far = Math.min(260, c.v * c.v / b / 2 + 12); let v = 1e9; for (let x = 0; x < far; x += 9) { const k = Math.abs(TRK.k(c.s + x)); if (k > 1e-4) v = Math.min(v, Math.sqrt(g / k + 2 * b * x)); } return v; }, // fastest speed that still makes the next corner, braking at b
   behindCar(c) { let v = 1e9; for (const o of this.cars) { if (o === c || o.wreck || o.air || o.opp || (o.me && (c.cop || c.nem)) || Math.abs(o.d - c.d) > (o.wid + c.wid) / 2 - .1) continue; const g = this.gap(o, c) - (o.len + c.len) / 2; if (g > -1 && g < 150) v = Math.min(v, Math.sqrt(o.v * o.v + 24 * Math.max(0, g - 2)) + (g > 5 ? 2 : 0)); } return v; }, // fastest speed that will not run into the car in front
-  leapNear(c, d, far) { return RAMPS.find(r => { const x = lapGap(r.s, c.s); return r.leap && x > -r.len - 4 && x < far && Math.abs(d - r.d) < r.w / 2 + 1.4; }); },
+  leapNear(c, d, far, any) { return RAMPS.find(r => { const x = lapGap(r.s, c.s); return (r.leap || (any && r.kick)) && x > -r.len - 4 && x < far && Math.abs(d - r.d) < r.w / 2 + 1.4; }); },
   tight(c) { if (!ROAD || !RD.slide || c.air || c.v < 26) return 0; const k = TRK.k(c.s + c.v * .28), q = TRK.k(c.s); const m = Math.abs(k) > Math.abs(q) ? k : q; return Math.abs(m) > 1 / 150 ? -Math.sign(m) : 0; }, // in, or just before, a tight corner: 1 = right, -1 = left
   slideShow(c, k, dt) {
     if (c.me && (c.drift || this.tight(c))) { const lim = TRK.W / 2 - c.wid / 2 - .3, q = Math.sign(c.d); if (Math.abs(c.d) > lim - 2.4 && c.psi * q > 0 && !openEdge(c.s, q) && !this.pullIn(c)) c.psi = damp(c.psi, 0, 9, dt); } // near the wall a slide brushes along it instead of slamming in // the look of a powerslide: the car hangs sideways and throws up smoke, stones and sparks
@@ -36,7 +36,7 @@ Object.assign(Game, {
     const lim = TRK.W / 2 - c.wid / 2 - .5; if (c.me && c.d * out > lim - .7) { c.brink = (c.brink || 0) + dt; this.fx.sparks(p, c.vel, 3, 7); this.shake = Math.max(this.shake, .3); }
   },
   tooFast(P) { if (P.air || P.onr || P.rkt > 0 || this.inLane(P) || this.leapNear(P, P.d, 280)) return false; return P.v > this.cornerV(P, 17) * (this.keys.gas ? 1 : .93); }, // the car eases off by itself before tight corners; W pushes harder, and a drift (more grip) lets it go faster still
-  dodge(c, t) { const hw = TRK.W / 2; if (c.d < -14 || t < -14) return t; const r = c.haul ? null : this.leapNear(c, clamp(t, -hw, hw), 130); if (r) t = r.d + (r.d < 0 ? 1 : -1) * (r.w / 2 + c.wid / 2 + .8);
+  dodge(c, t) { const hw = TRK.W / 2; if (c.d < -14 || t < -14) return t; const r = c.haul ? null : this.leapNear(c, clamp(t, -hw, hw), 130, 1); if (r) t = r.d + (r.d < 0 ? 1 : -1) * (r.w / 2 + c.wid / 2 + .8);
     if (!c.civ && !c.haul) { // go round slow traffic early, on whichever side has room
       let b = null, bg = 1e9; for (const o of this.cars) if (o.civ && !o.opp && !o.wreck) { const g = this.gap(o, c); if (g > -o.len / 2 - 3 && g < 26 + Math.max(0, c.v - o.v) * 2.8 && g < bg && Math.min(Math.abs(o.d - t), Math.abs(o.d - c.d)) < (o.wid + c.wid) / 2 + .5) { b = o; bg = g; } }
       if (b) { const w = (b.wid + c.wid) / 2 + 1, m = hw - c.wid / 2 - .6; let q = c.d < b.d ? -1 : 1; if (Math.abs(b.d + q * w) > m) q = -q; t = b.d + q * w; if (this.cars.some(o => o !== c && o !== b && !o.wreck && Math.abs(this.gap(o, c)) < 7 && (o.d - c.d) * Math.sign(t - c.d) > 0 && Math.abs(o.d - c.d) < 3.2)) t = c.d; }
@@ -76,16 +76,33 @@ Object.assign(Game, {
     let beside = 0; for (const o of this.cars) { const g = Math.abs(lapGap(o.s, s)); if (o.civ) { if (!!o.opp !== !!opp) continue; if (g < 55 && Math.abs(o.d - d) < 2) return; if (g < 32) beside++; } else if (g < 75 || (o.haul && g < 160)) return; } if (beside >= Math.max(1, L.length - 2)) return; // there is always a way through
     if (!opp && this.leapNear({ s }, d, 160)) return; this.civ(k[0], s, d, k[2] * (.92 + Math.random() * .16), opp);
   },
+  streetStep(dt, on) { // side streets: when you come near, cars drive across. The lights turn red just before they do
+    this.lights = this.lights || RD.streets.map(s => ({ s, t: Math.random() * 3, red: 0 })); const hw = TRK.W / 2;
+    this.lights.forEach((x, i) => {
+      const near = on.some(p => { const g = lapGap(x.s, p.s); return g > 30 && g < 430; }); x.t -= dt; if (near && x.t < 0) { x.t = 6 + Math.random() * 5; const n = 2 + (Math.random() * 2 | 0); for (let k = 0, a = Math.random() < .5 ? 1 : -1; k < n; k++) { const w = Math.random() < .6 ? a : -a, v = 16 + Math.random() * 5, c = this.civ(Math.random() < .14 ? 'double' : Math.random() < .5 ? 'cab' : 'car', x.s - w * 3.3, -w * (hw + 84 + k * 15), v, 1); c.across = w; c.v = 0; c.psi = w * Math.PI / 2; [c.len, c.wid] = [c.wid0, c.len0]; this.place(c, 0); } }
+      let red = 0; for (const c of this.cars) if (c.across && !c.wreck && Math.abs(lapGap(c.s, x.s)) < 8 && c.d * c.across > -hw - 34 && c.d * c.across < hw + 3) red = 1; if (red && !x.red && on.some(p => Math.abs(lapGap(x.s, p.s)) < 220)) { Snd.tone(392, 392, .22, .16, 'square'); Snd.tone(494, 494, .22, .14, 'square'); } x.red = red;
+      const M = ROADSIDE.signals?.[i]; if (M) { M[0].color.setRGB(...(red ? [5, .25, .15] : [.12, .02, .02])); M[1].color.setRGB(...(red ? [.02, .1, .04] : [.3, 4, 1])); }
+    });
+  },
+  crossing(c, dt) { // one of the cars on a side street
+    let v = c.pace; for (const o of this.cars) if (o !== c && o.across === c.across && !o.wreck && Math.abs(lapGap(o.s, c.s)) < 3) { const g = (o.d - c.d) * c.across - (o.len0 + c.len0) / 2; if (g > -3 && g < 9) v = Math.min(v, o.pace * .8); } c.pace0 = damp(c.pace0 ?? c.pace, v, 2, dt); c.d += c.across * c.pace0 * dt; c.v = 0; c.spin += 30 * dt; c.psi = c.across * Math.PI / 2; c.h = c.ax = c.yaw = c.slip = 0; if (c.d * c.across > TRK.W / 2 + 130) c.gone = 1;
+  },
+  sideHit(m, o, ol, ow, sd, p) { // you, or somebody else, meets a car that is driving across
+    if (ow < .45) { m.d -= sd * (ow + .15); this.fx.sparks(p, m.vel, 12, 9); if (m.me) { this.hurt(m, 10, null, 1); this.jolt(m, .5); Snd.play('scrape'); } return; }
+    const big = HEAVY[o.kind], by = m.cop && this.stars ? this.offender : null, v = m.v; if (m.me) { this.hurt(m, v * (big ? 1.4 : .68), null, 1, 'head'); this.jolt(m, 1.2); if (!m.wreck) { m.v *= big ? .35 : .55; m.inv = Math.max(m.inv, .8); } } else { this.hurt(m, m.cop ? 9999 : v * .8, by, 0, 'head'); if (!m.wreck) { m.v *= .6; m.inv = Math.max(m.inv, .8); } }
+    this.fx.boom(p, { x: m.vel.x * .3, y: 0, z: m.vel.z * .3 }, .7); this.fx.sparks(p, m.vel, 30, 12); Snd.play('crash', this.near(m)); if (big) { if (!m.wreck) { m.s -= ol; m.v = Math.min(m.v, 6); } o.pace0 = 3; } else { this.wreck(o, null, 'ram'); o.s = m.s + 6; o.v = o.wv = Math.min(70, v * .95); o.d += Math.sign(o.d - m.d || 1) * 1.5; } /* knocked down the road, clear of the camera */
+  },
   trafficStep(dt) {
-    this.trT = (this.trT || 0) - dt; const on = this.players.filter(p => !p.out); if (!on.length) return;
+    this.trT = (this.trT || 0) - dt; const on = this.players.filter(p => !p.out); if (!on.length) return; if (RD.streets) this.streetStep(dt, on);
     for (const c of this.cars) if (c.civ && !c.wreck && (on.every(p => { const g = this.gap(c, p); return g < -130 || g > FLOW.far + 250; }) || (TRK.long && (c.s < 20 - PRE || c.s > TRK.LEN + POST - 60)))) c.gone = 1;
     if (this.trT < 0) { this.trT = .3; const P = on[Math.random() * on.length | 0]; for (const opp of [0, 1]) { const most = opp ? FLOW.opp : FLOW.own, n = this.cars.filter(c => c.civ && !!c.opp === !!opp && !c.gone && this.gap(c, P) > -20 && this.gap(c, P) < FLOW.far + 100).length; if (n < most) this.addTraffic(P, opp); } }
     on.forEach((P, i) => { const key = 'g' + i; for (const o of this.cars) { if (!o.civ || o.wreck) continue; const g = this.gap(o, P), was = o[key]; o[key] = g; if (P.wreck || P.lift) continue;
-      if (o.opp && was > 0 && g <= 0 && g > -12 && P.h < 1.5 && P.d < -14 && Math.abs(o.d - P.d) - (o.wid + P.wid) / 2 < 1.5) this.as(P, () => { this.award('pass', 'Near miss', 500); Snd.noise(900, 200, .35, .5, 'bandpass'); P.miss = (P.miss || []).filter(t => this.time - t < 6); P.miss.push(this.time); if (P.miss.length >= 3) this.secret('needle'); });
+      if (o.opp && was > 0 && g <= 0 && g > -12 && P.h < 1.5 && (P.d < -14 || o.across) && Math.abs(o.d - P.d) - (o.wid + P.wid) / 2 < 1.5) this.as(P, () => { this.award('pass', 'Near miss', 500); Snd.noise(900, 200, .35, .5, 'bandpass'); P.miss = (P.miss || []).filter(t => this.time - t < 6); P.miss.push(this.time); if (P.miss.length >= 3) this.secret('needle'); });
       if (P.air && P.vh < 0 && o.top > 2.4 && Math.abs(g) < o.len / 2 + 1 && Math.abs(o.d - P.d) < o.wid / 2 + .9 && P.h < o.top + .3 && P.h > o.top - 1.8) this.as(P, () => { P.h = o.top; P.vh = 13; P.tr = 0; this.shake = .4; Snd.play('crash', .5); this.fx.sparks(P.wpos.clone().setY(P.wpos.y + P.h), P.vel, 12, 8); this.award('stunt', 'Bounced off a roof', 1500); this.secret('stones'); }); } });
   },
   cruise(c, dt) { // how traffic drives: steady speed, one lane, no surprises
-    if (c.air) { c.vh -= GRAV * dt; c.h += c.vh * dt; if (c.h <= 0) { c.h = c.vh = c.air = 0; } } const w = c.opp ? -1 : 1; let v = c.pace, t = c.opp ? c.lane : this.dodge(c, c.lane); if (!c.opp) v = Math.min(v, this.cornerV(c, 6) * .85);
+    if (c.across) return this.crossing(c, dt);
+    if (c.air) { c.vh -= GRAV * dt; c.h += c.vh * dt; if (c.h <= 0) { c.h = c.vh = c.air = 0; } } const w = c.opp ? -1 : 1; let v = c.pace, t = c.opp ? c.lane : this.dodge(c, c.lane); if (!c.opp) v = Math.min(v, this.cornerV(c, 6) * .85); for (const x of RD.streets && this.lights || []) if (x.red) { const g = lapGap(x.s - 12, c.s) - c.len / 2; if (g > -3 && g < 45) v = Math.min(v, Math.max(0, g * .55 - .5)); } // ordinary drivers stop at a red light
     for (const o of this.cars) { if (o === c || o.wreck || o.air || !!o.opp !== !!c.opp) continue; const g = this.gap(o, c) * w - (o.len + c.len) / 2; if (g > 0 && g < 22 && Math.abs(o.d - c.d) < 2.2) v = Math.min(v, Math.max(0, Math.abs(o.v) - 1 + (g - 8) * .4)); if (o.me && o.id === 'interceptor' && g > -150 && g < 0 && !c.opp) { t = this.dodge(c, c.lane < o.d ? -99 : 99); v *= .7; } }
     const T = this.hauler; if (T && !c.opp && this.gap(c, T) > -60 && this.gap(c, T) < 260 && c.lane > -1) t = c.lane > 5 ? -8.25 : -2.75; c.brk = v < c.v * w - 2 ? 1 : 0; c.v = damp(c.v, v * w, 1.1, dt); const was = c.d; c.d = damp(c.d, t, .8, dt); c.psi = (c.opp ? Math.PI : 0) + clamp((c.d - was) / dt / Math.max(8, Math.abs(c.v)), -.12, .12) * w; c.s += c.v * dt / (1 + TRK.k(c.s) * c.d * .92); c.ax = c.yaw = c.slip = 0;
     if (!c.air) { c.h = 0; for (const r of RAMPS) if (r.jump) { const x = lapGap(c.s, r.s); if (x > 0 && x < r.len + 6) c.h = r.hgt * (x < r.len ? x / r.len : 1 - (x - r.len) / 6); } }
@@ -96,6 +113,7 @@ Object.assign(Game, {
   bump(a, b, g, dd, ol, ow) { // a and b touch, and at least one of them is traffic
     if (a.civ && b.civ) { if (a.opp === b.opp) { const s = Math.sign(g) || 1; a.s -= s * ol / 2; b.s += s * ol / 2; } return; }
     const o = a.civ ? a : b, m = o === a ? b : a, sd = Math.sign(o === b ? dd : -dd) || 1, ahead = this.gap(o, m) > 0; if (m.haul) { o.d += sd * ow; return; } const p = m.wpos.clone().lerp(o.wpos, m.me ? .3 : .5); p.y += .7;
+    if (o.across) return this.sideHit(m, o, ol, ow, sd, p);
     if (o.opp) {
       if (ow < .4) { m.d -= sd * (ow + .1); m.psi = -sd * .03; this.fx.sparks(p, m.vel, 12, 9); if (m.me) { this.hurt(m, 14, null, 1); this.jolt(m, .5); Snd.play('scrape'); } return; }
       const by = m.cop && this.stars ? this.offender : null; if (m.me) { this.hurt(m, 430, null, 1, 'head'); this.jolt(m, 1.2); if (!m.wreck) { m.v *= .4; m.inv = Math.max(m.inv, 1); } } else this.hurt(m, 9999, by, 0, 'head'); this.fx.boom(p, { x: 0, y: 0, z: 0 }, 1); Snd.play('boom', this.near(m)); if (HEAVY[o.kind]) o.v *= .4; else if (!o.wreck) this.wreck(o, null, 'ram'); return;
@@ -163,7 +181,7 @@ Object.assign(Game, {
   },
 
   // ---- once per race and once per step ----
-  raceReady(old) { roadBase.raceReady.call(this, old); this.jets = []; this.slides = []; this.hay = this.robbed = this.leaps = 0; this.tipped = {}; this.leapt = new Set((old?.leapt || []).map(i => RAMPS[i]?.leap)); this.leaps = old?.leaps || 0; this.trT = 0; for (const c of this.players) { c.lift = c.hook = null; c.miss = []; } for (const [k] of FLOW.kinds) if (HEAVY[k]) { const p = (this.pool = this.pool || {})[k] = this.pool[k] || []; if (!p.length) p.push(this.rig(k)); } },
+  raceReady(old) { roadBase.raceReady.call(this, old); this.lights = null; this.jets = []; this.slides = []; this.hay = this.robbed = this.leaps = 0; this.tipped = {}; this.leapt = new Set((old?.leapt || []).map(i => RAMPS[i]?.leap)); this.leaps = old?.leaps || 0; this.trT = 0; for (const c of this.players) { c.lift = c.hook = null; c.miss = []; } for (const [k] of FLOW.kinds) if (HEAVY[k]) { const p = (this.pool = this.pool || {})[k] = this.pool[k] || []; if (!p.length) p.push(this.rig(k)); } },
   intenseStep(dt) {
     roadBase.intenseStep.call(this, dt); this.trafficStep(dt);
     for (const q of this.slides) { q.t -= dt; if (q.t > 0 || q.done) continue; q.done = 1; const p = q.o.wpos.clone(); for (let i = 0; i < 3; i++) this.fx.smoke(p, { x: q.o.vel.x * .5, y: 3, z: q.o.vel.z * .5 }, 3, .4, .6, 1.6); this.fx.boom(p.clone().setY(p.y + 1), q.o.vel, .8); this.hurt(q.o, 9999, q.by, 0, 'rock'); } this.slides = this.slides.filter(q => !q.done);

@@ -1,4 +1,40 @@
 // Particles, tracers, explosions and all the sound (synthesised, no audio files).
+// Sparks: bits of white-hot metal. Each one is a thin line as long as the camera would smear it, so it stretches with speed.
+// It cools from white through yellow and orange to a dull red, falls, bounces off the road, and sometimes breaks in two.
+class Sparks {
+  constructor(scene) {
+    const N = this.N = 2200, g = this.g = new THREE.InstancedBufferGeometry(), at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a.array; };
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.P = at('aP', 3); this.V = at('aV', 3); this.D = at('aD', 4); g.instanceCount = 0;
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { cam: { value: new THREE.Vector3() }, px: { value: 700 }, asp: { value: 1.7 } },
+      vertexShader: `attribute vec3 aP,aV;attribute vec4 aD;uniform vec3 cam;uniform float px,asp;varying vec2 q;varying float heat,blue,gain,ratio;
+      void main(){vec3 rel=aV-cam;float w=abs(aD.y);vec4 a=viewMatrix*vec4(aP,1.),b=viewMatrix*vec4(aP-rel*(aD.y<0.?.012:.021),1.);
+      if(a.z>-.25&&b.z>-.25){gl_Position=vec4(2.,2.,2.,1.);return;}if(b.z>-.25)b=mix(a,b,(a.z+.25)/(a.z-b.z));if(a.z>-.25)a=mix(b,a,(b.z+.25)/(b.z-a.z));
+      vec4 A=projectionMatrix*a,B=projectionMatrix*b;vec2 sa=A.xy/A.w*vec2(asp,1.),sb=B.xy/B.w*vec2(asp,1.),d=sa-sb;float L=length(d);d=L>1e-5?d/L:vec2(0.,1.);vec2 n=vec2(-d.y,d.x);
+      vec4 C=mix(B,A,position.y);float W=w*projectionMatrix[1][1]/C.w,mn=1.5/px;gain=min(1.,W/mn);W=max(min(W,.0036),mn)*3.;ratio=(L+2.*W)/W;
+      vec2 s=mix(sb-d*W,sa+d*W,position.y)+n*position.x*W;gl_Position=vec4(s/vec2(asp,1.)*C.w,C.z,C.w);q=vec2(position.x,position.y*ratio);heat=aD.x;blue=aD.z;gain*=aD.w;}`,
+      fragmentShader: `varying vec2 q;varying float heat,blue,gain,ratio;
+      void main(){float y=q.y-clamp(q.y,1.,ratio-1.),r=length(vec2(q.x,y)),u=clamp((q.y-1.)/max(ratio-2.,.001),0.,1.),core=exp(-r*r*26.),halo=exp(-r*r*5.)*.16*(1.-smoothstep(.7,1.,r)),tail=mix(.06,1.,u*u);
+      float h=clamp(heat*(.55+.45*u),0.,1.);vec3 c=mix(vec3(.9,.10,.012),vec3(4.6,1.25,.12),smoothstep(.05,.42,h));c=mix(c,vec3(8.,4.4,1.3),smoothstep(.4,.72,h));c=mix(c,vec3(12.,10.5,7.5),smoothstep(.74,1.,h));
+      vec3 e=mix(vec3(.05,.12,.9),vec3(.35,1.3,6.5),smoothstep(.05,.45,h));e=mix(e,vec3(2.6,5.6,12.),smoothstep(.45,.8,h));e=mix(e,vec3(9.,11.,13.),smoothstep(.8,1.,h));
+      gl_FragColor=vec4(mix(c,e,blue)*(core+halo)*tail*gain,1.);}` });
+    const m = new THREE.Mesh(g, this.m); m.frustumCulled = false; m.renderOrder = 7; scene.add(m); this.L = []; for (let i = 0; i < N; i++) this.L.push({ life: 0 }); this.i = 0; this.floor = null;
+  }
+  // w = thickness in metres (below zero: a soft flame), blue = 0 to 1, a = brightness
+  add(x, y, z, vx, vy, vz, life, w = .012, blue = 0, a = 1, kids = 1) { const l = this.L[this.i = (this.i + 1) % this.N]; l.x = x; l.y = y; l.z = z; l.vx = vx; l.vy = vy; l.vz = vz; l.life = l.max = life; l.w = w; l.blue = blue; l.a = a; l.kids = kids; l.f = Math.random() * 6; }
+  burst(p, v, n, pw, blue = 0) { // a hit: most bits are slow, a few fly far
+    for (let i = 0; i < n; i++) { const t = Math.random() * TAU, u = Math.random() * 1.6 - .6, k = pw * (.15 + 1.25 * Math.pow(Math.random(), 2.2)), s = Math.sqrt(Math.max(0, 1 - u * u)), c = .62 + Math.random() * .36; this.add(p.x + (Math.random() - .5) * .25, p.y + (Math.random() - .5) * .15, p.z + (Math.random() - .5) * .25, v.x * c + Math.cos(t) * s * k, (v.y || 0) * .5 + u * k * .8 + 1.2, v.z * c + Math.sin(t) * s * k, .18 + Math.random() * Math.random() * 1.1, .0028 + Math.random() * Math.random() * .013, blue, .7 + Math.random() * .6); }
+  }
+  scrape(p, v, q, u, n, blue = 0) { // metal dragged along a wall: a flat jet of sparks. q = away from the wall, u = up
+    for (let i = 0; i < n; i++) { const f = .55 + Math.random() * .43, o = .4 + 6 * Math.random() * Math.random(), h = Math.random() * 5.5 - 1.2, b = Math.random() / 60, l = Math.random() * 2.2; this.add(p.x - v.x * (b + l / 90) + q.x * .06, p.y - v.y * b + (Math.random() - .3) * .5, p.z - v.z * (b + l / 90) + q.z * .06, v.x * f + q.x * o + u.x * h, v.y * f + q.y * o + u.y * h, v.z * f + q.z * o + u.z * h, .2 + Math.random() * Math.random() * .85, .0028 + Math.random() * Math.random() * .012, blue, .8 + Math.random() * .5); }
+  }
+  update(dt) {
+    let n = 0; const F = this.floor, G = 13; for (const l of this.L) { if (l.life <= 0) continue; l.life -= dt; if (l.life <= 0) continue; if (l.w > 0) { const s = Math.hypot(l.vx, l.vy, l.vz), dr = Math.exp(-(.35 + s * .006) * dt); l.vx *= dr; l.vz *= dr; l.vy = l.vy * dr - G * dt; } l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt;
+      const f = l.w > 0 && F && F.length && F.find(q => Math.abs(l.x - q.x) < 45 && Math.abs(l.z - q.z) < 45); if (f) { const y = f.y - ((l.x - f.x) * f.nx + (l.z - f.z) * f.nz) / f.ny + .015; if (l.y < y && l.y > y - 1.2) { l.y = y; const vn = l.vx * f.nx + l.vy * f.ny + l.vz * f.nz; if (vn < 0) { const e = 1.3 + Math.random() * .3; l.vx = (l.vx - vn * f.nx * e) * .93 + (Math.random() - .5) * 2.4; l.vy -= vn * f.ny * e; l.vz = (l.vz - vn * f.nz * e) * .93 + (Math.random() - .5) * 2.4; l.life *= .82; if (l.kids && vn < -1.2 && Math.random() < .3) { l.kids = 0; for (let k = 0; k < 2; k++) this.add(l.x, l.y, l.z, l.vx + (Math.random() - .5) * 4, l.vy + Math.random() * 1.6, l.vz + (Math.random() - .5) * 4, l.life * (.4 + Math.random() * .4), l.w * .75, l.blue, l.a * .8, 0); } } } }
+      const k = l.life / l.max, i = n * 3, j = n * 4; this.P[i] = l.x; this.P[i + 1] = l.y; this.P[i + 2] = l.z; this.V[i] = l.vx; this.V[i + 1] = l.vy; this.V[i + 2] = l.vz; this.D[j] = l.w < 0 ? .3 + .5 * k : Math.pow(k, .75); this.D[j + 1] = l.w; this.D[j + 2] = l.blue; this.D[j + 3] = l.a * Math.min(1, k * 5) * (l.w < 0 ? k : .8 + .3 * Math.sin(l.f + l.life * 70)); n++; }
+    this.g.instanceCount = n; for (const a of ['aP', 'aV', 'aD']) { const q = this.g.attributes[a]; q.clearUpdateRanges(); q.addUpdateRange(0, n * q.itemSize); q.needsUpdate = true; }
+  }
+  clear() { for (const l of this.L) l.life = 0; this.g.instanceCount = 0; }
+}
 class Fx {
   constructor(scene) {
     this.scene = scene; const spr = canvasTex(128, 128, c => { const im = c.createImageData(128, 128), n = noiseTex().image.data; for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const d = Math.hypot(x - 64, y - 64) / 64, v = n[(y * 2 * 512 + x * 2) * 4] / 255, i = (y * 128 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = 255 * smooth(1, .15, d + (v - .5) * .7) * smooth(1, .8, d); } c.putImageData(im, 0, 0); });
@@ -8,6 +44,7 @@ class Fx {
       const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { t: { value: spr }, h: { value: 700 } }, vertexShader: 'attribute vec4 col;attribute vec2 sz;varying vec4 c;varying float r;uniform float h;void main(){c=col;r=sz.y;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(sz.x*h/max(-p.z,.1),h*1.2);}', fragmentShader: 'varying vec4 c;varying float r;uniform sampler2D t;void main(){vec2 p=gl_PointCoord-.5;float k=cos(r),s=sin(r);p=mat2(k,-s,s,k)*p+.5;if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)discard;gl_FragColor=vec4(c.rgb,c.a*texture2D(t,p).a);}' });
       const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = add ? 6 : 5; scene.add(pts); return { N, g, P, C, S, m, i: 0, L: Array.from({ length: N }, () => ({ life: 0 })) };
     });
+    this.hot = new Sparks(scene); this.glow = new THREE.PointLight(0xffa050, 0, 9, 1.8); scene.add(this.glow);
     this.beams = []; const bg = new THREE.BoxGeometry(1, 1, 1); for (let i = 0; i < 40; i++) { const b = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); b.visible = false; scene.add(b); this.beams.push({ b, t: 0 }); }
     this.deb = []; const dm = new THREE.MeshStandardMaterial({ color: 0x222326, roughness: .5, metalness: .5 }); for (let i = 0; i < 50; i++) { const b = new THREE.Mesh(bg, dm); b.visible = false; b.castShadow = true; scene.add(b); this.deb.push({ b, t: 0, v: new THREE.Vector3(), w: new THREE.Vector3() }); }
     this.rings = []; for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffc890, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); r.visible = false; scene.add(r); this.rings.push({ r, t: 0 }); }
@@ -15,7 +52,8 @@ class Fx {
   }
   p(add, pos, vel, life, s0, s1, c, a, grav = 0, drag = 1) { const q = this.sys[add ? 0 : 1], l = q.L[q.i = (q.i + 1) % q.N]; Object.assign(l, { life, max: life, x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, s0, s1, c, a, grav, drag, r: Math.random() * 6, w: (Math.random() - .5) * 2 }); }
   beam(a, b, col, w, t = .06) { const k = this.beams[this.bi = (this.bi + 1) % 40]; k.b.visible = true; k.t = k.max = t; k.b.position.copy(a).lerp(b, .5); k.b.lookAt(b); k.b.scale.set(w, w, a.distanceTo(b)); k.b.material.color.set(col).multiplyScalar(4); }
-  sparks(pos, vel, n = 10, pw = 6) { for (let i = 0; i < n; i++) this.p(1, pos, { x: vel.x * .75 + (Math.random() - .5) * pw, y: vel.y + Math.random() * pw * .7, z: vel.z * .75 + (Math.random() - .5) * pw }, .25 + Math.random() * .45, .11, .03, [4, 2.2, .7], 1, 14); }
+  sparks(pos, vel, n = 10, pw = 6, blue = 0) { this.hot.burst(pos, vel, Math.round(n * 2.6) + 1, pw, blue); this.shine(pos, blue, Math.min(60, 8 + n * 2)); }
+  shine(p, blue, k) { if (k < this.glow.intensity * .7) return; this.glow.position.copy(p); this.glow.position.y += .75; this.glow.intensity = k * (.7 + Math.random() * .5); this.glow.color.setRGB(...(blue > .5 ? [.25, .5, 1] : [1, .5, .16])); } // sparks light up the road and the car
   smoke(pos, vel, s = 1, c = .5, a = .3, life = 1.1) { this.p(0, pos, { x: vel.x + (Math.random() - .5), y: vel.y + .8 + Math.random(), z: vel.z + (Math.random() - .5) }, life, .5 * s, 3 * s, [c, c, c], a); }
   boom(pos, vel, s = 1) {
     for (let i = 0; i < 34 * s; i++) { const a = Math.random() * TAU, e = Math.random(), q = 7 * s * Math.random(); this.p(1, pos, { x: vel.x + Math.cos(a) * q, y: vel.y + e * 9 * s, z: vel.z + Math.sin(a) * q }, .3 + Math.random() * .5, 1.2 * s, 3.6 * s, i % 3 ? [2.6, .85, .14] : [4, 2.3, .8], .8, -2, 1.6); }
@@ -24,13 +62,14 @@ class Fx {
     const r = this.rings[this.ri = (this.ri + 1) % 5]; r.t = .45; r.s = s; r.r.visible = true; r.r.position.copy(pos); r.r.rotation.x = -Math.PI / 2; this.sparks(pos, vel, 24, 18); this.light.position.copy(pos); this.light.position.y += 2; this.light.intensity = 420 * s;
   }
   update(dt, h) {
+    this.hot.update(dt); this.glow.intensity *= Math.exp(-14 * dt);
     for (const q of this.sys) { q.m.uniforms.h.value = h; for (let i = 0; i < q.N; i++) { const l = q.L[i]; if (l.life <= 0) { if (q.C[i * 4 + 3]) { q.C[i * 4 + 3] = 0; q.P[i * 3 + 1] = -9999; } continue; } l.life -= dt; const k = 1 - Math.max(0, l.life) / l.max, dr = Math.exp(-l.drag * dt); l.vx *= dr; l.vz *= dr; l.vy = l.vy * dr - l.grav * dt; l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt; q.P[i * 3] = l.x; q.P[i * 3 + 1] = l.y; q.P[i * 3 + 2] = l.z; q.C[i * 4] = l.c[0]; q.C[i * 4 + 1] = l.c[1]; q.C[i * 4 + 2] = l.c[2]; q.C[i * 4 + 3] = l.life > 0 ? l.a * (1 - k) * Math.min(1, k * 12 + .3) : 0; q.S[i * 2] = lerp(l.s0, l.s1, Math.sqrt(k)); q.S[i * 2 + 1] = l.r + l.w * k * 2; } for (const a of ['position', 'col', 'sz']) q.g.attributes[a].needsUpdate = true; }
     for (const k of this.beams) if (k.t > 0) { k.t -= dt; k.b.material.opacity = Math.max(0, k.t / k.max); if (k.t <= 0) k.b.visible = false; }
     for (const d of this.deb) if (d.t > 0) { d.t -= dt; d.v.y -= 20 * dt; d.b.position.addScaledVector(d.v, dt); if (d.b.position.y < d.y0) { d.b.position.y = d.y0; d.v.y *= -.4; d.v.multiplyScalar(.8); } d.b.rotation.x += d.w.x * dt; d.b.rotation.y += d.w.y * dt; if (d.t <= 0) d.b.visible = false; }
     for (const k of this.rings) if (k.t > 0) { k.t -= dt; const u = 1 - k.t / .45; k.r.scale.setScalar(1 + u * 13 * k.s); k.r.material.opacity = (1 - u) * .7; if (k.t <= 0) k.r.visible = false; }
     this.light.intensity *= Math.exp(-7 * dt);
   }
-  clear() { for (const q of this.sys) q.L.forEach(l => l.life = 0); for (const d of [...this.beams, ...this.deb]) { d.t = 0; d.b.visible = false; } for (const k of this.rings) { k.t = 0; k.r.visible = false; } this.light.intensity = 0; }
+  clear() { this.hot.clear(); this.glow.intensity = 0; for (const q of this.sys) q.L.forEach(l => l.life = 0); for (const d of [...this.beams, ...this.deb]) { d.t = 0; d.b.visible = false; } for (const k of this.rings) { k.t = 0; k.r.visible = false; } this.light.intensity = 0; }
 }
 
 const Snd = {

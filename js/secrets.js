@@ -88,7 +88,7 @@ const SECRETS = [
   ['donut', 'Donut shop', 8000, 'Going nowhere, very fast, three times.', 'Almost stopped, hold S and Shift together and steer. Spin round three times. Let go and you shoot off.'],
   ['ridge', 'Ridge runner', 25000, 'Wind that hits a mountain has only one way to go.', 'On the Himalayan pass, fly out over an open edge with your glider wings open. The wind holds you up.'],
   // While drifting
-  ['driveby', 'Side window', 20000, 'In a slide, your headlights point somewhere new. So does whatever is on your roof.', 'Wreck a rival with a gun while drifting. In a drift, the pistol, machine gun, Tesla coil and freeze ray also hit cars beside you.'],
+  ['driveby', 'Side window', 20000, 'In a slide, your headlights point somewhere new. So does whatever is on your roof.', 'Wreck a rival with a gun while drifting. Guns follow the nose of the car, and reach anybody right beside you.'],
   ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Hit two rivals or police cars with the tail of your car in one drift.'],
   ['mudpie', 'Mud in the eye', 15000, 'Whoever is right behind you gets whatever your tyres throw.', 'Drift through mud or snow with a car close behind you. The driver cannot see and has to slow down.'],
   ['frisbee', 'Frisbee', 20000, 'Take a slide with you when you leave the ground.', 'Drift up a ramp and keep holding S. The car spins flat in the air. Let go in time, and land after a full turn.'],
@@ -96,7 +96,11 @@ const SECRETS = [
   ['eagle', 'Off the mountain', 60000, 'The road goes round the mountain. At three hundred and fifty miles an hour, you do not have to.', 'On the Himalayan pass, be in the air at 350 mph or more. You leave the road, fly across the valley and come down like a bomb. A rocket engine and nitro over a crest will do it.'],
   ['echo', 'Echo', 20000, 'Loud noises and loose rocks do not mix. How loud can a car be?', 'Break the sound barrier, 300 mph, on the Himalayan pass. The boom shakes rocks loose on the cars ahead.'],
   ['feather', 'Light as a feather', 15000, 'Anyone can fall off a mountain. Try doing it neatly.', 'On the Himalayan pass, make five clean landings in one race: a second and a half in the air, wheels level and steering straight as you touch down.'],
+  // Very fast, very twisted
+  ['drill', 'Human drill', 40000, 'Three rolls is a corkscrew. What do you call five?', 'Land five or more barrel rolls in one jump. Big leaps and falls from high up give you the time.'],
+  ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred. Be the first.', 'Reach 400 mph on any road. Rocket engine and nitro in a very fast car, with a tow or a downhill to help.'],
   // The highway
+  ['beam', 'Balance beam', 20000, 'The highway has a third road, about ten feet wide.', 'On the highway, jump the ramp where the middle barrier starts, land on top of the barrier and stay on it for 500 metres. It wobbles, so keep correcting.'],
   ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and hit the ramp at 190 mph. You fly over the bridge.'],
   ['salmon', 'Salmon run', 15000, 'Some fish only swim upstream.', 'Drive on the wrong side of the highway for ten seconds in a row.'],
   ['needle', 'Thread the needle', 20000, 'Once is luck. Three times is needlework.', 'On the highway, just miss three oncoming cars within six seconds.'],
