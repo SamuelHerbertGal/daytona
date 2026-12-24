@@ -46,7 +46,7 @@ Object.assign(Game, {
       if (!free || !q || (c.v < 76 && !w) || c.h < 4 || c.d * q < 1) return; const up = Math.max(0, 22.2 - c.h) / 22, over = Math.max(0, 21.5 - c.d * q) / 19, T = Math.max(up, over) + (Math.abs(st) > .3 ? .3 : .55); p = PADS.find(p => { const x = lapGap(c.s, p.s), v = Math.min(c.v, 138); return Math.sign(p.d) === q && c.d * q < this.windLim(p, c.h) + .6 && x + c.v * 1.5 > 0 && x + v * T < p.flat - 6; }); if (!p) return; c.updraft = p; Snd.noise(400, 1500, 1.4, .3, 'bandpass'); UI.msg('Up on the wind!');
     }
     if (c.v > 132) c.v = damp(c.v, 132, 1.4, dt); const over = c.d * q > p.d * q - 7.5 && lapGap(c.s, p.s) > 0; if (over && !w && c.h > p.hgt + .5 && c.vh < 3) { c.updraft = 0; return; } /* over the roof: it sets you down */
-    c.vh = damp(c.vh, w && over && c.h > p.hgt ? -5 : clamp((p.hgt + 1.5 - c.h) * 7, -5, 24), c.h < p.hgt - 3 ? 7 : 14, dt); if (c.d * q < p.d * q - 3) c.d += q * 13 * dt;
+    c.vh = damp(c.vh, w && over && c.h > p.hgt ? -5 : clamp((p.hgt + 1.5 - c.h) * 7, -5, 24), c.h < p.hgt - 3 ? 7 : 14, dt); if (st * q > 0 && c.d * q < p.d * q - 3) c.d += st * 13 * dt; /* the wind only lifts: getting across is up to you */
     if (Math.random() < .6) this.fx.p(0, TRK.pos(c.s + 6 + Math.random() * 14, c.d + q * (1 + Math.random() * 5), c.h - 4, this.v[0]), { x: c.vel.x * .7, y: 22, z: c.vel.z * .7 }, .7, .1, .07, [.62, .62, .6], .8);
   },
   grabbing(c) { // the hook, with the wheel turned towards a roof
