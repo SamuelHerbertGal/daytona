@@ -29,8 +29,19 @@ const FEATS = [
   { id: 'twist', name: 'Twister', how: 'In the desert, let the tornado throw you onto the blimp.', pay: 50000 },
   { id: 'ice', name: 'Ice dancer', how: 'In the snow, hold a drift on the frozen lake for four seconds.', pay: 20000 },
   { id: 'snow', name: 'Snow king', how: 'Win a race in the snow.', pay: 15000 },
+  // These four open the locked roads, and the four after them are done on those roads
+  { id: 'getaway', name: 'Getaway driver', how: 'Win a race with the police still after you at three stars or more.', pay: 15000 },
+  { id: 'copper', name: 'Cop trouble', how: 'Wreck five police cars in one race.', pay: 15000 },
+  { id: 'marathon', name: 'Sideways', how: 'Hold one drift for five seconds.', pay: 10000 },
+  { id: 'high', name: 'Mountain air', how: 'Get 100 feet up in the air and come down in one piece.', pay: 15000 },
+  { id: 'grain', name: 'Against the grain', how: 'On the highway, drive a whole mile on the wrong side without a break.', pay: 30000 },
+  { id: 'heist', name: 'Clean getaway', how: 'In the city, rob the bank and then win the race with the police still after you.', pay: 40000 },
+  { id: 'barn', name: 'Over the barn', how: 'On the dirt road, take the wooden ramp at 145 mph and clear the barn.', pay: 25000 },
+  { id: 'faith', name: 'Leap of faith', how: 'On the Himalayan pass, drive off the cliff at 135 mph and land two roads below.', pay: 40000 },
 ];
-const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' } };
+const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' }, gate: { need: 45, h: 1.5, pay: 400, back: 1e9, label: 'Road opened', soft: 1 }, hay: { need: 30, h: 1.7, pay: 200, back: 1e9, label: 'Hay bale', soft: 1 }, rock: { need: 60, h: 2.4, pay: 600, back: 1e9, label: 'Rock smashed' }, hydrant: { need: 20, h: 1, pay: 300, back: 1e9, label: 'Fire hydrant', soft: 1 } };
+// ramp colours on the open roads: [odd strips, even strips]
+const RAMPTONE = { stone: [{ color: 0x9a978e, rough: .9 }, { color: 0xc6c3ba, rough: .9 }], steel: [{ color: 0x4a5058, rough: .5, metal: .4 }, { color: 0xffc400, rough: .5, glow: .3 }], wood: [{ color: 0x7a5630, rough: .9 }, { color: 0x9a7444, rough: .9 }], dirt: [{ color: 0x6b4a2c, rough: 1 }, { color: 0x74512f, rough: 1 }] };
 const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
 const LEGEND_PAY = 250000, GOLD = 0xffb000;
 const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.LEN) * TRK.LEN; };
@@ -63,23 +74,23 @@ Object.assign(Game, {
   // ---- drifting: more grip and a tighter turn while sliding, then a kick of speed on the way out ----
   drifting(c, dt, inp, off) {
     const turn = Math.abs(inp.steer) > .3, ok = inp.drift && c.v > 28 && !off; if (ok && turn) c.driftHold = .4; else c.driftHold = Math.max(0, (c.driftHold || 0) - dt); // short gaps are fine, so you can tap to steer the slide
-    const on = ok && c.driftHold > 0; if (on) { if (!c.drift) { c.drift = 1; c.driftT = 0; } if (turn) c.driftWay = Math.sign(inp.steer); const ice = this.icy() && c.d < -50; if (ice) { c.iceT = (c.iceT || 0) + dt; if (c.iceT > 4) this.feat('ice'); } if (ice || Math.abs(TRK.k(c.s)) > .0012) c.driftT += dt; }
+    const on = ok && c.driftHold > 0; if (on) { if (!c.drift) { c.drift = 1; c.driftT = c.driftL = 0; } c.driftL += dt; if (c.driftL > 5) this.feat('marathon'); if (turn) c.driftWay = Math.sign(inp.steer); const ice = this.icy() && c.d < -50; if (ice) { c.iceT = (c.iceT || 0) + dt; if (c.iceT > 4) this.feat('ice'); } if (ice || Math.abs(TRK.k(c.s)) > .0012) c.driftT += dt; }
     else if (c.drift) { c.drift = 0; const t = c.driftT; if (c.iceT > 1) this.award('stunt', `Ice drift ${c.iceT.toFixed(1)}s`, c.iceT * 600); c.iceT = 0; if (t > .7 && !off) { c.kick = Math.min(1.6, t * .5); c.nitro = Math.min(1, c.nitro + Math.min(.2, t * .05)); Snd.play('nitro'); this.award('stunt', `Drift ${t.toFixed(1)}s`, Math.min(5, t) * 120); } }
     c.slide = damp(c.slide || 0, c.drift ? c.driftWay * .42 : 0, c.drift ? 5 : 7, dt);
   },
 
   // ---- ground, ramps and flight ----
-  onRoad(s, d) { if (this.icy() && d < -50) { const p = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()); if (LAKE.inside(p.x, p.z)) return true; } return d > -TRK.W / 2 - TRK.APRON || PIT.on(s, d) || DIRT.on(s, d) || this.onSpur(s, d); },
+  onRoad(s, d) { if (ROAD) return true; if (this.icy() && d < -50) { const p = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()); if (LAKE.inside(p.x, p.z)) return true; } return d > -TRK.W / 2 - TRK.APRON || PIT.on(s, d) || DIRT.on(s, d) || this.onSpur(s, d); },
   onSpur(s, d) { s = TRK.wrap(s); return s > 1800 && s < DIRT.a && d < DIRT.d(s) - 5 && d > -100; }, // dirt patch left of the lake ramp, leading into the water
   infield(s) { // how far down the infield you can drive here
     if (TRK.both) return .53 - TRK.W / 2;
     const m = TRK.wrap(s), h = foldS(s); if (m > DIRT.s0 && m < DIRT.s3) return Math.min(-33, DIRT.d(m) - 16, lerp(-33, -170, smooth(1740, 1850, m) * smooth(2570, 2430, m))); if (h >= PIT.half && h < PIT.end) return Math.min(-33, PIT.c(s) - 9); return h < 440 ? PIT.wall + 1.4 : -33;
   },
   roadAim(c) { // off the oval, the car straightens up along the road it is on instead of along the speedway
-    if (c.d > -14) return 0; const m = TRK.wrap(c.s); if (this.onSpur(c.s, c.d) && c.d < DIRT.d(c.s) - 6.5) return 0; if (m > DIRT.b && m < DIRT.s3 && c.d < DIRT.d(m) - 6) return clamp((DIRT.d(m) - c.d) * .012, .05, .42); const f = DIRT.on(c.s, c.d, 11) ? s => DIRT.d(s) : foldS(c.s) >= PIT.half && PIT.on(c.s, c.d, 11) ? s => PIT.c(s) : null; if (!f) return 0; const h = c.v * .25; return clamp((f(c.s + h + 1) - f(c.s + h - 1)) / 2 + (f(c.s) - c.d) * .02, -.4, .4);
+    if (ROAD) return this.sideAim(c); if (c.d > -14) return 0; const m = TRK.wrap(c.s); if (this.onSpur(c.s, c.d) && c.d < DIRT.d(c.s) - 6.5) return 0; if (m > DIRT.b && m < DIRT.s3 && c.d < DIRT.d(m) - 6) return clamp((DIRT.d(m) - c.d) * .012, .05, .42); const f = DIRT.on(c.s, c.d, 11) ? s => DIRT.d(s) : foldS(c.s) >= PIT.half && PIT.on(c.s, c.d, 11) ? s => PIT.c(s) : null; if (!f) return 0; const h = c.v * .25; return clamp((f(c.s + h + 1) - f(c.s + h - 1)) / 2 + (f(c.s) - c.d) * .02, -.4, .4);
   },
   groundY(s, d) { // the grass sits lower than the raised roads
-    if (d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e);
+    if (ROAD || d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e);
   },
   fly(c, dt, inp) {
     c.v = Math.max(0, c.v + (inp.nitro ? 5 : -1.5) * dt); c.psi = damp(c.psi, 0, 1.5, dt); c.steer = damp(c.steer, inp.steer, 9, dt); c.slip = c.ax = c.yaw = 0; c.drift = 0; c.slide = damp(c.slide || 0, 0, 6, dt); c.brk = 0; c.thr = inp.thr;
@@ -102,8 +113,8 @@ Object.assign(Game, {
     if (c.meteor) this.slam(c, c.meteor); if (c.charged > 0 && c.jug > 0) { this.secret('thor'); for (const o of this.cars) if (o !== c && !o.wreck && !o.haul && Math.abs(this.gap(o, c)) < 150) { this.bolt(c.wpos, o.wpos); this.hurt(o, 999, c, 0, 'zap'); } } if (c.wing > 0 && c.dived) this.diveBomb(c); c.wing = c.dived = 0; if (c.charged > 0) this.discharge(c); const fell = c.drop; if (fell && this.T.snow) for (const o of this.cars) if (o !== c && Math.abs(this.gap(o, c)) < 50) this.freeze(o); c.drop = c.stomps = c.homing = 0; if (c.skims) { const n = Math.round(c.s - c.skim0); c.skims = 0; c.glide = 4; this.award('stunt', `Skipped ${n}m of water`, n * 12); if (n >= 300) this.feat('water'); }
     this.shake = Math.min(1, .3 + hard * .03); Snd.play('crash', .5); for (let i = 0; i < 10; i++) this.fx.smoke(c.wpos, { x: c.vel.x * .5 + (Math.random() - .5) * 8, y: 0, z: c.vel.z * .5 + (Math.random() - .5) * 8 }, 1, .5, .3); this.fx.sparks(c.wpos, c.vel, 14, 8);
     if (off > 1.1) { UI.msg('Bad landing!'); c.v *= .72; this.hurt(c, 32, null, 1); return; }
-    if (rolls >= 3) this.feat('roll'); if (fell) this.award('stunt', 'Sky dive', 2500);
-    if (!r) return; if (T > .7) this.award('stunt', `Air time ${T.toFixed(1)}s`, T * 300); if (rolls) this.award('stunt', rolls > 1 ? `${rolls} barrel rolls` : 'Barrel roll', 800 * rolls * rolls);
+    if (c.peak > 30.5) this.feat('high'); c.peak = 0; if (rolls >= 3) this.feat('roll'); if (fell) this.award('stunt', 'Sky dive', 2500);
+    if (!r || (r.jump && T < 1.3 && !rolls)) return; if (T > .7) this.award('stunt', `Air time ${T.toFixed(1)}s`, T * 300); if (rolls) this.award('stunt', rolls > 1 ? `${rolls} barrel rolls` : 'Barrel roll', 800 * rolls * rolls);
     if (r.lake && TRK.wrap(c.s) > DIRT.b) { this.award('stunt', 'Lake jump', LAKE_PAY[Math.min(3, this.lakes++)]); UI.msg('You cleared the lake! 245 mph gets you onto the blimp'); }
   },
   // Fast enough and the car skips off the water like a stone, losing a little speed each time. Too slow and it sinks.
@@ -116,11 +127,11 @@ Object.assign(Game, {
   // ---- things weapons can destroy ----
   buildBarrels() {
     const g = new Geo(), R = { color: 0xd8231c, rough: .4, glow: .25 }; for (const [x, z] of [[-.45, 0], [.45, .1], [0, .8]]) { g.cyl(.4, .4, 1.15, 16, { at: [x, .58, z], ...R }); for (const y of [.3, .85]) g.cyl(.42, .42, .08, 16, { at: [x, y, z], color: 0xffd21f, glow: .4 }); } const geo = g.build(), O = TRACK === 'oval';
-    this.barrels = (O ? [[480, 7.9], [1010, -8.4], [1290, 7.9], [1700, -8.4], [2330, 7.9], [2800, -8.4], [3080, 7.9], [3480, 7.9]] : [[120, 11], [330, -11], [640, 11], [900, -11], [TRK.H + 130, 11], [TRK.H + 330, -11], [TRK.H + 640, 11], [TRK.H + 900, -11]]).flatMap(([s, d]) => [0, 5].map(o => { const m = new THREE.Mesh(geo, this.stuntM), M = TRK.basis(s + o, d); m.quaternion.setFromRotationMatrix(M); TRK.pos(s + o, d, 0, m.position); m.castShadow = true; this.scene.add(m); return { s: TRK.wrap(s + o), d, m, t: 0, fuse: 0 }; }));
+    this.barrels = (ROAD ? RD.barrels : O ? [[480, 7.9], [1010, -8.4], [1290, 7.9], [1700, -8.4], [2330, 7.9], [2800, -8.4], [3080, 7.9], [3480, 7.9]] : [[120, 11], [330, -11], [640, 11], [900, -11], [TRK.H + 130, 11], [TRK.H + 330, -11], [TRK.H + 640, 11], [TRK.H + 900, -11]]).flatMap(([s, d]) => [0, 5].map(o => { const m = new THREE.Mesh(geo, this.stuntM), M = TRK.basis(s + o, d); m.quaternion.setFromRotationMatrix(M); TRK.pos(s + o, d, 0, m.position); m.castShadow = true; this.scene.add(m); return { s: TRK.wrap(s + o), d, m, t: 0, fuse: 0 }; }));
   },
   dress() { // subtle on purpose: each race gets one pair of barrels, one wall and the vault
-    const pair = Math.random() * this.barrels.length / 2 | 0, walls = this.bars.filter(q => q.k !== 'vault'), w = walls[Math.random() * walls.length | 0]; this.barrels.forEach((q, i) => { q.fuse = 0; const on = (i >> 1) === pair; q.t = on ? 0 : 1e9; q.m.visible = on; }); for (const q of this.bars) { const on = q === w || q.k === 'vault'; q.gone = !on; q.need = BARS[q.k].need; q.t = on ? 0 : 1e9; q.m.visible = on; }
-    const x = this.play ? .5 : Math.random(); this.haulLap = x < .45 || this.play ? (this.play ? 0 : 2) : 0; this.noHaul = !this.play && x >= .45; // the catapult truck only turns up in some races
+    const pair = Math.random() * this.barrels.length / 2 | 0, walls = this.bars.filter(q => q.k !== 'vault'), w = walls[Math.random() * walls.length | 0]; this.barrels.forEach((q, i) => { q.fuse = 0; const on = (i >> 1) === pair; q.t = on ? 0 : 1e9; q.m.visible = on; }); for (const q of this.bars) { const on = ROAD || q === w || q.k === 'vault'; q.gone = !on; q.need = BARS[q.k].need; q.t = on ? 0 : 1e9; q.m.visible = on; }
+    const x = this.play ? .5 : Math.random(); this.haulLap = x < .45 || this.play ? (this.play ? 0 : 2) : 0; this.noHaul = (ROAD && TRACK !== 'highway') || (!this.play && x >= .45); // the catapult truck only turns up in some races
   },
   propAhead(c, back, range) { // nearest barrel or barrier in the line of fire
     let best = null, bg = Math.min(range, this.T.sight || 1e9); for (const q of [...this.barrels, ...this.bars]) { if (q.t > 0) continue; const g = lapGap(q.s, c.s) * (back ? -1 : 1); if (g < 3 || g > bg || Math.abs(q.d - c.d - c.psi * g * (back ? -1 : 1)) > (q.w ? q.w / 2 : 1.6) + g * .035) continue; bg = g; best = q; } return best && { q: best, g: bg };
@@ -167,21 +178,21 @@ Object.assign(Game, {
   // ---- barriers ----
   force(c) { return c.v * c.mass * (1 + .15 * Save.shield) * (c.jug > 0 ? 2.2 : 1); },
   buildBars(put) {
-    const O = TRACK === 'oval', L = O ? [['glass', 660, -12.7], ['glass', 850, -12.7], ['brick', 1080, -12.7], ['vault', 2690, -12.7], ['glass', 2960, -12.7], ['brick', 3160, -12.7]] : [['glass', 70, -9.8], ['brick', 420, -9.8], ['glass', 700, -9.8], ['vault', TRK.cross[1] + 215, 9.8], ['glass', TRK.H + 420, 9.8], ['brick', TRK.H + 700, 9.8]], w = O ? 5.6 : 4;
+    const O = TRACK === 'oval', L = ROAD ? RD.bars : O ? [['glass', 660, -12.7], ['glass', 850, -12.7], ['brick', 1080, -12.7], ['vault', 2690, -12.7], ['glass', 2960, -12.7], ['brick', 3160, -12.7]] : [['glass', 70, -9.8], ['brick', 420, -9.8], ['glass', 700, -9.8], ['vault', TRK.cross[1] + 215, 9.8], ['glass', TRK.H + 420, 9.8], ['brick', TRK.H + 700, 9.8]];
     const brick = canvasTex(512, 320, (c, W, H) => { const R = rng(21); c.fillStyle = '#b9b0a4'; c.fillRect(0, 0, W, H); for (let y = 0; y < 10; y++) for (let x = -1; x < 8; x++) { c.fillStyle = `hsl(${8 + R() * 10},${42 + R() * 14}%,${27 + R() * 13}%)`; c.fillRect(x * 68 + (y % 2) * 34 + 3, y * 32 + 3, 62, 26); } });
     const vault = canvasTex(512, 384, (c, W, H) => { c.fillStyle = '#7e868e'; c.fillRect(0, 0, W, H); c.strokeStyle = '#4a5056'; c.lineWidth = 10; c.strokeRect(12, 12, W - 24, H - 24); c.fillStyle = '#59616a'; for (let i = 0; i < 9; i++) for (const y of [28, H - 28]) { c.beginPath(); c.arc(40 + i * 54, y, 8, 0, TAU); c.fill(); } const g = c.createRadialGradient(W / 2 - 40, H / 2 - 50, 10, W / 2, H / 2, 150); g.addColorStop(0, '#dfe5ea'); g.addColorStop(1, '#737c85'); c.fillStyle = g; c.beginPath(); c.arc(W / 2, H / 2, 138, 0, TAU); c.fill(); c.stroke(); c.strokeStyle = '#ffc21a'; c.lineWidth = 16; for (let i = 0; i < 3; i++) { const a = i * TAU / 6; c.beginPath(); c.moveTo(W / 2 - Math.cos(a) * 74, H / 2 - Math.sin(a) * 74); c.lineTo(W / 2 + Math.cos(a) * 74, H / 2 + Math.sin(a) * 74); c.stroke(); } c.beginPath(); c.arc(W / 2, H / 2, 52, 0, TAU); c.stroke(); c.fillStyle = '#ffc21a'; c.font = '900 64px "Saira Condensed",Arial'; c.textAlign = 'center'; c.fillText('BANK', W / 2, 66); });
     const mats = { glass: new THREE.MeshStandardMaterial({ color: 0x8fd8ff, transparent: true, opacity: .42, roughness: .04, metalness: .3, emissive: 0x2a90c0, emissiveIntensity: .35, side: THREE.DoubleSide }), brick: new THREE.MeshStandardMaterial({ map: brick, roughness: .9 }), vault: new THREE.MeshStandardMaterial({ map: vault, roughness: .35, metalness: .55, emissive: 0xffffff, emissiveMap: vault, emissiveIntensity: .12 }) };
-    this.bars = L.map(([k, s, d]) => { const B = BARS[k], m = put(new THREE.Mesh(new THREE.BoxGeometry(w, B.h, k === 'glass' ? .12 : k === 'brick' ? .7 : 3), mats[k]), TRK.wrap(s), d, B.h / 2); m.castShadow = k !== 'glass'; m.receiveShadow = true; return { k, s: TRK.wrap(s), d, w, h: B.h, need: B.need, m, t: 0 }; });
+    this.bars = L.map(([k, s, d, w = O ? 5.6 : 4]) => { const B = BARS[k], m = put(ROAD && this.propMesh(k, w) || new THREE.Mesh(new THREE.BoxGeometry(w, B.h, k === 'glass' ? .12 : k === 'brick' ? .7 : 3), mats[k]), TRK.wrap(s), d, B.h / 2); m.castShadow = k !== 'glass'; m.receiveShadow = true; return { k, s: TRK.wrap(s), d, w, h: B.h, need: B.need, m, t: 0 }; });
   },
   hitBars(c, dt) {
     if (c.shove) { c.shove.t -= dt; c.d = damp(c.d, c.shove.d, 9, dt); if (c.shove.t <= 0) c.shove = null; return; }
     for (const q of this.bars) { const x = lapGap(c.s, q.s); if (q.t > 0 || x < -2.6 || x > 2.2 || Math.abs(c.d - q.d) > (q.w + c.wid) / 2 - .2 || c.h > q.h) continue; const B = BARS[q.k], p = c.wpos.clone(); p.y += 1.4;
       if (this.force(c) >= q.need) {
-        q.t = B.back; q.m.visible = false; q.need = B.need; const v = c.vel, glass = q.k === 'glass'; this.shake = glass ? .4 : 1; Snd.noise(glass ? 7000 : 1600, glass ? 2500 : 60, glass ? .5 : 1.2, glass ? .6 : 1.2, glass ? 'highpass' : 'lowpass'); if (!glass) { Snd.play('boom', .7); c.v *= .93; }
+        q.t = B.back; q.m.visible = false; q.need = B.need; const v = c.vel, glass = q.k === 'glass' || !!B.soft; this.shake = glass ? .4 : 1; Snd.noise(glass ? 7000 : 1600, glass ? 2500 : 60, glass ? .5 : 1.2, glass ? .6 : 1.2, glass ? 'highpass' : 'lowpass'); if (!glass) { Snd.play('boom', .7); c.v *= .93; }
         for (let i = 0; i < 40; i++) this.fx.p(glass ? 1 : 0, p, { x: v.x * .8 + (Math.random() - .5) * 18, y: Math.random() * 10, z: v.z * .8 + (Math.random() - .5) * 18 }, .5 + Math.random() * .8, glass ? .25 : 1, glass ? .1 : 4, glass ? [.8, 1.8, 2.4] : q.k === 'vault' ? [.5, .5, .52] : [.42, .24, .18], .8, 12, .6);
         if (!glass) for (let i = 0; i < 26; i++) { const e = this.fx.deb[this.fx.di = (this.fx.di + 1) % 50]; e.b.visible = true; e.t = 1.9; e.b.position.copy(p).add(new THREE.Vector3((Math.random() - .5) * 5, Math.random() * 2, (Math.random() - .5) * 5)); e.b.scale.setScalar(.25 + Math.random() * .6); e.v.set(v.x * .9 + (Math.random() - .5) * 22, 5 + Math.random() * 12, v.z * .9 + (Math.random() - .5) * 22); e.w.set(Math.random() * 14, Math.random() * 14, 0); e.y0 = c.wpos.y + .2; }
         if (q.k === 'vault') for (let i = 0; i < 90; i++) this.fx.p(1, p, { x: v.x * .95 + (Math.random() - .5) * 20, y: 4 + Math.random() * 14, z: v.z * .95 + (Math.random() - .5) * 20 }, 1 + Math.random() * 1.3, .4, .2, [3.4, 2.3, .4], 1, 13, .3);
-        this.award('smash', B.label, B.pay); this.smashed(q.k); if (q.k === 'vault') { UI.msg('BANK HEIST!', 1); this.feat('vault'); } else if (q.k === 'brick' && Math.random() < .5) this.giveSpecial();
+        this.award('smash', B.label, B.pay); this.smashed(q.k); if (q.k === 'vault') { UI.msg('BANK HEIST!', 1); this.feat('vault'); } else if (q.k === 'brick' && Math.random() < .5) this.giveSpecial(); if (ROAD) this.broken(q, c);
       } else { const f = this.force(c) / q.need; q.need *= .68; Snd.play('crash'); this.shake = 1; this.fx.sparks(p, c.vel, 26, 12); c.v *= .4; c.psi = 0; c.shove = { t: .6, d: q.d + (q.d < 0 ? 1 : -1) * (q.w / 2 + c.wid / 2 + .8) }; UI.msg(f > .66 ? 'Cracked it! Hit it again' : 'Too strong! Come back faster or heavier'); this.hurt(c, 26, null, 1); } return; }
   },
 
@@ -234,8 +245,8 @@ Object.assign(Game, {
 
   // ---- pit lane: slower, but four seconds in it makes the car good as new, and the police give up ----
   pit(c, dt) {
-    const inLane = c.me && !c.air && foldS(c.s) < PIT.half && c.d < PIT.wall; if (!c.me) return; if (inLane && !c.inPit) { c.pitS = 0; const lost = this.stars > 0 && c === this.offender; if (lost) this.dropCops(); UI.msg(lost ? 'Pit stop! You lost the police' : 'Pit stop: full service'); Snd.play('pick'); } c.inPit = inLane; const slow = c.d < -16.5 && !c.air && TRK.wrap(c.s) > 3000 && foldS(c.s) >= PIT.half && PIT.on(c.s, c.d, 14); if (slow) c.d = damp(c.d, PIT.c(c.s), 1.6, dt); // speed limiter and a guiding hand on the way in
-    if ((inLane || slow) && c.v > 62 && !(c.rkt > 0)) c.v = Math.max(62, c.v - 45 * dt); if (!inLane) return; const was = c.pitS || 0; c.pitS = was + dt;
+    const inLane = c.me && !c.air && (ROAD ? this.inLane(c) : foldS(c.s) < PIT.half && c.d < PIT.wall), lim = ROAD ? RD.pit.lim : 62; if (!c.me) return; if (inLane && !c.inPit) { c.pitS = 0; const lost = this.stars > 0 && c === this.offender; if (lost) this.dropCops(); UI.msg(lost ? 'Pit stop! You lost the police' : 'Pit stop: full service'); Snd.play('pick'); } c.inPit = inLane; const slow = ROAD ? !c.air && this.pullIn(c) : c.d < -16.5 && !c.air && TRK.wrap(c.s) > 3000 && foldS(c.s) >= PIT.half && PIT.on(c.s, c.d, 14); if (slow) c.d = damp(c.d, ROAD ? laneC(c.s) : PIT.c(c.s), ROAD ? 3 : 1.6, dt); // speed limiter and a guiding hand on the way in
+    if ((inLane || slow) && c.v > lim && !(c.rkt > 0)) c.v = Math.max(lim, c.v - 45 * dt); if (!inLane) return; const was = c.pitS || 0; c.pitS = was + dt;
     if (c.pitS >= 4) { this.goodAsNew(c); if (was < 4) { UI.msg('Good as new!', 1); Snd.play('go'); } return; } c.hp = Math.min(c.hpMax, c.hp + c.hpMax * .25 * dt); c.nitro = Math.min(1, c.nitro + .25 * dt);
     this.pitT = (this.pitT || 0) + dt; if (this.pitT > .5) { this.pitT = 0; for (const a of c.arms) { a.left = Math.min(a.ammo, a.left + Math.max(1, Math.round(a.ammo * .125))); a.told = 0; } UI.ammo(c); this.fx.sparks(c.wpos, c.vel, 6, 5); }
   },
@@ -247,7 +258,7 @@ Object.assign(Game, {
   useSpecial() {
     const P = this.P; if (!P || !P.sp || P.wreck || P.out || this.state !== 'race' || this.paused ) return; const id = P.sp, c = P.wpos.clone(); P.sp = null; this.shake = Math.max(this.shake, .6); Snd.play('missile'); UI.msg(SPECIALS.find(q => q.id === id).name + '!', 1);
     this.useSecret(id, P); if (id === 'jug') P.jug = 8; if (id === 'rocket') P.rkt = 5; if (id === 'slow') { P.slow = 6; Snd.tone(900, 80, 1.1, .3, 'sine'); }
-    if (id === 'strike') { const T = this.cars.filter(o => o !== P && !o.wreck).map(o => [this.gap(o, P), o]).filter(q => q[0] > 0 && !q[1].haul).sort((a, b) => a[0] - b[0]).slice(0, 5); T.forEach(([, o], i) => this.strikes.push({ t: .7 + i * .4, o })); if (!T.length) { this.award('cash', 'Nobody ahead. Refund', 1000, false); } }
+    if (id === 'strike') { const T = this.cars.filter(o => o !== P && !o.wreck && !o.civ).map(o => [this.gap(o, P), o]).filter(q => q[0] > 0 && !q[1].haul).sort((a, b) => a[0] - b[0]).slice(0, 5); T.forEach(([, o], i) => this.strikes.push({ t: .7 + i * .4, o })); if (!T.length) { this.award('cash', 'Nobody ahead. Refund', 1000, false); } }
     if (id === 'shock') { this.fx.boom(c, P.vel, 1.5); this.fx.rings[this.fx.ri].s = 5; Snd.play('boom'); for (const o of this.cars) { if (o === P || o.wreck || o.haul) continue; const g = Math.abs(this.gap(o, P)); if (g > 75) continue; o.air = 1; o.airT = 0; o.tr = 0; o.vh = 11; o.psi = (Math.random() - .5) * .4; this.hurt(o, g < 40 ? 999 : 60, P, 0, 'blast'); } }
   },
   specials(dt) {
@@ -284,9 +295,9 @@ Object.assign(Game, {
     // ramps with chevrons, and a ring of fire past each one
     this.rings = []; const g = new Geo(), pt = (s, d, h) => { TRK.pos(s, d, 0, V); return [V.x, V.y + h, V.z]; };
     for (const r of RAMPS) {
-      const w = r.w / 2, n = r.lake ? 12 : 8, e = r.s + r.len; for (let i = 0; i < n; i++) { const a = r.s + r.len * i / n, b = r.s + r.len * (i + 1) / n, h0 = r.hgt * i / n + .03, h1 = r.hgt * (i + 1) / n + .03, o = i % 2 ? { color: 0xffc400, rough: .5, glow: .35 } : { color: 0x15171b, rough: .6 }; g.quad(pt(a, r.d + w, h0), pt(b, r.d + w, h1), pt(b, r.d - w, h1), pt(a, r.d - w, h0), o); for (const q of [w, -w]) g.quad(pt(a, r.d + q, -.7), pt(b, r.d + q, -.7), pt(b, r.d + q, h1), pt(a, r.d + q, h0), { color: i % 2 ? 0xd8231c : 0xf2f2ee, rough: .5, glow: .15 }); }
+      const w = r.w / 2, n = r.lake ? 12 : 8, e = r.s + r.len; for (let i = 0; i < n; i++) { const a = r.s + r.len * i / n, b = r.s + r.len * (i + 1) / n, h0 = r.hgt * i / n + .03, h1 = r.hgt * (i + 1) / n + .03, o = r.tone ? RAMPTONE[r.tone][i % 2] : i % 2 ? { color: 0xffc400, rough: .5, glow: .35 } : { color: 0x15171b, rough: .6 }; g.quad(pt(a, r.d + w, h0), pt(b, r.d + w, h1), pt(b, r.d - w, h1), pt(a, r.d - w, h0), o); for (const q of [w, -w]) g.quad(pt(a, r.d + q, -.7), pt(b, r.d + q, -.7), pt(b, r.d + q, h1), pt(a, r.d + q, h0), r.tone ? { ...RAMPTONE[r.tone][0], glow: 0 } : { color: i % 2 ? 0xd8231c : 0xf2f2ee, rough: .5, glow: .15 }); }
       g.quad(pt(e, r.d - w, -.7), pt(e, r.d + w, -.7), pt(e, r.d + w, r.hgt), pt(e, r.d - w, r.hgt), { color: 0x2a2d32, rough: .6 });
-      const hs = r.s + r.hoop.x, t = put(new THREE.Mesh(new THREE.TorusGeometry(r.hoop.r + .35, .26, 10, 44), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1, .15), fog: false })), hs, r.d, r.hoop.h); this.rings.push({ m: t, r });
+      if (!r.hoop) continue; const hs = r.s + r.hoop.x, t = put(new THREE.Mesh(new THREE.TorusGeometry(r.hoop.r + .35, .26, 10, 44), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1, .15), fog: false })), hs, r.d, r.hoop.h); this.rings.push({ m: t, r });
       if (!r.lake && !TRK.cross) for (const q of [-1, 1]) { const a = pt(hs, r.d + q * (r.hoop.r + .4), 0); g.cyl(.09, .13, r.hoop.h + .7, 8, { at: [a[0], a[1] + r.hoop.h / 2, a[2]], color: 0x55595d, metal: .7, rough: .4 }); }
     }
     // glowing guide studs down the pit road
@@ -294,11 +305,11 @@ Object.assign(Game, {
     const mesh = new THREE.Mesh(g.build(), dbl); mesh.castShadow = mesh.receiveShadow = true; S.add(mesh);
     // overhead signs
     const sign = (s, d, w, lines, bg, fg, y = 6.2) => { const t = canvasTex(1024, 256, (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = fg; c.lineWidth = 12; c.strokeRect(14, 14, W - 28, H - 28); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 128px "Saira Condensed",Arial'; c.fillText(lines[0], W / 2, 92, W - 80); c.font = '800 62px "Saira Condensed",Arial'; c.fillText(lines[1], W / 2, 192, W - 80); }), m = put(new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, color: 0xdddddd })), s, d, y); const q = new Geo(); for (const x of [-w / 2, w / 2]) q.box(.3, y + 1.6, .3, { at: [x, -y / 2 + .6, -.2], color: 0x4a4e54, metal: .6, rough: .4 }); const post = new THREE.Mesh(q.build(), vmat()); post.castShadow = true; m.add(post); };
-    if (TRACK === 'eight') { for (const r of RAMPS) sign(r.s - 60, r.d, 6.6, ['RAMP', 'JUMP THE CROSSING'], '#111318', '#ffd21f', 5.6); for (const c of TRK.cross) sign(c - 150, 9, 6, ['CROSSING', 'LOOK BOTH WAYS'], '#b3140c', '#ffffff', 5.4); } else {
+    if (ROAD) this.roadSigns(sign); else if (TRACK === 'eight') { for (const r of RAMPS) sign(r.s - 60, r.d, 6.6, ['RAMP', 'JUMP THE CROSSING'], '#111318', '#ffd21f', 5.6); for (const c of TRK.cross) sign(c - 150, 9, 6, ['CROSSING', 'LOOK BOTH WAYS'], '#b3140c', '#ffffff', 5.4); } else {
     sign(DIRT.s0 + 70, DIRT.d(DIRT.s0 + 70), 15, ['LAKE JUMP', 'NEEDS NITRO'], '#7a1410', '#ffd21f'); sign(TRK.LEN - 560, PIT.c(560), 14, ['PIT LANE', 'GOOD AS NEW'], '#0b5a3c', '#ffffff'); sign(240, -12.6, 6.6, ['RAMP', '200 MPH?'], '#111318', '#ffd21f', 5.6); }
     // cash: lines of it wherever driving is harder
     const cg = new Geo(); cg.cyl(.55, .55, .12, 24, { rot: [Math.PI / 2, 0, 0], color: 0xffc21a, rough: .25, metal: .6, glow: .5 }); cg.box(.14, .62, .16, { color: 0x2a8a3a, glow: .6 }); const coin = cg.build(), pm = this.picks[0].m.material, add = (s, d, h = 0) => { const m = new THREE.Mesh(coin, pm); S.add(m); this.picks.push({ k: 'cash', m, s, d, h, t: 0 }); };
-    if (TRACK === 'eight') for (let i = 0; i < 4; i++) { add(TRK.cross[0] + 330 + i * 14, 9.5); add(TRK.cross[1] + 330 + i * 14, -9.5); } else
+    if (ROAD) for (const [s, d] of RD.cash) add(s, d); else if (TRACK === 'eight') for (let i = 0; i < 4; i++) { add(TRK.cross[0] + 330 + i * 14, 9.5); add(TRK.cross[1] + 330 + i * 14, -9.5); } else
     for (let i = 0; i < 3; i++) { add(1600 + i * 60, DIRT.d(1600 + i * 60)); add(2350 + i * 45, DIRT.d(2350 + i * 45)); }
     // special-weapon crates turn up at random places
     const kg = new Geo(); kg.rbox(1.1, 1.1, 1.1, .12, { color: 0x8a2be2, rough: .25, glow: .8 }); for (const a of [0, 1.571]) kg.box(1.16, .2, 1.16, { rot: [a, 0, 0], color: 0xffd21f, glow: 1.2 }); kg.add(new THREE.TorusGeometry(1.25, .07, 8, 40), { color: 0xd070ff, glow: 1.8 }); const crate = kg.build(); for (let i = 0; i < 1; i++) { const m = new THREE.Mesh(crate, pm); S.add(m); this.picks.push({ k: 'crate', m, s: 900 + i * 1900, d: 0, h: 0, t: 0 }); }
@@ -307,13 +318,13 @@ Object.assign(Game, {
   },
   moveCrate(q) { q.s = Math.random() * TRK.LEN; q.d = [-7.5, -3, 3, 7][Math.random() * 4 | 0]; },
   crateStep(dt) { // figure-8: the next package turns up on the road ahead, a while after you take one or drive past it
-    if (TRACK !== 'eight') return; const q = this.picks.find(p => p.k === 'crate'), on = this.players.filter(p => !p.out); if (!q || !on.length) return;
+    if (TRACK === 'oval') return; const q = this.picks.find(p => p.k === 'crate'), on = this.players.filter(p => !p.out); if (!q || !on.length) return;
     if (q.m.visible) { if (on.every(p => { const g = lapGap(p.s, q.s); return g > 40 && g < 400; })) { q.m.visible = false; q.t = 1e9; q.wait = 12; } return; }
     q.wait -= dt; if (q.wait > 0) return; const P = on[Math.random() * on.length | 0]; q.s = TRK.wrap(P.s + 280 + Math.random() * 150); q.d = Math.random() < .5 ? -4 : 4; q.t = 0; q.m.visible = true;
   },
   grab(q) {
     const P = this.P; q.m.visible = false; Snd.play(q.k === 'cash' ? 'cash' : 'pick'); q.t = { cash: 40, crate: 60 }[q.k] || 16;
-    if (q.k === 'cash') this.award('cash', 'Cash', 100, false); else if (q.k === 'crate') { this.giveSpecial(); this.moveCrate(q); if (TRACK === 'eight') { q.t = 1e9; q.wait = 25; } }
+    if (q.k === 'cash') this.award('cash', 'Cash', 100, false); else if (q.k === 'crate') { this.giveSpecial(); this.moveCrate(q); if (TRACK !== 'oval') { q.t = 1e9; q.wait = 25; } }
     else if (q.k === 'ammo') { P.arms.forEach(a => { a.left = Math.min(a.ammo, a.left + Math.ceil(a.ammo * .4)); a.told = 0; }); UI.msg(P.arms.length ? 'Ammo +40%' : 'Ammo: buy a weapon in the shop'); UI.ammo(P); } else if (q.k === 'repair') { P.hp = Math.min(P.hpMax, P.hp + P.hpMax * .3); UI.msg('Repaired +30%'); } else { P.nitro = Math.min(1, P.nitro + .5); UI.msg('Nitro +50%'); }
   },
 
@@ -339,7 +350,7 @@ Object.assign(Game, {
 
   // ---- once per simulation step ----
   extraStep(dt) {
-    const P = this.P; this.weatherStep(dt); if (this.state !== 'race' || !P) return; this.each(P => { this.chainT = Math.max(0, this.chainT - dt); this.specials(dt); this.passes(); this.sonic(P, dt); }); this.blimpStep(dt); this.crateStep(dt); this.barrelStep(dt); this.weatherStunts(dt); this.secretStep(dt); this.comboStep(dt); if (!this.hauler && !this.noHaul && this.players[0].lap >= this.haulLap) this.spawnHauler(); this.haulStep(); for (const q of this.bars) if (q.t > 0) { q.t -= dt; if (q.t <= 0) q.m.visible = true; } this.intenseStep?.(dt);
+    const P = this.P; this.weatherStep(dt); if (this.state !== 'race' || !P) return; this.each(P => { this.chainT = Math.max(0, this.chainT - dt); this.specials(dt); this.passes(); this.sonic(P, dt); if (P.air || P.space) P.peak = Math.max(P.peak || 0, P.h); else if (!P.ride && !P.roof && !P.heli && !P.lift) P.peak = 0; }); this.blimpStep(dt); this.crateStep(dt); this.barrelStep(dt); this.weatherStunts(dt); this.secretStep(dt); this.comboStep(dt); if (!this.hauler && !this.noHaul && this.players[0].lap >= this.haulLap) this.spawnHauler(); this.haulStep(); for (const q of this.bars) if (q.t > 0) { q.t -= dt; if (q.t <= 0) q.m.visible = true; } this.intenseStep?.(dt);
     if (this.truckLap && P.lap === this.truckLap && !P.out) { this.truckLap = 0; this.spawnTruck(); }
     const gone = this.cars.filter(c => c.gone || (c.truck && (this.time - c.bornT > 50 && Math.abs(this.gap(c, P)) > 60))); if (gone.length) { gone.forEach(c => this.dropCar(c)); this.cars = this.cars.filter(c => !gone.includes(c)); }
     if (TRACK === 'oval') this.each(P => { const at = TRK.wrap(P.s), tip = (k, a, t) => { if (!this.tips[k] && at > a && at < a + 60) { this.tips[k] = 1; UI.msg(t); } }; if (P.lap < 2 && Save.races < 3 && !P.wreck && P.h < 3) { tip('v', 2480, this.force(P) * 1.05 >= BARS.vault.need ? 'Vault ahead on the inside: you are tough enough!' : 'Bank vault ahead on the inside. Needs more speed or weight'); tip('r', 60, 'Ramp ahead: keep left, off the banking'); tip('l', 1200, P.sp === 'rocket' && !this.icy() ? 'Rocket plus nitro off the lake ramp reaches the blimp!' : 'Lake jump: dirt road on the left. Save nitro!'); } if (P.hp < P.hpMax * .55) tip('p' + P.lap, 3130, 'Pit lane on the left makes you good as new'); });

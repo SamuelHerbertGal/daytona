@@ -76,6 +76,29 @@ const SECRETS = [
   ['thor', 'Thunder god', 40000, 'Lightning is stronger in the hands of a giant.', 'Land while charged with lightning and Juggernaut at once.'],
   ['sunday', 'Sunday driver', 5000, 'Everyone is in such a hurry.', 'Drive under 25 mph for six seconds.'],
   ['parked', 'Parking ticket', 10000, 'The best parking spot at the speedway is painted black and white.', 'Stop on the start and finish line for three seconds.'],
+  // The highway
+  ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and hit the ramp at 190 mph. You fly over the bridge.'],
+  ['salmon', 'Salmon run', 15000, 'Some fish only swim upstream.', 'Drive on the wrong side of the highway for ten seconds in a row.'],
+  ['needle', 'Thread the needle', 20000, 'Once is luck. Three times is needlework.', 'On the highway, just miss three oncoming cars within six seconds.'],
+  ['parting', 'Parting the sea', 20000, 'Traffic coming at you? Ask it to move. Loudly.', 'Use the shockwave on the wrong side of the highway.'],
+  ['tanker', 'Big bang', 25000, 'What is in that shiny round truck, and who is driving next to it?', 'Blow up a fuel tanker on the highway while a rival or a police car is close to it.'],
+  ['stones', 'Stepping stone', 20000, 'A truck roof is just a road that moves.', 'Come down out of the air onto the roof of a truck or a bus.'],
+  ['cheese', 'Say cheese', 10000, 'The yellow box beside the highway likes to take pictures. Give it a blurry one.', 'Pass the speed camera on the highway at 220 mph.'],
+  // City streets
+  ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, hit the steel ramp after the start line at 170 mph. You fly over the block.'],
+  ['geyser', 'Geyser', 12000, 'Firefighters keep a lot of water under the street. It wants to get out.', 'Knock over a fire hydrant in the city, then drive over the water on a later lap.'],
+  ['chase', 'Slow-speed chase', 15000, 'The police are very fast. Time does not have to be.', 'Use the time warp while the police are after you.'],
+  ['inside', 'Inside job', 30000, 'The best time to rob a bank is when every police car is already busy with you.', 'Break the bank vault in the city while the police are after you.'],
+  // Dirt road
+  ['hay', 'Needle in a haystack', 12000, 'Somebody lost something in the hay. You know how the saying goes.', 'Smash all three hay bales on the dirt road in one race. The last one hides a special.'],
+  ['mud', 'Mud bath', 15000, 'A dirt road is even better when it rains.', 'Drift for three seconds on the dirt road in a thunderstorm.'],
+  ['bunny', 'Bunny hops', 20000, 'Two bumps, one lap, and the car should not stay the right way up.', 'Barrel roll off both dirt jumps in the same lap. You need speed and a quick hand.'],
+  ['raiser', 'Barn raiser', 20000, 'Farms and tornadoes have never got along.', 'Send the pocket tornado on the dirt road.'],
+  // Himalayan pass
+  ['landslide', 'Landslide', 25000, 'Mountains do not like loud noises.', 'Use the shockwave on the Himalayan pass. Rocks come down on everyone ahead.'],
+  ['summit', 'Summit photo', 10000, 'You climbed all the way up. Stop and look.', 'Stop for three seconds by the white shrine at the top of the pass.'],
+  ['edge', 'Living on the edge', 12000, 'Some of the guard stones are missing. That is not a reason to stay away.', 'On the pass, drive for a second and a half with your wheels right on the open edge.'],
+  ['glide', 'Paraglider', 20000, 'Tourists pay a lot of money to jump off that mountain.', 'Open the glider wings near the top of the pass.'],
 ].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 2, hint, how }));
 const secretCount = () => SECRETS.filter(q => Save.secrets[q.id]).length;
 const MILES = [
@@ -138,7 +161,7 @@ Object.assign(Game, {
       if (at === 'truck') { this.freeP(P); P.vh = 30; P.v += 38; this.secret('human'); } if (at === 'roof') { this.freeP(P); P.vh = 24; P.v += 30; P.homing = 1; P.drop = 1; this.secret('runway'); } if (at === 'line') { for (let i = 0; i < 6; i++) setTimeout(() => { if (this.state !== 'menu') this.flash = .7; }, i * 140); this.secret('flash'); }
     }
     if (id === 'strike') {
-      if (at === 'blimp') { this.strikes = this.cars.filter(o => o !== P && !o.wreck && !o.haul).map((o, i) => ({ t: .5 + i * .25, o })); this.secret('bomber'); } if (at === 'air') { this.strikes = this.cars.filter(o => o !== P && !o.wreck && !o.haul).sort((a, b) => Math.abs(this.gap(a, P)) - Math.abs(this.gap(b, P))).slice(0, 8).map((o, i) => ({ t: .5 + i * .3, o })); this.secret('support'); }
+      if (at === 'blimp') { this.strikes = this.cars.filter(o => o !== P && !o.wreck && !o.haul && !o.civ).map((o, i) => ({ t: .5 + i * .25, o })); this.secret('bomber'); } if (at === 'air') { this.strikes = this.cars.filter(o => o !== P && !o.wreck && !o.haul && !o.civ).sort((a, b) => Math.abs(this.gap(a, P)) - Math.abs(this.gap(b, P))).slice(0, 8).map((o, i) => ({ t: .5 + i * .3, o })); this.secret('support'); }
       if (wet || at === 'ice') { this.fishing(P); this.secret('fish'); } if (at === 'pit') { this.strikes = []; for (const a of P.arms) { a.left = a.ammo; a.told = 0; } UI.ammo(P); P.nitro = 1; const L = this.crateIds().filter(q => q !== 'strike'); P.sp = L[Math.random() * L.length | 0]; if (!P.sp2 && secretCount() >= 16) P.sp2 = L[Math.random() * L.length | 0]; this.rain(P.wpos, 60); this.secret('airdrop'); }
       if (at === 'line') { for (let i = 0; i < 6; i++) setTimeout(() => { if (this.state !== 'menu') this.fireworks(P.wpos.clone().addScaledVector(P.vel, .7)); }, i * 350); this.secret('flyover'); }
     }
@@ -151,7 +174,7 @@ Object.assign(Game, {
     if (id === 'twister') { const q = this.fields[this.fields.length - 1]; if (wet || at === 'ice') { q.shark = 1; q.t = 11; q.d = -8; this.secret('shark'); } else if (this.T.snow) { q.cold = 1; this.secret('snownado'); } else if (this.T.wind) { this.fields.push({ ...q, s: q.s + 30, d: -q.d || 5, hit: new Set() }); this.secret('twins'); } else if (this.T.wet) { q.zap = 1; this.secret('funnel'); } }
     if (id === 'wings') { if (at === 'blimp' || at === 'roof' || at === 'heli') { const h = P.h; this.freeP(P); P.h = h; P.vh = 6; P.homing = at === 'roof' ? 1 : 0; P.drop = 1; if (at !== 'heli') this.secret('base'); } if (at === 'truck') { P.vh = 18; this.secret('carrier'); } if (wet) { P.skims = 0; this.secret('float'); } }
     if (id === 'hole' && at === 'blimp') { const q = this.fields[this.fields.length - 1]; q.wide = 1; q.t = 7; this.dark = 7; this.secret('eclipse'); }
-    if (P.jug > 0 && P.rkt > 0) this.secret('freight'); if (P.slow > 0 && P.rkt > 0) this.secret('light');
+    if (ROAD) this.roadCombo(id, P, at, near); if (id === 'slow' && this.stars) this.secret('chase'); if (P.jug > 0 && P.rkt > 0) this.secret('freight'); if (P.slow > 0 && P.rkt > 0) this.secret('light');
   },
 
   // ---- big effects ----
@@ -245,7 +268,7 @@ Object.assign(Game, {
     baseFire.call(this, c, w, back); if (!c.me || back || !['pistol', 'mg', 'tesla', 'frost'].includes(w.id) || this.target(c, back, w.range) || this.propAhead(c, back, w.range)) return;
     const b = this.balls.filter(b => b.m.visible).map(b => [lapGap(b.s, c.s), b]).filter(([g, b]) => g > 6 && g < Math.min(170, this.T.sight || 170) && Math.abs(b.d - c.d) < 7).sort((a, b) => a[0] - b[0])[0]; if (b) { this.fx.beam(this.muzzle(c), b[1].m.position, 0xffe0a0, .06, .1); this.as(c, () => this.popBalloon(b[1])); }
   },
-  mover(c, dt, inp) { if (c.space) this.spaceStep(c, dt, inp); else if (c.heli) this.heliStep(c, dt, inp); else this.liftStep(c, dt); },
+  mover(c, dt, inp) { if (c.space) this.spaceStep(c, dt, inp); else if (c.heli) this.heliStep(c, dt, inp); else this.liftStep(c, dt, inp); },
   riding(c, dt, inp) { const R = c.ride, t = R.t; baseRide.call(this, c, dt, inp); if (R.slow && c.ride) { c.s -= c.v * dt * .5; R.t = t + dt * .5; this.blimpSpot(c.s, c.d - (R.roof ? 0 : R.x || 0), c.h, 0); } },
   killed(c, by, kind) {
     baseKilled.call(this, c, by, kind); if (c.cop && kind == null) return; const gun = ['gun', 'zap', 'blast'].includes(kind); this.kt = (this.kt || []).filter(t => this.time - t < 3); this.kt.push(this.time); if (this.kt.length >= 3) this.secret('hat');

@@ -1,7 +1,7 @@
 // The speedway: a 2.5 mile tri-oval. Lap order: start line in the tri-oval (slight curve), short chute,
 // turns 1-2 (31 degree banking), the long back stretch, turns 3-4, then back to the tri-oval.
 // Everything uses track coordinates: s = metres along the lap, d = metres right of the centre line (outside wall is +d).
-const TRK = TRACK === 'eight' ? eightTrack() : (() => {
+const TRK = TRACK === 'eight' ? eightTrack() : ROAD ? roadTrack() : (() => {
   const LEN = 4000, W = 18, APRON = 7, triA = 13 * Math.PI / 180, turnA = Math.PI - triA, DS = 1, N = LEN / DS;
   // curvature along half a lap: half tri-oval bend, chute, eased turn, half the back stretch
   const triL = 95, ease = 90, R = 262, turnL = turnA * R + ease; // easing adds length but no extra angle
@@ -37,16 +37,16 @@ const TRK = TRACK === 'eight' ? eightTrack() : (() => {
 
 // Lap position folded so both sides of the start line read the same (0 = start line, 2000 = middle of the back stretch)
 const foldS = s => { const m = TRK.wrap(s); return Math.min(m, TRK.LEN - m); };
-const LAKE = TRACK === 'eight' ? { inside: () => false } : (() => { // infield lake; its shape is shared by the 3D model and the splash check
+const LAKE = TRACK !== 'oval' ? { inside: () => false } : (() => { // infield lake; its shape is shared by the 3D model and the splash check
   const c = TRK.pos(2000, -TRK.W / 2 - 148), r = a => 1 + .07 * Math.sin(a * 3 + 1) + .05 * Math.sin(a * 5);
   return { x: c.x, z: c.z, r, inside: (x, z) => { const p = (x - c.x) / 330, q = (c.z - z) / 92; return Math.hypot(p, q) < r(Math.atan2(q, p)); } };
 })();
 // Pit lane: runs behind the pit wall, with a curved road in and out
-const PIT = TRACK === 'eight' ? { half: -1, end: -1, wall: -99, c: () => -48, on: () => false } : { half: 430, end: 620, wall: -TRK.W / 2 - 31.6, c: s => lerp(-13, -48, smooth(620, 430, foldS(s))), on(s, d, w = 6.5) { const m = foldS(s); return m < 430 ? d < -41 && d > -66.5 : m < 620 && Math.abs(d - this.c(s)) < w; } };
+const PIT = TRACK !== 'oval' ? { half: -1, end: -1, wall: -99, c: () => -48, on: () => false } : { half: 430, end: 620, wall: -TRK.W / 2 - 31.6, c: s => lerp(-13, -48, smooth(620, 430, foldS(s))), on(s, d, w = 6.5) { const m = foldS(s); return m < 430 ? d < -41 && d > -66.5 : m < 620 && Math.abs(d - this.c(s)) < w; } };
 // Dirt road off the back stretch that jumps the corner of the lake
-const DIRT = TRACK === 'eight' ? { s0: 1e9, s3: -1, b: 1e9, d: () => 0, on: () => false } : { s0: 1470, s1: 1880, s2: 2190, s3: 2560, d: s => { s = TRK.wrap(s); return lerp(-12.5, -71, smooth(1470, 1880, s) * smooth(2560, 2190, s)); }, on(s, d, w = 6.8) { s = TRK.wrap(s); return s > 1470 && s < 2560 && Math.abs(d - this.d(s)) < w; } };
+const DIRT = TRACK !== 'oval' ? { s0: 1e9, s3: -1, b: 1e9, d: () => 0, on: () => false } : { s0: 1470, s1: 1880, s2: 2190, s3: 2560, d: s => { s = TRK.wrap(s); return lerp(-12.5, -71, smooth(1470, 1880, s) * smooth(2560, 2190, s)); }, on(s, d, w = 6.8) { s = TRK.wrap(s); return s > 1470 && s < 2560 && Math.abs(d - this.d(s)) < w; } };
 if (TRACK === 'oval') { const v = new THREE.Vector3(); let a = 0, b = 0; for (let s = 1700; s < 2400; s++) { TRK.pos(s, DIRT.d(s), 0, v); if (LAKE.inside(v.x, v.z)) { a = a || s; b = s; } } DIRT.a = a; DIRT.b = b; } // where the road meets the water
-const RAMPS = TRACK === 'eight' ? TRK.ramps : [
+const RAMPS = TRACK !== 'oval' ? TRK.ramps : [
   { s: 300, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
   { s: DIRT.a - 38, d: DIRT.d(DIRT.a - 20), w: 14, len: 34, hgt: 8.5, lake: 1, hoop: { x: 136, h: 21, r: 5.5 } },
   { s: 3640, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
@@ -166,11 +166,11 @@ function addCrowd(G, people, upd) { // people: [s, d, height, random]
     for (let o = 0; o < people.length; o += chunk) { const part = people.slice(o, o + chunk), g = pg.clone(), im = new THREE.InstancedMesh(g, cm, part.length), ph = new Float32Array(part.length); part.forEach(([s, d, y, r], i) => { TRK.pos(s, d, 0, V); M.makeRotationY(TRK.head(s) + Math.PI); M.setPosition(V.x, y, V.z); im.setMatrixAt(i, M); C.set(cols[r * 9973 % 10 | 0]).multiplyScalar(.7 + r * .4); im.setColorAt(i, C); ph[i] = r; }); g.setAttribute('ph', new THREE.InstancedBufferAttribute(ph, 1)); im.computeBoundingSphere(); G.add(im); }
     upd.push((dt, t) => { tm.value = t; }); G.userData.excite = ex; }
 }
-function plantTrees(G, pl, R) { // pl: four lists (oak, oak, pine, palm) of [x, z, height]
+function plantTrees(G, pl, R) { // pl: four lists (oak, oak, pine, palm) of [x, z, height, ground]
   const tt = treeTex(), tm = new THREE.MeshLambertMaterial({ map: tt, alphaTest: .42, side: THREE.DoubleSide }); G.userData.trees = tm; tm.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;'); /* light cut-outs the same from both sides */ s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(position.x*.9,.72,position.z*.9);'); };
     const kinds = [0, 1, 2, 3].map(k => { const a = new THREE.PlaneGeometry(1, 1); a.translate(0, .49, 0); const uv = a.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, (k + uv.getX(i)) / 4); const b = a.clone(); b.rotateY(Math.PI / 2); return BufferGeometryUtils.mergeGeometries([a, b]); });
     const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
-    pl.forEach((L, k) => { const im = new THREE.InstancedMesh(kinds[k], tm, L.length); L.forEach(([x, z, h], i) => { M.compose(new THREE.Vector3(x, -.7, z), Qn.setFromAxisAngle(Y, R() * 3), new THREE.Vector3(h * (k === 2 ? .8 : 1.15), h, h * (k === 2 ? .8 : 1.15))); im.setMatrixAt(i, M); im.setColorAt(i, C.setScalar(.75 + R() * .5)); }); im.frustumCulled = false; G.add(im); });
+    pl.forEach((L, k) => { const im = new THREE.InstancedMesh(kinds[k], tm, L.length); L.forEach(([x, z, h, y = -.7], i) => { M.compose(new THREE.Vector3(x, y, z), Qn.setFromAxisAngle(Y, R() * 3), new THREE.Vector3(h * (k === 2 ? .8 : 1.15), h, h * (k === 2 ? .8 : 1.15))); im.setMatrixAt(i, M); im.setColorAt(i, C.setScalar(.75 + R() * .5)); }); im.frustumCulled = false; G.add(im); });
 }
 function buildWorld(scene, Q) {
   const W = TRK.W, out = W / 2 + 1, G = new THREE.Group(), V = new THREE.Vector3(), R = rng(42), vm = makeVMat(), upd = []; scene.add(G);

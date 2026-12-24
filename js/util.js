@@ -1,7 +1,8 @@
 // Shared helpers. THREE is put on window by index.html before anything here runs.
 const TAU = Math.PI * 2;
 // The page address picks the track. The simpler original game lives in training/.
-const TRACK = new URLSearchParams(location.search).get('track') === 'eight' ? 'eight' : 'oval';
+const ROADLIST = [{ id: 'highway', name: 'Highway' }, { id: 'city', name: 'City streets' }, { id: 'dirt', name: 'Dirt road' }, { id: 'pass', name: 'Himalayan pass' }];
+const TRACK = (t => t === 'eight' || ROADLIST.some(r => r.id === t) ? t : 'oval')(new URLSearchParams(location.search).get('track')), ROAD = ROADLIST.some(r => r.id === TRACK); // ROAD: one of the four open roads in roads.js
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
