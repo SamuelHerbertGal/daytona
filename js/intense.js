@@ -99,7 +99,7 @@ addEventListener('keydown', e => { if (Game.state === 'menu' && e.key?.length ==
 addEventListener('input', e => { if (e.target.id === 'code') tryCode(e.target.value.toUpperCase().trim()); });
 
 // ---- menus, second display, second set of keys ----
-const baseLaunch = UI.launch, baseResults = UI.results;
+const SPARE = /^(Key[BEFGHJKLNVZ]|Digit[1-8]|ShiftRight)$/, baseLaunch = UI.launch, baseResults = UI.results;
 Object.assign(UI, {
   booted() { let go; try { go = JSON.parse(sessionStorage.getItem('thunder-go')); sessionStorage.removeItem('thunder-go'); } catch (e) { } this.render(); if (go) { if (go.play) this.launch(Save.opt.time, null, 1); else if (go.old && Save.race) this.launch(Save.race.tod, Save.race); else if (!go.old) this.launch(Save.opt.time); } },
   launch(time, old, play) {
@@ -108,8 +108,9 @@ Object.assign(UI, {
     Game.mode = mode; baseLaunch.call(this, time, old);
   },
   more(a, v) { const O = Save.opt; if (a === 'mode') O.mode = v; else if (a === 'track') O.track = v; else if (a === 'car2') O.car2 = v; else if (a === 'newseason') { Save.season = newSeason(); O.mode = 'season'; if (Save.race?.mode === 'season') Save.race = null; } else return false; return true; },
+  keyList2() { const W = !Save.opt.gas, row = (n, K) => `<div class="keys two"><b>Player ${n}</b>${K.map(([k, t]) => `<span><kbd>${k}</kbd> ${t}</span>`).join('')}</div>`, arms = Object.keys(Save.weapons).length > 1; return row(1, [[W ? 'W A S D' : 'A S D', 'drive'], ['Left Shift', 'nitro'], ['Space', 'fire'], ['R', 'fire back'], ['X', 'special'], ...(arms ? [['Q', 'switch weapon']] : [])]) + row(2, [['Arrows', 'drive'], ['/', 'nitro'], ['Enter', 'fire'], ['.', 'fire back'], ['\\', 'special'], ...(arms ? [[',', 'switch weapon']] : [])]); },
   keys2(e, down) {
-    const p = Game.players[1]; if (!p) return false; const k = { ArrowUp: 'gas', ArrowDown: 'brk', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'fire', Numpad0: 'fire', ShiftRight: 'nitro', Backslash: 'nitro', NumpadDecimal: 'nitro', Period: 'rear', Quote: 'drift', Numpad1: 'drift' }[e.code], once = { Slash: () => Game.useSpecial(), Comma: () => { if (p.arms.length) Game.setWeapon((p.wi + 1) % p.arms.length); } }[e.code]; if (!k && !once) return false; e.preventDefault();
+    const p = Game.players[1]; if (!p) return false; const k = { ArrowUp: 'gas', ArrowDown: 'brk', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'fire', Numpad0: 'fire', Slash: 'nitro', NumpadDecimal: 'nitro', Period: 'rear' }[e.code], once = { Backslash: () => Game.useSpecial(), Comma: () => { if (p.arms.length) Game.setWeapon((p.wi + 1) % p.arms.length); } }[e.code]; if (!k && !once) return SPARE.test(e.code) || (e.code === 'KeyW' && !!Save.opt.gas); /* with two at the keyboard, player 1's spare keys are off, so nobody presses the other one's by mistake */ e.preventDefault();
     Game.as(p, () => { if (k) Game.keys[k] = down; else if (down && !e.repeat) once(); }); return true;
   },
   splitHud(on) {
@@ -123,7 +124,7 @@ Object.assign(UI, {
     if (two) { text = 'One screen, shared money and weapons.'; L.push(['car2', 'Player 2 drives', CARS.filter(c => Save.cars[c.id]).map(c => [c.id, c.name]), Save.cars[O.car2] ? O.car2 : Save.car]); }
     else if (mode === 'season') { L = [type]; go = S && !over && S.round ? 'Next race' : 'Start season'; text = over ? `You finished the season in ${ORD[S.place]}${S.prize ? ` and won ${cash(S.prize)}` : ''}.` : `Race ${n + 1} of 6: ${TRACKS[calOf(S)[n][0]]}, ${TIMES[calOf(S)[n][1]].name}. The champion wins ${cash(PRIZES[0])}.`; if (S && S.round) side = `<section class="season">${this.standings(S)}<ol class="cal">${calOf(S).map(([t, w], i) => `<li class="${i < S.round ? 'done' : i === S.round ? 'now' : ''}"><b>${i + 1}</b>${TRACKS[t]}<span>${TIMES[w].name}</span></li>`).join('')}</ol></section>`; }
     else { L.unshift(type); text = `Watch out for ${NEM}, and for the police.`; } if (shut) text = `<b>This road is locked.</b> ${howTo(roadLegend(O.track)).how}`;
-    const keys = two ? '<div class="keys two"><b>Player 1</b><span><kbd>A D S</kbd> drive</span><span><kbd>Left Shift</kbd> nitro</span><span><kbd>Space</kbd> fire</span><span><kbd>X</kbd> special</span></div><div class="keys two"><b>Player 2</b><span><kbd>Arrows</kbd> drive</span><span><kbd>Right Shift</kbd> nitro</span><span><kbd>Enter</kbd> fire</span><span><kbd>/</kbd> special</span></div>' : this.keyList();
+    const keys = two ? this.keyList2() : this.keyList();
     return `<section class="hero">${photo(cur)}<div class="pane"><h1>${two ? 'Two players' : cur.name}</h1><p>${text}</p>${this.picks(L)}${mode !== 'season' && TIMES[O.time]?.note ? `<p class="note">${TIMES[O.time].note}</p>` : ''}<div class="btns">${R ? '<button class="go" data-do="continue">Resume race</button>' : ''}<button class="${R ? '' : 'go'}" data-do="go" ${shut ? 'disabled' : ''}>${shut ? 'Locked' : R ? 'New race' : go}</button></div>${keys}<p class="vers">${two ? '<button class="link" data-do="mode" data-v="single">Back to one player</button>' : '<button class="link" data-do="mode" data-v="two">Two players</button>'}${mode === 'season' && S && S.round ? ' <button class="link" data-do="newseason">Restart season</button>' : ''} <button class="link" data-do="tab" data-v="more">Settings and help</button></p></div></section>${side}`;
   },
   resultTop() { const [a, b] = Game.players; return b ? `<p><b>Player 1: ${ORD[a.result.place]}, ${cash(a.result.pay)}. Player 2: ${ORD[b.result.place]}, ${cash(b.result.pay)}.</b></p>` : ''; },
