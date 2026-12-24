@@ -97,7 +97,7 @@ Object.assign(Game, {
     if (ROAD && c.over > 0 && openEdge(c.s, Math.sign(c.d))) { c.vh = damp(c.vh, 5, 4, dt); c.wing = Math.max(c.wing, .8); c.ridgeT = (c.ridgeT || 0) + dt; if (c.ridgeT > 1.5) { c.ridgeT = -1e3; this.secret('ridge'); } } // wind blowing up the cliff
   },
   limits(c, lim) { // in the air you can leave the road where the cliff is open. Past the end of it you drift back over the road
-    const L = skillBase.limits.call(this, c, lim); if (!c.me || !RD.open) return L; const q = Math.sign(c.d); if (!c.air || Math.abs(c.d) <= lim) { c.over = 0; return L; } c.over = openEdge(c.s, q) ? Math.min(18, Math.abs(c.d) - lim) : Math.max(0, (c.over || 0) - .25); if (c.over && !openEdge(c.s, q)) { c.psi = 0; if (c.wing > 0) c.vh = Math.max(c.vh, 1.5); } if (q > 0) L[1] = lim + c.over; else L[0] = -lim - c.over; return L;
+    const L = skillBase.limits.call(this, c, lim); if (!c.me || !RD.open) return L; const q = Math.sign(c.d); if (!c.air || Math.abs(c.d) <= lim) { c.over = 0; return L; } c.over = openEdge(c.s, q) ? Math.min(18, Math.abs(c.d) - lim) : Math.max(0, (c.over || 0) - .25); if (c.over && !openEdge(c.s, q)) { c.psi = 0; if (c.wing > 0) c.vh = Math.max(c.vh, 1.5); else if (c.over > .6 && c.h < 2 + c.over * .5) c.vh = Math.max(c.vh, 0); /* the wind off the rock holds you up until you are back over the road */ } if (q > 0) L[1] = lim + c.over; else L[0] = -lim - c.over; return L;
   },
 
   // Geese: glide for a moment, high enough, and a flock may take you for one of its own. Keep your place in the V and they hold you up
