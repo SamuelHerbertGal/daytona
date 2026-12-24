@@ -42,7 +42,7 @@ function longTrack() { // a course from one place to another. s runs from -PRE t
   let x = 0, z = 0, h = 0; for (let i = 0; i <= T; i++) { X[i] = x; Z[i] = z; HD[i] = h; h += K[i] / 2; x += Math.cos(h); z -= Math.sin(h); h += K[i] / 2; }
   let E = A(); for (let i = 0; i <= T; i++) { const s = i - PRE; let j = 0; while (j < el.length - 2 && el[j + 1][0] <= s) j++; const [a, b] = [el[j], el[j + 1]]; E[i] = lerp(a[1], b[1], clamp((s - a[0]) / (b[0] - a[0]), 0, 1)); } E = blur(blur(E, 90), 90);
   if (RD.wild) { const S = blur(K, 12), P0 = RD.pit.at, zone = (s, a, b, c, d) => 1 - smooth(a, b, s) * smooth(d, c, s), calm = s => Math.min(smooth(40, 110, s), smooth(40, 110, Math.abs(s - LEN)), ...[0, RD.twin || 0].map(o => zone(s, P0[0] + o - 60, P0[0] + o, P0[3] + o, P0[3] + o + 40)), ...RD.ramps.map(r => r.leap ? zone(s, r.s - 70, r.s - 20, r.s + 30, r.s + 60) : 1));
-    for (let i = 0; i <= T; i++) { const s = i - PRE, q = calm(s), c = clamp(S[i] * 9, -.17, .17); B[i] = q * (c + (1 - Math.min(1, Math.abs(c) * 12)) * (.055 * Math.sin(s * .032) + .045 * Math.sin(s * .054 + 1))); E[i] += q * (.45 * Math.sin(s * .1) + .2 * Math.sin(s * .237 + 2)); } }
+    for (let i = 0; i <= T; i++) { const s = i - PRE, q = calm(s), c = clamp(S[i] * 9, -.17, .17); B[i] = q * (c + (1 - Math.min(1, Math.abs(c) * 12)) * (.12 * Math.sin(s * .0185) + .03 * Math.sin(s * .047 + 1)) /* the straights lean to one side, then the other */); E[i] += q * (.42 * Math.sin(s * .1) + .165 * Math.sin(s * .237 + 2)); } }
   const G = A(); for (let i = 0; i <= T; i++) G[i] = (E[Math.min(T, i + 6)] - E[Math.max(0, i - 6)]) / 12;
   const wrap = s => clamp(s, 1 - PRE, LEN + POST - 1), get = (F, s) => { s = clamp(s + PRE, 0, T - .001); const i = s | 0; return lerp(F[i], F[i + 1], s - i); };
   return { ...roadFrame({ X, Z, HD, E, B, get, W }), long: 1, LEN, MOD: 1e9, END: LEN, LAP: LEN / RD.laps, turn, wrap, k: s => get(K, s), head: s => get(HD, s), slope: s => get(G, s), high: s => get(E, s), bank: s => get(B, s), X, Z, N: T, E, K };
@@ -115,7 +115,7 @@ function roadMaterial() {
       .replace('#include <color_fragment>', `vec2 p=vT;float s=p.y,d=p.x;vec3 c;float fine=texture2D(tN,p*.42).g,mid=texture2D(tN,p*vec2(.09,.05)).r,big=texture2D(tN,p*vec2(.03,.004)+.3).b,str=texture2D(tN,vec2(d*.31,s*.0021)).g;gR=.84-.1*mid;
       ${SURF[TRACK]}
       float q=s<uLen*.5?s:s-uLen;if(abs(q)<1.4&&abs(d)<uW){vec2 ck=floor(vec2(d,q+10.)/.7);c=mix(c,vec3(mod(ck.x+ck.y,2.)*.76+.02),.95);}
-      c*=mix(1.,${dirt ? '.5' : '.6'},uWet);gR=mix(gR,${dirt ? '.3' : '.16'}+.3*smoothstep(.4,.65,mid),uWet);c=mix(c,vec3(.62,.66,.70),uSnow*(.16+.6*smoothstep(.42,.62,mid*.6+big*.4)));diffuseColor.rgb=c;`)
+      c*=mix(1.,${dirt ? '.5' : '.6'},uWet);gR=mix(gR,${dirt ? '.3' : '.16'}+.3*smoothstep(.4,.65,mid),uWet);${dirt ? 'float pud=uWet*smoothstep(.42,.62,rut*.38+mid*.55+big*.2);c=mix(c,vec3(.085,.06,.038),pud*.8);gR=mix(gR,.05,pud);' : ''}c=mix(c,vec3(.62,.66,.70),uSnow*(.16+.6*smoothstep(.42,.62,mid*.6+big*.4)));diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <normal_fragment_maps>', `{float a=texture2D(tN,vT*.9).g,b=texture2D(tN,vT*.9+vec2(.004,0.)).g,e=texture2D(tN,vT*.9+vec2(0.,.004)).g;float fd=clamp(1.-length(vViewPosition)/70.,0.,1.);normal=normalize(normal+fd*${dirt || RD.wild ? '2.2' : '1.1'}*vec3(a-b,0.,a-e));}`);
   };

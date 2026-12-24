@@ -239,12 +239,12 @@ function carAtlas(id, S, C) {
 
 function bodyMaterial(M, paint, num) {
   const S = M.S, m = new THREE.MeshPhysicalMaterial({ color: paint, roughness: .3, metalness: .3, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide, envMapIntensity: 1 });
-  const u = m.userData.u = { uBrake: { value: .5 }, uHead: { value: 1.5 }, uDmg: { value: 0 }, uNum: { value: num || null }, uHasNum: { value: num ? 1 : 0 } };
+  const u = m.userData.u = { uBrake: { value: .5 }, uHead: { value: 1.5 }, uDmg: { value: 0 }, uMud: { value: new THREE.Vector4(.2, .14, .08, 0) }, uNum: { value: num || null }, uHasNum: { value: num ? 1 : 0 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, M.atlas.uv, u, { tA: { value: M.atlas.map }, tM: { value: M.atlas.mat }, uW: { value: new THREE.Vector4(S.L * (.5 - S.zf), S.L * (.5 - S.zr), S.r, S.arch) }, uE: { value: new THREE.Vector3(S.L / 2, S.block || 0, S.num || 0) }, tN: { value: noiseTex() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vO,vON; varying float vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vON=normal;vPart=part;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vO,vON; varying float vPart; uniform sampler2D tA,tM,tN,uNum; uniform vec4 uR,uL,uT,uF,uB,uW; uniform vec3 uE; uniform float uBrake,uHead,uDmg,uHasNum; vec4 gM; float gS;`)
+      varying vec3 vO,vON; varying float vPart; uniform sampler2D tA,tM,tN,uNum; uniform vec4 uR,uL,uT,uF,uB,uW; uniform vec3 uE; uniform vec4 uMud; uniform float uBrake,uHead,uDmg,uHasNum; vec4 gM; float gS;`)
       .replace('#include <color_fragment>', `
       vec2 wf=vec2(vO.z-uW.x,vO.y-uW.z), wr=vec2(vO.z-uW.y,vO.y-uW.z);
       if(vPart<.5&&abs(vO.x)>.42&&min(length(wf),length(wr))<uW.w) discard;
@@ -258,8 +258,9 @@ function bodyMaterial(M, paint, num) {
       if(uHasNum>.5&&vPart<.5&&sd){ vec2 nq=(q-vec2(-.05,uE.z))/.5+.5; if(vO.x<0.) nq.x=1.-nq.x; nq.x=1.-nq.x; if(all(greaterThan(nq,vec2(0.)))&&all(lessThan(nq,vec2(1.)))){ vec4 n=textureGrad(uNum,nq,qx*2.,qy*2.); diffuseColor.rgb=mix(diffuseColor.rgb,n.rgb,n.a);} }
       float nz=texture2D(tN,vO.zy*.35+vO.x*.2).r; float sc=smoothstep(.86-uDmg*.42,.98-uDmg*.4,nz*.8+texture2D(tN,vO.zy*2.3+vO.x).g*.2)*step(.05,uDmg)*.8;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.028,.026),sc*.85);
+      float mz=texture2D(tN,vO.zy*.8+vO.x*.35).g*.6+texture2D(tN,vO.zy*2.9+vO.x).r*.4, md=smoothstep(-.05,.22,uMud.a*1.5-.2-vO.y*.75+(mz-.5)*1.3)*step(.02,uMud.a)*.94; diffuseColor.rgb=mix(diffuseColor.rgb,uMud.rgb*(.7+.6*mz),md);
       float ao=smoothstep(.05,.55,vO.y); diffuseColor.rgb*=mix(.55,1.,ao);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(gM.r,sc*.8);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gM.g*(1.-sc);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(max(gM.r,sc*.8),md*.85);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gM.g*(1.-sc)*(1.-md);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=1.-md;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=tx.rgb*gM.b*(vO.z>0.?uHead:uBrake)*3.;')
       ;
   };

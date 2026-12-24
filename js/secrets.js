@@ -76,6 +76,22 @@ const SECRETS = [
   ['thor', 'Thunder god', 40000, 'Lightning is stronger in the hands of a giant.', 'Land while charged with lightning and Juggernaut at once.'],
   ['sunday', 'Sunday driver', 5000, 'Everyone is in such a hurry.', 'Drive under 25 mph for six seconds.'],
   ['parked', 'Parking ticket', 10000, 'The best parking spot at the speedway is painted black and white.', 'Stop on the start and finish line for three seconds.'],
+  // Tricks that need no special (see skills.js)
+  ['flip', 'Head over heels', 20000, 'There are two ways to spin a flying car. Nobody said to pick one.', 'In the air, hold S to backflip and hold left or right to roll. Land one of each in the same jump.'],
+  ['hang', 'Hang loose', 25000, 'The blimp crew left something with wings lying around up there.', 'While riding the blimp, hold S. You sail off on its hang glider.'],
+  ['thermal', 'Hot air', 15000, 'Burning cars make warm air, and warm air goes up. So could you.', 'With glider wings or the hang glider open, fly over a car that has just been wrecked. The heat lifts you.'],
+  ['goose', 'Honorary goose', 30000, 'Fly long enough, and somebody may think you are one of them.', 'Glide at 40 feet or higher for a moment and a flock of geese joins you. Stay in the middle of the V for five seconds.'],
+  ['deflect', 'Bulletproof ballet', 20000, 'Someone shooting at you? Give them a twirl.', 'Barrel roll or backflip in the air while a car is shooting at you. The bullets bounce back.'],
+  ['rodeo', 'Missile rodeo', 25000, 'A missile with nobody to chase could carry a passenger.', 'Fire a missile in midair with no car ahead in your sights. You ride it. Press S to let it go.'],
+  ['skyhook', 'Skyhook', 25000, 'The helicopter never comes close enough. Do you own any rope?', 'Fire the grapple hook in midair with no rival ahead in your sights. It catches the TV helicopter.'],
+  ['wall', 'Off the wall', 20000, 'The fence is just a road standing on its side.', 'At 130 mph, hold Shift and steer into the outside fence, on the speedway or in the figure-8 turns. Stay up for two and a half seconds. Steer away to jump off.'],
+  ['donut', 'Donut shop', 8000, 'Going nowhere, very fast, three times.', 'Almost stopped, hold S and Shift together and steer. Spin round three times. Let go and you shoot off.'],
+  ['ridge', 'Ridge runner', 25000, 'Wind that hits a mountain has only one way to go.', 'On the Himalayan pass, fly out over an open edge with your glider wings open. The wind holds you up.'],
+  // While drifting
+  ['driveby', 'Side window', 20000, 'In a slide, your headlights point somewhere new. So does whatever is on your roof.', 'Wreck a rival with a gun while drifting. In a drift, the pistol, machine gun, Tesla coil and freeze ray also hit cars beside you.'],
+  ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Hit two rivals or police cars with the tail of your car in one drift.'],
+  ['mudpie', 'Mud in the eye', 15000, 'Whoever is right behind you gets whatever your tyres throw.', 'Drift through mud or snow with a car close behind you. The driver cannot see and has to slow down.'],
+  ['frisbee', 'Frisbee', 20000, 'Take a slide with you when you leave the ground.', 'Drift up a ramp and keep holding S. The car spins flat in the air. Let go in time, and land after a full turn.'],
   // The highway
   ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and hit the ramp at 190 mph. You fly over the bridge.'],
   ['salmon', 'Salmon run', 15000, 'Some fish only swim upstream.', 'Drive on the wrong side of the highway for ten seconds in a row.'],
@@ -150,7 +166,7 @@ Object.assign(Game, {
     else { baseUse.call(this); if (P.sp === id) return; this.combo(id, P, at); }
     if (P.sp2) { P.sp = P.sp2; P.sp2 = null; }
   },
-  freeP(P) { if (this.rider === P) this.rider = null; P.ride = null; P.roof = 0; P.heli = null; this.catchAt = 0; P.onr = null; P.air = 1; P.airT = 0; P.tr = 0; P.from = null; P.skims = 0; },
+  freeP(P) { if (P.ride) P.bumpT = this.time + 3; /* clear of the blimp, so it does not bounce you straight back on */ if (this.rider === P) this.rider = null; P.ride = null; P.roof = 0; P.heli = null; this.catchAt = 0; P.onr = null; P.air = 1; P.airT = 0; P.tr = 0; P.from = null; P.skims = 0; },
   combo(id, P, at) { // the special has already gone off as normal; this adds what the place does to it
     const near = r => this.cars.filter(o => o !== P && !o.wreck && !o.haul && Math.abs(this.gap(o, P)) < r), hop = (r, vh, dmg, kind) => { for (const o of near(r)) { if (!o.air && !o.ride) { o.air = 1; o.airT = 0; o.tr = 0; o.onr = null; o.vh = vh; } this.hurt(o, dmg, P, 0, kind); } }, wet = at === 'water';
     if (id === 'space') { this.launch(P); return; }
