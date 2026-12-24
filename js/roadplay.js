@@ -133,7 +133,7 @@ Object.assign(Game, {
   },
 
   // ---- the big jumps ----
-  terrain(c, dt) { const r = c.onr; roadBase.terrain.call(this, c, dt); if (r?.leap && c.me && c.air && c.from === r && !c.airT && !c.wreck) this.leap(c, r); },
+  terrain(c, dt) { const r = c.onr; roadBase.terrain.call(this, c, dt); if (r?.leap && c.me && c.air && c.from === r && !c.airT && !c.wreck && lapGap(c.s, r.s) > r.len - 5) this.leap(c, r); },
   leap(c, r) {
     const miss = c.v < r.leap.need, p = leapPath(r, miss); c.lift = { r, p, miss, base: TRK.long ? 0 : Math.floor(c.s / TRK.LEN) * TRK.LEN, k: 0, tr: 0, v: miss ? Math.max(32, c.v * .8) : Math.max(c.v, 52), at: p.at(0), dir: new THREE.Vector3() }; c.air = 0; c.from = null; c.h = 3; c.vh = 0; c.drift = 0; c.psi = 0; this.shake = .5; Snd.play('nitro'); if (!miss) { Snd.noise(300, 1500, 1.6, .6, 'bandpass'); this.big(r.leap.name + '!'); }
   },
