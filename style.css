@@ -82,3 +82,4 @@ nav button { flex: none } .secrets ol button { background: #ffffff1f; color: #ff
 .touch #pads [data-t=drift], .touch #pads [data-t=rear] { display: none } .touch .keys { display: none }
 .vers a { margin-left: 0; font-weight: 500 } .picks { gap: 10px } .picks select { font-size: 16px; padding: 12px 8px; min-width: 0 }
 .more p:has(button) { display: flex; flex-wrap: wrap; gap: 8px } .more .keys { margin: 12px 0 }
+.ver { display: flex; gap: 12px; font-size: 14px; margin-left: auto } .ver a { color: #fff; opacity: .75 } .ver b { color: var(--sun) } .ver + #money { margin-left: 0 }

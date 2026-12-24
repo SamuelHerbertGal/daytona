@@ -1,7 +1,7 @@
 // Shared helpers. THREE is put on window by index.html before anything here runs.
 const TAU = Math.PI * 2;
-// Which version is running: the page address picks it. ?v=intense adds the season, police, second track and two players.
-const QS = new URLSearchParams(location.search), INTENSE = QS.get('v') === 'intense', TRACK = INTENSE && QS.get('track') === 'eight' ? 'eight' : 'oval';
+// The page address picks the track. The simpler original game lives in training/.
+const TRACK = new URLSearchParams(location.search).get('track') === 'eight' ? 'eight' : 'oval';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

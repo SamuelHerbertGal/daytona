@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Thunder 500</title>
+<title>Thunder 500 Intense</title>
 <meta name="claude:search" content="Thunder 500 is a 3D stock-car style racing game on a 2.5 mile tri-oval superspeedway. The player races four laps against nine rivals, earns prize money by finishing place, and spends it on real cars shown in photographs, weapons, a reinforced shield and upgrades. Combat racing, oval racing, car shooter.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath fill='%23fff' d='M0 0h4v4H0z'/%3E%3Cpath d='M0 0h1v1H0zM2 0h1v1H2zM1 1h1v1H1zM3 1h1v1H3zM0 2h1v1H0zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3z'/%3E%3C/svg%3E">
@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
-<body>
+<body class="intense">
 <canvas id="view"></canvas>
 <div id="hud" hidden>
   <div id="tl"><div id="pos">10<sup>th</sup></div><div><b id="lap">Lap 1/4</b><span id="time">0:00.00</span></div></div>
@@ -24,7 +24,7 @@
   <div id="pads"><button data-t="l" aria-label="Steer left">◀</button><button data-t="r" aria-label="Steer right">▶</button><button data-t="brk">Brake</button><button data-t="w">Swap</button><button data-t="nitro">Nitro</button><button data-t="fire">Fire</button><button data-t="drift">Drift</button><button data-t="rear">Rear</button><button data-t="special">Special</button></div>
 </div>
 <div id="menu">
-  <header><strong>Thunder 500</strong><nav><button data-do="tab" data-v="race">Race</button><button data-do="tab" data-v="cars">Cars</button><button data-do="tab" data-v="guns">Weapons</button><button data-do="tab" data-v="secrets">Secrets</button><button data-do="tab" data-v="more">More</button></nav><b id="money">$2,000</b></header>
+  <header><strong>Thunder 500</strong><nav><button data-do="tab" data-v="race">Race</button><button data-do="tab" data-v="cars">Cars</button><button data-do="tab" data-v="guns">Weapons</button><button data-do="tab" data-v="secrets">Secrets</button></nav><span class="ver"><b>Intense</b><a href="training/index.html">Training</a></span><b id="money">$2,000</b></header>
   <main id="main"></main>
 </div>
 <div id="load"><div><strong>Thunder 500</strong><p id="lmsg">Paving the speedway</p></div></div>
@@ -44,7 +44,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 Object.assign(window, { THREE, RoundedBoxGeometry, BufferGeometryUtils, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass });
 const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.append(s); });
-for (const f of [...(TRACK === 'eight' ? ['eight'] : []), 'track', 'fx', 'game', 'extras', 'unlocks', 'secrets', 'ui', ...(INTENSE ? ['intense'] : [])]) await load(`js/${f}.js`);
+for (const f of [...(TRACK === 'eight' ? ['eight'] : []), 'track', 'fx', 'game', 'extras', 'unlocks', 'secrets', 'ui', 'intense']) await load(`js/${f}.js`);
 await Promise.race([Promise.all(['900 40px "Saira Condensed"', 'italic 900 40px "Saira Condensed"', 'italic 800 40px "Saira Condensed"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
 await new Promise(r => setTimeout(r, 30));
 window.start?.();
