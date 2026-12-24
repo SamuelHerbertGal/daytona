@@ -56,7 +56,7 @@ Object.assign(Game, {
     if (Math.abs(g) < 6.5) return clamp(P.d + Math.sign(P.d - c.d || 1) * 1.6, -11, 11); return (g > 0 && g < 70) || (g < 0 && g > -40) ? clamp(P.d, -11, 11) : tgt;
   },
   dropCops() { this.heat = this.calm = this.bust = 0; },
-  copPace(c, P) { if (!this.stars) return c.st.top; /* called off: drive away */ const g = this.gap(P, c); if (P.v < 22 && Math.abs(g) < 60) return clamp(g * .9, 0, 24); /* pull up beside a slow car */ return clamp(P.v + clamp(this.gap(P, c) * .35, -13, 24), 24, 124); },
+  copPace(c, P) { if (!this.stars) return c.st.top; /* called off: drive away */ const g = this.gap(P, c); if (P.v < 22 && Math.abs(g) < 60) return clamp(g * .9, 0, 24); /* pull up beside a slow car */ return clamp(P.v + clamp(this.gap(P, c) * .35, -5, 24), 24, 124); },
   crime(c) { // called whenever a player wrecks someone; true if it was a police car
     this.offender = this.P; this.calm = 0; const was = this.stars; this.heat = Math.min(11, this.heat + (c.civ ? .7 : c.cop ? 1.4 : 1) * (this.P.id === 'interceptor' ? .5 : 1)); if (this.stars > was) { UI.msg(this.stars === 1 ? 'Police! They are after you' : `Wanted level ${this.stars}!`, 1); this.copT = Math.min(this.copT, 1.2); }
     if (c.nem) { this.nemHits++; this.award('nem', `Got ${NEM}`, 3000 * Math.pow(.6, this.nemHits - 1)); setTimeout(() => { if (this.state === 'race') UI.msg(`${NEM}: "${pick(TAUNTS.hurt)}"`); }, 1500); }

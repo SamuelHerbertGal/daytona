@@ -14,8 +14,8 @@ const SKIP_V = 94, SONIC_V = 134.1, DECK = 31; // metres per second: 210 mph to 
 const FEATS = [
   { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph. Rocket engine, nitro and a tow from another car, or a very fast car.', pay: 15000 },
   { id: 'skip', name: 'Stone skipper', how: 'Hit the lake at 210 mph or more and skip off the water three times.', pay: 10000 },
-  { id: 'water', name: 'Walk on water', how: 'Skip 300 metres across the lake and reach dry land.', pay: 30000 },
-  { id: 'blimp', name: 'Stowaway', how: 'Hit the lake ramp at about 270 mph and land on the blimp. Anything over 245 can bounce up onto it. Rocket engine plus nitro will do it.', pay: 40000 },
+  { id: 'water', name: 'Walk on water', how: 'Skip 300 metres across the lake and reach dry land. Or clear both big jumps on the highway in one race.', pay: 30000 },
+  { id: 'blimp', name: 'Stowaway', how: 'Hit the lake ramp at about 270 mph and land on the blimp. Anything over 245 can bounce up onto it. Rocket engine plus nitro will do it. Or make both cliff jumps on the Himalayan pass in one race.', pay: 40000 },
   { id: 'drop', name: 'Death from above', how: 'Drop off the blimp and land on a rival.', pay: 60000 },
   { id: 'hop', name: 'Hopscotch', how: 'Bounce off two cars without touching the ground.', pay: 25000 },
   { id: 'roll', name: 'Corkscrew', how: 'Land three barrel rolls in one jump.', pay: 20000 },
@@ -23,16 +23,16 @@ const FEATS = [
   { id: 'truck', name: 'Bank robber', how: 'Bust open a money truck.', pay: 10000 },
   { id: 'vault', name: 'Bank heist', how: 'Smash through the steel vault. You need speed plus a heavy car, a strong shield or Juggernaut.', pay: 40000 },
   { id: 'surf', name: 'Truck surfer', how: 'Drive up the catapult truck, brake to match its speed and stay on top for five seconds.', pay: 15000 },
-  { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof. Get there from the blimp by steering right when told to, or break the bank vault and use the lift it opens.', pay: 75000 },
+  { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof. Get there from the blimp by steering right when told to, or break the bank vault and use the lift it opens. Or fly over the city rooftops three times in one race.', pay: 75000 },
   { id: 'boom', name: 'Boomtown', how: 'Wreck two rivals with one set of exploding barrels.', pay: 20000 },
   { id: 'zap', name: 'Thunderbolt', how: 'In a thunderstorm, get charged by lightning, a water skip or a blimp ride, then land a jump beside two rivals.', pay: 40000 },
-  { id: 'twist', name: 'Twister', how: 'In the desert, let the tornado throw you onto the blimp.', pay: 50000 },
-  { id: 'ice', name: 'Ice dancer', how: 'In the snow, hold a drift on the frozen lake for four seconds.', pay: 20000 },
+  { id: 'twist', name: 'Twister', how: 'In the desert, let the tornado at the speedway throw you onto the blimp. Or let the one on the dirt road throw you, and land in one piece.', pay: 50000 },
+  { id: 'ice', name: 'Ice dancer', how: 'In the snow, drive down the dirt road onto the frozen lake, then hold S and steer to drift for four seconds. Or hold one drift on the snowy Himalayan pass until you have spent six seconds in its bends.', pay: 20000 },
   { id: 'snow', name: 'Snow king', how: 'Win a race in the snow.', pay: 15000 },
   // These four open the locked roads, and the four after them are done on those roads
   { id: 'getaway', name: 'Getaway driver', how: 'Win a race with the police still after you at three stars or more.', pay: 15000 },
   { id: 'copper', name: 'Cop trouble', how: 'Wreck five police cars in one race.', pay: 15000 },
-  { id: 'marathon', name: 'Sideways', how: 'Hold one drift for five seconds.', pay: 10000 },
+  { id: 'marathon', name: 'Sideways', how: 'Hold one drift for five seconds. Only the bends count.', pay: 10000 },
   { id: 'high', name: 'Mountain air', how: 'Get 100 feet up in the air and come down in one piece.', pay: 15000 },
   { id: 'grain', name: 'Against the grain', how: 'On the highway, drive a whole mile on the wrong side without a break.', pay: 30000 },
   { id: 'heist', name: 'Clean getaway', how: 'In the city, rob the bank and then win the race with the police still after you.', pay: 40000 },
@@ -73,10 +73,13 @@ Object.assign(Game, {
 
   // ---- drifting: more grip and a tighter turn while sliding, then a kick of speed on the way out ----
   drifting(c, dt, inp, off) {
-    const turn = Math.abs(inp.steer) > .3, tight = ROAD ? this.tight(c) : 0, auto = tight && (c.drift || inp.steer * tight > .3), ok = (inp.drift || auto) && c.v > 28 && !off; if (ok && (turn || auto)) c.driftHold = .4; else c.driftHold = Math.max(0, (c.driftHold || 0) - dt); // short gaps are fine, so you can tap to steer the slide
-    const on = ok && c.driftHold > 0; if (on) { if (!c.drift) { c.drift = 1; c.driftT = c.driftL = c.driftOwn = c.brink = 0; } if (inp.drift || !auto) c.driftOwn = 1; if (c.driftOwn) c.driftL += dt; if (c.driftL > 5) this.feat('marathon'); if (tight) c.driftWay = tight; else if (turn) c.driftWay = Math.sign(inp.steer); const ice = this.icy() && c.d < -50; if (ice) { c.iceT = (c.iceT || 0) + dt; if (c.iceT > 4) this.feat('ice'); } if (ice || Math.abs(TRK.k(c.s)) > .0012) c.driftT += dt; }
-    else if (c.drift) { c.drift = 0; const t = c.driftT; if (c.iceT > 1) this.award('stunt', `Ice drift ${c.iceT.toFixed(1)}s`, c.iceT * 600); c.iceT = 0; if (t > .7 && !off) { c.kick = Math.min(1.6, t * .5); c.nitro = Math.min(1, c.nitro + Math.min(.2, t * .05)); Snd.play('nitro'); if (c.brink > .35) this.award('stunt', 'Slid along the edge', 500); else if (c.driftOwn) this.award('stunt', `Drift ${t.toFixed(1)}s`, Math.min(5, t) * 120); } }
-    c.slide = damp(c.slide || 0, c.drift ? c.driftWay * (tight ? clamp(.34 + Math.abs(TRK.k(c.s)) * c.v * .34, .4, .8) : .42) : 0, c.drift ? 5 : 7, dt);
+    const turn = Math.abs(inp.steer) > .3, tight = ROAD ? this.tight(c) : 0, auto = tight && inp.drift, ok = inp.drift && c.v > 28 && !off; const bend = TRK.k(c.s), held = inp.drift && c.drift; if (ok && (turn || auto || held)) c.driftHold = .7; else c.driftHold = Math.max(0, (c.driftHold || 0) - dt); // short gaps are fine, so you can tap to steer the slide
+    const on = ok && c.driftHold > 0; if (on) { if (!c.drift) { c.drift = 1; c.driftT = c.driftL = c.driftOwn = c.brink = 0; } c.driftOwn = 1; if (c.driftOwn && (Math.abs(bend) > .0008 || (this.icy() && c.d < -50))) c.driftL += dt; if (TRACK === 'pass' && this.T.snow && c.driftL > 6) this.feat('ice'); if (c.driftL > 5) this.feat('marathon'); if (tight) c.driftWay = tight; else if (turn) c.driftWay = Math.sign(inp.steer); else if (Math.abs(bend) > .0008) c.driftWay = -Math.sign(bend); const ice = this.icy() && c.d < -50; if (ice) { if (this.time - (c.iceAt || 0) > 3.5) c.iceT = 0; c.iceAt = this.time; c.iceT = (c.iceT || 0) + dt; if (c.iceT > 4) this.feat('ice'); } /* a hop off the ramp does not break an ice drift */ if (ice || Math.abs(TRK.k(c.s)) > .0012) c.driftT += dt; }
+    else if (c.drift) { c.drift = 0; const t = c.driftT; if (c.iceT > 1) this.award('stunt', `Ice drift ${c.iceT.toFixed(1)}s`, c.iceT * 600); if (t > .7 && !off) { c.kick = t > 2 ? 1.6 : Math.min(1.1, t * .5); c.nitro = Math.min(1, c.nitro + Math.min(.2, t * .05)); Snd.play('nitro'); if (c.brink > .35) this.award('stunt', 'Slid along the edge', 500); else if (c.driftOwn) this.award('stunt', `Drift ${t.toFixed(1)}s`, Math.min(5, t) * 120); } }
+    if (c.drift && c.me && c.driftT > .8 && Math.random() < .7) { // the longer the drift, the bigger the boost when you let go: blue sparks, then orange
+      const hot = c.driftT > 2, p = this.sp2 = this.sp2 || new THREE.Vector3(); for (const e of [-1, 1]) { TRK.pos(c.s - c.len * .38, c.d + e * c.wid * .42 - (c.slide || 0) * 1.6, .18, p); this.fx.p(1, p, { x: c.vel.x * .72 + (Math.random() - .5) * 5, y: 1.5 + Math.random() * 3, z: c.vel.z * .72 + (Math.random() - .5) * 5 }, .32, .16, .05, hot ? [5, 2, .3] : [.7, 2, 6], 1, 10); }
+    }
+    c.slide = damp(c.slide || 0, c.drift ? c.driftWay * (tight ? clamp(.38 + Math.abs(TRK.k(c.s)) * c.v * .3, .46, .85) : .52) : 0, c.drift ? 5 : 7, dt);
   },
 
   // ---- ground, ramps and flight ----
@@ -112,8 +115,8 @@ Object.assign(Game, {
     const p = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()); if (!this.icy() && !FLOATS[c.id] && c.d < -50 && LAKE.inside(p.x, p.z)) { if (c.meteor) { c.meteor = c.homing = 0; this.wave(c, 220); } this.water(c); return; }
     if (c.meteor) this.slam(c, c.meteor); if (c.charged > 0 && c.jug > 0) { this.secret('thor'); for (const o of this.cars) if (o !== c && !o.wreck && !o.haul && Math.abs(this.gap(o, c)) < 150) { this.bolt(c.wpos, o.wpos); this.hurt(o, 999, c, 0, 'zap'); } } if (c.wing > 0 && c.dived) this.diveBomb(c); c.wing = c.dived = 0; if (c.charged > 0) this.discharge(c); const fell = c.drop; if (fell && this.T.snow) for (const o of this.cars) if (o !== c && Math.abs(this.gap(o, c)) < 50) this.freeze(o); c.drop = c.stomps = c.homing = 0; if (c.skims) { const n = Math.round(c.s - c.skim0); c.skims = 0; c.glide = 4; this.award('stunt', `Skipped ${n}m of water`, n * 12); if (n >= 300) this.feat('water'); }
     this.shake = Math.min(1, .3 + hard * .03); Snd.play('crash', .5); for (let i = 0; i < 10; i++) this.fx.smoke(c.wpos, { x: c.vel.x * .5 + (Math.random() - .5) * 8, y: 0, z: c.vel.z * .5 + (Math.random() - .5) * 8 }, 1, .5, .3); this.fx.sparks(c.wpos, c.vel, 14, 8);
-    if (off > 1.1) { UI.msg('Bad landing!'); c.v *= .72; this.hurt(c, 32, null, 1); return; }
-    if (c.peak > 30.5) this.feat('high'); c.peak = 0; if (rolls >= 3) this.feat('roll'); if (fell) this.award('stunt', 'Sky dive', 2500);
+    if (off > 1.1 && !r?.jump) { UI.msg('Bad landing!'); c.v *= .72; this.hurt(c, 32, null, 1); return; }
+    if (c.peak > 30.5) this.feat('high'); if (TRACK === 'dirt' && r?.tw) this.feat('twist'); c.peak = 0; if (off > 1.1) return; /* a small bump just settles */ if (rolls >= 3) this.feat('roll'); if (fell) this.award('stunt', 'Sky dive', 2500);
     if (!r || (r.jump && T < 1.3 && !rolls)) return; if (T > .7) this.award('stunt', `Air time ${T.toFixed(1)}s`, T * 300); if (rolls) this.award('stunt', rolls > 1 ? `${rolls} barrel rolls` : 'Barrel roll', 800 * rolls * rolls);
     if (r.lake && TRK.wrap(c.s) > DIRT.b) { this.award('stunt', 'Lake jump', LAKE_PAY[Math.min(3, this.lakes++)]); UI.msg('You cleared the lake! 245 mph gets you onto the blimp'); }
   },
@@ -170,7 +173,7 @@ Object.assign(Game, {
   },
   weatherStunts(dt) {
     for (const p of this.players) if (p.charged > 0) { p.charged -= dt; if (Math.random() < .5) { const a = p.wpos.clone(); a.y += p.h + 1; this.fx.beam(a.clone().add(new THREE.Vector3((Math.random() - .5) * 3, Math.random() * 1.5, (Math.random() - .5) * 3)), a.add(new THREE.Vector3((Math.random() - .5) * 4, Math.random() * 2, (Math.random() - .5) * 4)), 0x90b8ff, .05, .08); } }
-    if (!this.T.wind || TRACK !== 'oval') return; const w = this.tw = this.tw || {}; w.s = 2005 + Math.sin(this.time * .31) * 28; w.d = -11 + Math.sin(this.time * .53) * 4.5; const near = this.players.some(p => Math.abs(lapGap(p.s, w.s)) < 420);
+    const farm = TRACK === 'dirt'; if (!this.T.wind || !(farm || TRACK === 'oval')) return; const w = this.tw = this.tw || {}; w.s = (farm ? 960 : 2005) + Math.sin(this.time * .31) * 28; w.d = farm ? Math.sin(this.time * .53) * 5 : -11 + Math.sin(this.time * .53) * 4.5; const near = this.players.some(p => Math.abs(lapGap(p.s, w.s)) < 420);
     if (near) this.funnel(w.s, w.d);
     for (const c of this.cars) if (!c.air && !c.wreck && !c.ride && !c.haul && c.h < 2 && Math.abs(lapGap(c.s, w.s)) < 5 && Math.abs(c.d - w.d) < 4) { c.air = 1; c.airT = 0; c.tr = 0; c.onr = null; c.vh = c.me ? 36.5 : 15; c.from = { tw: 1 }; if (c.me) this.as(c, () => { UI.msg('TORNADO!', 1); this.shake = 1; Snd.noise(200, 1400, 2, .8, 'bandpass'); this.award('stunt', 'Tornado launch', 2000); this.callBlimp(c); }); }
   },
@@ -366,7 +369,7 @@ Object.assign(Game, {
   // ---- saving a race part-way ----
   snap() {
     if (!this.P || this.P.out || !['race', 'grid'].includes(this.state)) return null; if (this.players.length > 1) return null; /* two-player races are not saved part-way */ const K = ['id', 'me', 'num', 'paint', 'name', 'st', 'skill', 's', 'v', 'lap', 'hp', 'hpMax', 'nitro', 'kills', 'gun', 'fin', 'place', 'bounty', 'wrecks', 'sp', 'jug', 'rkt', 'slow', 'sp2', 'nem', 'heavy', 'hits'];
-    return { v: 1, tod: Save.opt.playing || 'day', time: this.time, led: this.led, earned: this.earned, lakes: this.lakes, tips: this.tips, truckLap: this.truckLap, wi: this.P.wi || 0, arms: this.P.arms.map(a => [a.id, a.left]), place: this.rank ? this.rank.indexOf(this.P) : 9, track: TRACK, long: TRK.long, ...this.snapMore?.(), cars: this.cars.filter(c => !c.npc).map(c => { const o = {}; for (const k of K) if (c[k] !== undefined) o[k] = c[k]; o.d = clamp(c.d, -9, 7); if (c.wreck) o.hp = c.hpMax * .75; return o; }) };
+    return { v: 1, tod: Save.opt.playing || 'day', time: this.time, led: this.led, earned: this.earned, lakes: this.lakes, tips: this.tips, truckLap: this.truckLap, wi: this.P.wi || 0, arms: this.P.arms.map(a => [a.id, a.left]), place: this.rank ? this.rank.indexOf(this.P) : 9, track: TRACK, long: TRK.long, leaps: this.leaps, leapt: this.leapt && RAMPS.flatMap((r, i) => this.leapt.has(r.leap) ? [i] : []), ...this.snapMore?.(), cars: this.cars.filter(c => !c.npc).map(c => { const o = {}; for (const k of K) if (c[k] !== undefined) o[k] = c[k]; o.d = clamp(c.d, -9, 7); if (c.wreck) o.hp = c.hpMax * .75; return o; }) };
   },
   autosave() { const s = this.snap(); if (s) { Save.race = s; save(); } },
 });

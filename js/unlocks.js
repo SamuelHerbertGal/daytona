@@ -23,8 +23,8 @@ SPECIALS.push(
   { id: 'twister', name: 'Pocket tornado', lock: 'twist', blurb: 'Send a tornado up the track. It hunts down cars and throws them into the sky.' },
   { id: 'wings', name: 'Glider wings', lock: 'blimp', blurb: 'Take off from anywhere and fly for 6 seconds. Hold brake to dive-bomb whoever is below. Open them off the lake ramp to reach the blimp without a rocket.' },
   { id: 'hole', name: 'Black hole', lock: 'sonic', blurb: 'Opens up ahead of you and swallows every car it can reach.' },
-  { id: 'stampede', name: 'Stampede', lock: 'barn', blurb: 'A herd of angry bulls runs up the road ahead of you. Cars do not stop them.' },
-  { id: 'boulder', name: 'Boulder', lock: 'faith', blurb: 'A giant rock rolls after the cars ahead and flattens them one by one.' },
+  { id: 'stampede', name: 'Stampede', lock: 'barn', on: 'dirt', blurb: 'A herd of angry bulls runs up the road ahead of you. Cars do not stop them. Only on the dirt road.' },
+  { id: 'boulder', name: 'Boulder', lock: 'faith', on: 'pass', blurb: 'A giant rock rolls after the cars ahead and flattens them one by one. Only on the Himalayan pass.' },
 );
 Object.assign(KILLS, { twist: ['Blown away', 2000], shatter: ['Shattered', 2500], hole: ['Swallowed', 2500], herd: ['Trampled by bulls', 2000], rock: ['Rolled flat', 2500] });
 const LOCKED = { car: CARS, gun: WEAPONS, special: SPECIALS, track: ROADLIST }, LOCKWORD = { car: 'Secret car', gun: 'Secret weapon', special: 'Secret special', track: 'New road' };
