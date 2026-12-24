@@ -155,7 +155,7 @@ Object.assign(Game, {
   },
   view(dt) { // in a big jump the camera follows the car through the air instead of along the road
     roadBase.view.call(this, dt); 
-    const L = this.P.lift; if (!L?.at || L.free || this.P.out) return; const C = this.camera, k = L.fall ? 1 : smooth(0, .1, L.k) * smooth(1, .88, L.k), a = this.v[0].copy(L.at).addScaledVector(L.dir, -9.5), b = this.v[1].copy(L.at).addScaledVector(L.dir, 9); a.y += 3.4; b.y += .4; if (L.fall) { a.copy(TRK.pos(this.P.s, 0, 3.2)); b.copy(L.at); } C.position.lerp(a, k); const q = C.quaternion.clone(); C.up.set(0, 1, 0); C.lookAt(b); C.quaternion.slerpQuaternions(q, C.quaternion.clone(), k);
+    const L = this.P.lift; if (!L?.at || L.free || this.P.out) return; const C = this.camera, k = 1 /* gliding in and out: see roofs.js */, a = this.v[0].copy(L.at).addScaledVector(L.dir, -9.5), b = this.v[1].copy(L.at).addScaledVector(L.dir, 9); a.y += 3.4; b.y += .4; if (L.fall) { a.copy(TRK.pos(this.P.s, 0, 3.2)); b.copy(L.at); } C.position.lerp(a, k); const q = C.quaternion.clone(); C.up.set(0, 1, 0); C.lookAt(b); C.quaternion.slerpQuaternions(q, C.quaternion.clone(), k);
   },
   land(c) { const r = c.from, n = Math.abs(Math.round(c.tr / TAU)), hp = c.hp; roadBase.land.call(this, c); if (c.me && TRACK === 'dirt' && r?.jump && n && c.hp === hp) { const b = c.bun = c.bun?.lap === c.lap ? c.bun : { lap: c.lap, L: new Set() }; b.L.add(r); if (b.L.size > 1) this.secret('bunny'); } },
 

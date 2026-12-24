@@ -1,6 +1,6 @@
 // If you come down on something solid, you are on it, and you can drive on it: rooftops in the city, the snow gallery on the pass, a freight train beside the highway, the stands of the figure-8.
 // Also more scenery that answers to weapons. Loaded last, on every track.
-const roofBase = {}; for (const k of ['terrain', 'bounds', 'onRoad', 'raceReady', 'extraStep', 'intenseStep', 'buildStunts', 'fire', 'heliStep', 'grabbing', 'fly', 'updShots']) roofBase[k] = Game[k];
+const roofBase = {}; for (const k of ['terrain', 'bounds', 'onRoad', 'raceReady', 'extraStep', 'intenseStep', 'buildStunts', 'fire', 'heliStep', 'grabbing', 'fly', 'updShots', 'place', 'view']) roofBase[k] = Game[k];
 const sceneRock = Game.rockfall; // from scenery.js
 const PADS = TRK.pads = TRK.pads || [], TRAIN = TRACK === 'highway' ? { a: 11400, b: 14600, d: 21, L: 15, n: 14, h: 3.5 } : null; // every surface up there. s, flat = from and how long; d, w = where and how wide; hgt = how high above the road
 const pad = (s, len, d, w, hgt, o = {}) => { const p = { s, len: .001, flat: len, d, w, hgt, roof: 1, perch: 1, ...o }; PADS.push(p); return p; };
@@ -20,7 +20,7 @@ Object.assign(Game, {
     if (was && !c.air && p && c.h > p.hgt - .5) { c.onr = p; c.exit = null; c.breeze = 0; c.psi *= .5; if (!(c.perchT > this.time)) { this.shake = .4; Snd.play('crash', .4); c.perched = c.s; this.as(c, () => { this.award('stunt', p.train ? 'Landed on the train' : p.over ? 'On top of the gallery' : p.stand ? 'Landed on the stands' : 'Rooftop landing', p.train ? 2500 : 1500); this.secret(p.train ? 'hobo' : p.over ? 'gallery' : p.stand ? 'seats' : 'parkour'); }); } c.perchT = this.time + 6; }
   },
   bounds(c) { // down between the shops and the street? The car comes back over the pavement, it does not jump there
-    const d0 = c.d; this.edge2(c); const j = c.d - d0; if (c.me && TRACK !== 'oval' && !c.wreck && !c.lift && !c.heli && !c.air && Math.abs(j) > .6) { c.d = d0 + Math.sign(j) * .5; c.inv = Math.max(c.inv || 0, .1); }
+    if (c.me && c.roof && !c.air && !c.wreck) return; /* on the grandstand it has its own edges */ const d0 = c.d; this.edge2(c); const j = c.d - d0; if (c.me && TRACK !== 'oval' && !c.wreck && !c.lift && !c.heli && !c.air && Math.abs(j) > .6) { c.d = d0 + Math.sign(j) * .5; c.inv = Math.max(c.inv || 0, .1); }
   },
   edge2(c) {
     if ((c.updraft || (TRACK === 'oval' && c.grab?.k === 'roof')) && c.me && c.air && !c.wreck && !c.homing) { const y = c.h + TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()).y; c.d = Math.min(c.d, lerp(TRK.W / 2 + 5, ROOF.d + 4, smooth(ROOF.y - 16, ROOF.y + 1, y))); c.breeze = 0; return; } // up the front of the grandstand first, then over the edge
@@ -47,6 +47,20 @@ Object.assign(Game, {
     const S = c.heli, a = S.down; roofBase.heliStep.call(this, c, dt, inp); if (c.heli && !a && S.down && inp.hold) { let b = 26, B = null; for (let s = Math.max(S.s0 + 20, c.s - 600, Math.floor(c.s / TRK.LAP) * TRK.LAP + 5); s < c.s + 700; s += 6) { if (s > S.end && !S.over) break; const p = TRK.pos(s, 0, 0, this.gv), h = TRK.head(s), x = S.x - p.x, z = S.z - p.z, al = Math.abs(x * Math.cos(h) - z * Math.sin(h)), d = x * Math.sin(h) + z * Math.cos(h); if (al > 6) continue; const o = TRACK === 'oval' && Math.abs(d - ROOF.d) < 16 && foldS(s) < 480 ? { d: ROOF.d, w: 14, y: ROOF.y - p.y } : PADS.find(q => { const g = lapGap(s, q.s); return !q.train && g > 0 && g < q.flat && Math.abs(d - q.d) < q.w / 2 + 6 && this.padAt(s + 16, q.d) && this.padAt(s + 46, q.d); }); if (o && al < b) { b = al; B = { s: s + 4, d: clamp(d, o.d - o.w / 2 + 3, o.d + o.w / 2 - 3), y: o.y ?? o.hgt }; } } if (B) { c.s = Math.min(c.s, B.s); S.to = B.s; S.roof = B; } }
     if (c.heli && S.roof && S.down) { const e = smooth(.1, 1, S.k), h = TRK.head(S.to); S.x += Math.sin(h) * S.roof.d * e; S.z += Math.cos(h) * S.roof.d * e; S.y += (S.roof.y - 13) * e; }
     if (!c.heli && S.roof) { c.d = S.roof.d; c.h = S.roof.y + 4; c.vh = 0; c.steer = 0; c.psi = 0; c.v = Math.min(c.v, 46); }
+  },
+
+  // ---- getting on and off: the car turns, and the camera follows, smoothly ----
+  rideOf(c) { return c.space ? 'space' : c.heli ? 'heli' : c.lift ? 'lift' : c.ride ? 'ride' : 'road'; },
+  place(c, dt) {
+    const G = c.G, V = c.turn = c.turn || { m: 'road', t: 9, q0: new THREE.Quaternion(), was: new THREE.Quaternion(), h0: new THREE.Vector3() }, H = this.heliM, hx = c.me && H ? (this.hp0 = this.hp0 || new THREE.Vector3()).copy(H.position) : null; roofBase.place.call(this, c, dt); if (!c.me) return;
+    const m = this.rideOf(c); if (m !== V.m) { if (m !== 'ride' && V.m !== 'ride') { V.t = 0; V.q0.copy(V.was); if (m === 'heli' && hx) { V.h0.subVectors(hx, G.position); if (V.h0.length() > 60) V.h0.set(0, 9, 0); } } V.m = m; }
+    if (V.t < .8 && !c.wreck) { V.t += dt; const e = smooth(0, .8, V.t); (this.q9 = this.q9 || new THREE.Quaternion()).copy(G.quaternion); G.quaternion.slerpQuaternions(V.q0, this.q9, e); if (m === 'heli' && H) { const s = c.heli, b = Math.sin(e * Math.PI) * 7, a = s.hd ?? TRK.head(c.s); H.position.copy(G.position).addScaledVector(V.h0, 1 - e); H.position.x += Math.sin(a) * b; H.position.z += Math.cos(a) * b; } } /* it swings round beside you and in under the car */ V.was.copy(G.quaternion);
+  },
+  view(dt) {
+    roofBase.view.call(this, dt); const P = this.P, C = this.camera, g = P.G.position, m = this.rideOf(P), V = P.eye = P.eye || { m, t: 9, p: new THREE.Vector3(), q: new THREE.Quaternion(), p0: new THREE.Vector3(), q0: new THREE.Quaternion() };
+    if (m !== V.m) { if (V.p.length() < 60) { V.t = 0; V.p0.copy(V.p); V.q0.copy(V.q); } V.m = m; }
+    if (V.t < 1.1 && !P.out && !P.wreck) { V.t += dt; const e = smooth(0, 1.1, V.t), a = this.v[0].copy(C.position).sub(g); C.position.lerpVectors(V.p0, a, e).add(g); (this.q8 = this.q8 || new THREE.Quaternion()).copy(C.quaternion); C.quaternion.slerpQuaternions(V.q0, this.q8, e); }
+    V.p.copy(C.position).sub(g); V.q.copy(C.quaternion);
   },
 
   // ---- the freight train ----
