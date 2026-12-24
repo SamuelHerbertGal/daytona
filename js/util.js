@@ -87,3 +87,4 @@ let _noise; function noiseTex() {
   _noise = new THREE.DataTexture(d, S, S); _noise.wrapS = _noise.wrapT = THREE.RepeatWrapping; _noise.magFilter = THREE.LinearFilter; _noise.minFilter = THREE.LinearMipmapLinearFilter; _noise.generateMipmaps = true; _noise.anisotropy = 8; _noise.needsUpdate = true;
   return _noise;
 }
+const trick = n => n < 3 ? n * n : 3 * n - 2; // what a multiple flip or roll is worth

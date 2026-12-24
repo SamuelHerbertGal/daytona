@@ -55,6 +55,7 @@ const RAMPS = TRACK !== 'oval' ? TRK.ramps : [
   { s: 300, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
   { s: DIRT.a - 38, d: DIRT.d(DIRT.a - 20), w: 14, len: 34, hgt: 8.5, lake: 1, hoop: { x: 136, h: 21, r: 5.5 } },
   { s: 2060, d: -12.8, w: 6.4, len: 20, hgt: 2.7, bow: .1, back: 14, look: 'mound' },
+  { s: 2700, d: -50, w: 7, len: 18, hgt: 3, bow: .1, back: 12, look: 'mound' },
   { s: 3640, d: -12.6, w: 5, len: 15, hgt: 2.3, bow: -.45, look: 'kicker', hoop: { x: 100, h: 9, r: 4 } },
 ];
 // Weather controls shared by the ground materials
@@ -190,15 +191,16 @@ function buildWorld(scene, Q) {
   // --- outside wall with sponsor boards, and the catch fence ---
   const conc = new THREE.MeshStandardMaterial({ color: 0xd9dad6, roughness: .7 }), ads = sponsorTex();
   const adM = new THREE.MeshStandardMaterial({ map: ads, roughness: .5 });
-  add(trackStrip(0, 4000, 5, [[out - .45, 0], [out - .45, 1.15], [out, 1.15], [out + .02, -1]]), conc, { cast: false });
+  const GAP = [3180, 3240], gapless = [[0, GAP[0]], [GAP[1], 4000]], shut = s => s < GAP[0] || s > GAP[1]; // the way out to the service ramp
+  for (const [a, b] of gapless) add(trackStrip(a, b, 4, [[out - .45, 0], [out - .45, 1.15], [out, 1.15], [out + .02, -1]]), conc, { cast: false });
   const adG = (s0, d, h0, h1, len, i, flip) => { const k = i % 8, u0 = k % 2 * .5, v0 = 1 - (k >> 1) * .25; return trackStrip(s0, s0 + len, len / 3, [[d, h0], [d, h1]], (s, _, j) => { let t = (s - s0) / len; if (flip) t = 1 - t; return [u0 + t * .5, j ? v0 : v0 - .25]; }); };
   const merge = L => BufferGeometryUtils.mergeGeometries(L);
-  { const L = []; for (let i = 0, s = 20; s < 3980; s += 26, i++) L.push(adG(s, out - .47, .14, 1.05, 8.6, i, true)); const m = merge(L); add(m, new THREE.MeshStandardMaterial({ map: ads, roughness: .5, side: THREE.DoubleSide })); }
+  { const L = []; for (let i = 0, s = 20; s < 3980; s += 26, i++) if (shut(s) && shut(s + 8.6)) L.push(adG(s, out - .47, .14, 1.05, 8.6, i, true)); const m = merge(L); add(m, new THREE.MeshStandardMaterial({ map: ads, roughness: .5, side: THREE.DoubleSide })); }
   const ftex = canvasTex(256, 256, c => { c.clearRect(0, 0, 256, 256); c.strokeStyle = 'rgba(190,196,200,.95)'; c.lineWidth = 5; for (let i = -8; i < 16; i++) { c.beginPath(); c.moveTo(i * 32, 0); c.lineTo(i * 32 + 256, 256); c.moveTo(i * 32 + 256, 0); c.lineTo(i * 32, 256); c.stroke(); } }, { repeat: 1 });
   const fence = new THREE.MeshLambertMaterial({ map: ftex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: .55 });
-  { const f = add(trackStrip(0, 4000, 5, [[out - .2, 1.15], [out - .2, 5.2], [out - 1.4, 6.6]], (s, d, j) => [s / 1.6, [0, 2.5, 3.6][j]]), fence, { rec: false }); f.renderOrder = 2; }
-  { const g = new Geo(), m = new THREE.Matrix4(); for (let s = 0; s < 4000; s += 8) { TRK.basis(s, out - .1, m); TRK.pos(s, out - .1, 3.2, V); m.setPosition(V); g.box(.11, 4.2, .11, { m, color: 0x6c7176, rough: .4, metal: .7 }); }
-    add(g.build(), vm); const cab = new Geo(), pp = new THREE.LineBasicMaterial({ color: 0x9aa0a5, transparent: true, opacity: .7 }); for (const h of [2.2, 3.2, 4.2, 5.2]) { const P = []; for (let s = 0; s <= 4000; s += 8) P.push(TRK.pos(s, out - .22, h).clone()); const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), pp); G.add(l); } }
+  for (const [a, b] of gapless) { const f = add(trackStrip(a, b, 4, [[out - .2, 1.15], [out - .2, 5.2], [out - 1.4, 6.6]], (s, d, j) => [s / 1.6, [0, 2.5, 3.6][j]]), fence, { rec: false }); f.renderOrder = 2; }
+  { const g = new Geo(), m = new THREE.Matrix4(); for (let s = 0; s < 4000; s += 8) { if (!shut(s)) continue; TRK.basis(s, out - .1, m); TRK.pos(s, out - .1, 3.2, V); m.setPosition(V); g.box(.11, 4.2, .11, { m, color: 0x6c7176, rough: .4, metal: .7 }); }
+    add(g.build(), vm); const cab = new Geo(), pp = new THREE.LineBasicMaterial({ color: 0x9aa0a5, transparent: true, opacity: .7 }); for (const h of [2.2, 3.2, 4.2, 5.2]) for (const [a, b] of gapless) { const P = []; for (let s = a; s <= b; s += 4) P.push(TRK.pos(s, out - .22, h).clone()); const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), pp); G.add(l); } }
   // --- pit road, pit wall, stalls, garages ---
   const P0 = -430, P1 = 430, pitD = -W / 2 - 40;
   add(trackStrip(P0, P1, 6, [[pitD - 17, .02], [pitD, .02], [pitD + 8, .02]]), asphaltMaterial(1));

@@ -54,7 +54,7 @@ const SECRETS = [
   // Things to hop on
   ['balloon', 'Pop star', 15000, 'Past the first ramp, there are balloons. They look bouncy.', 'Hit the ramp after the start line at 200 mph and land on a balloon.'],
   ['trail', 'Around the world', 60000, 'One balloon is a stunt. Five is a journey.', 'Bounce along all five balloons, steering from one to the next.'],
-  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. On some flights the helicopter comes and catches you and drops you on the leader. On an open road it lets you fly it: steer anywhere you like and hold S to let go.'],
+  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. On some flights the helicopter comes and catches you and drops you on the leader.'],
   ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive over the green lift near the end of the lap at 180 mph. It throws you onto the grandstand roof.'],
   // No special needed
   ['flame', 'Flaming corkscrew', 15000, 'Through the ring, but not the right way up.', 'Barrel roll through a ring of fire.'],
@@ -100,13 +100,9 @@ const SECRETS = [
   ['drill', 'Human drill', 40000, 'Three rolls is a corkscrew. What do you call five?', 'Land five or more barrel rolls in one jump. Big leaps and falls from high up give you the time.'],
   ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred. Be the first.', 'Reach 400 mph on any road. Rocket engine and nitro in a very fast car, with a tow or a downhill to help.'],
   // Off the road
-  ['goat', 'Mountain goat', 30000, 'The road zigzags down the mountain. Goats do not.', 'On the Himalayan pass, fly off the edge and come down on a lower part of the road, cutting off at least 250 metres.'],
-  ['temple', 'Pilgrim', 50000, 'Somebody lives out there, away from the road, under a golden roof. They would love a visitor.', 'On the Himalayan pass, land on the terrace of the monastery. They repair the car and give you a special.'],
-  ['scenic', 'The scenic route', 10000, 'Who says a race has to stay on the road?', 'On an open road, drive across country for eight seconds and get back to the road by yourself.'],
-  ['crop', 'Crop circle', 40000, 'Farmers along the highway tell strange stories about one of their fields.', 'On the highway, leave the road in the farm country and drive into the crop circle on the right. Wings, the air taxi or nitro through the rail all work.'],
-  ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, land on the roof of a barn.'],
-  ['hopper', 'Roof hopper', 40000, 'The best road through the city is not on the ground.', 'Land on three different roofs in one race in the city.'],
-  ['alley', 'Dead end', 15000, 'Side streets go somewhere too.', 'In the city, turn into a side street and drive all the way to the end.'],
+  ['crop', 'Crop circle', 10000, 'Farmers along the highway tell strange stories about one of their fields.', 'On the highway, take the farm track on the right in the farm country and drive through the crop circle.'],
+  ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, take the track on the left that runs through a barn. The ramp in front of it throws you onto the roof.'],
+  ['bigtop', 'Big top', 20000, 'Everybody watches the race from the front of the grandstand. What goes on behind it?', 'On the speedway, drive off the back edge of the grandstand roof. The circus tents throw you right back.'],
   // The highway
   ['beam', 'Balance beam', 20000, 'The highway has a third road, about ten feet wide.', 'On the highway, jump the ramp where the middle barrier starts, land on top of the barrier and stay on it for 500 metres. It wobbles, so keep correcting.'],
   ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and hit the ramp at 190 mph. You fly over the bridge.'],
@@ -300,7 +296,7 @@ Object.assign(Game, {
   },
   fire(c, w, back) { // guns pop balloons when no car is in the way
     baseFire.call(this, c, w, back); if (!c.me || back || !['pistol', 'mg', 'tesla', 'frost'].includes(w.id) || this.target(c, back, w.range) || this.propAhead(c, back, w.range)) return;
-    const b = this.balls.filter(b => b.m.visible).map(b => [lapGap(b.s, c.s), b]).filter(([g, b]) => g > 6 && g < Math.min(170, this.T.sight || 170) && Math.abs(b.d - c.d) < 7).sort((a, b) => a[0] - b[0])[0]; if (b) { this.fx.beam(this.muzzle(c), b[1].m.position, 0xffe0a0, .06, .1); this.as(c, () => this.popBalloon(b[1])); }
+    const b = this.balls.filter(b => b.m.visible).map(b => [lapGap(b.s, c.s), b]).filter(([g, b]) => g > 6 && g < Math.min(170, this.T.sight || 170) && Math.abs(b.d - c.d) < 7).sort((a, b) => a[0] - b[0])[0]; if (b) { this.fx.tracer(this.muzzle(c), b[1].m.position, 0xffc880, c.vel); this.as(c, () => this.popBalloon(b[1])); }
   },
   mover(c, dt, inp) { if (c.space) this.spaceStep(c, dt, inp); else if (c.heli) this.heliStep(c, dt, inp); else this.liftStep(c, dt, inp); },
   riding(c, dt, inp) { const R = c.ride, t = R.t; baseRide.call(this, c, dt, inp); if (R.slow && c.ride) { c.s -= c.v * dt * .5; R.t = t + dt * .5; this.blimpSpot(c.s, c.d - (R.roof ? 0 : R.x || 0), c.h, 0); } },
