@@ -10,7 +10,7 @@ Object.assign(Game, {
   input(dt) {
     const inp = skillBase.input.call(this, dt), P = this.P, K = this.keys, T = this.touch, B = !!(K.brk || T.brk), up = P.air || !!P.lift?.at; inp.hold = B;
     if (!up) { P.airB = B ? 1 : 0; P.flipT = 0; } else if (!B) P.airB = P.flipT = 0; else if (!P.airB) P.flipT = (P.flipT || 0) + dt; // S has to be pressed in the air, so a drift that carries over a bump never turns into a flip
-    inp.flip = up && P.flipT > .1; this.burnout(P, inp, B && (K.nitro || T.nitro), dt); return inp;
+    const trick = up && P.flipT > 0; inp.roll = trick && Math.abs(inp.steer) > .5; inp.flip = trick && !inp.roll && P.flipT > .1; /* in the air S is for tricks: alone a backflip, with left or right a barrel roll */ this.burnout(P, inp, B && (K.nitro || T.nitro), dt); return inp;
   },
 
   // ---- things to do in a drift ----
@@ -37,7 +37,7 @@ Object.assign(Game, {
     if (c.me) {
       if (c.airB && c.wing > 0) inp = { ...inp, brk: 0 }; // still holding S from before the wings opened: that is not a dive
       if (c.slid && c.airB && c.h > 1.2 && c.from && !c.from.jump && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0)) { c.fs = (c.fs || 0) + (c.driftWay || 1) * 7 * dt; } else c.fs = damp(c.fs || 0, Math.round((c.fs || 0) / TAU) * TAU, 5.5, dt); // S held since the slide: a flat spin
-      if (c.mis > 0 && inp.flip) this.loose(c); this.tumbling(c, dt, inp.flip && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0));
+      if (c.mis > 0 && (inp.flip || inp.roll)) this.loose(c); this.tumbling(c, dt, inp.flip && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0));
     }
     if (!(c.mis > 0)) return skillBase.fly.call(this, c, dt, inp); const tr = c.tr; skillBase.fly.call(this, c, dt, inp); c.tr = damp(tr, 0, 8, dt); c.vh = damp(c.vh, 1.2, 3, dt); c.v = damp(c.v, 122, 1.6, dt); c.d += c.steer * 8 * dt;
   },

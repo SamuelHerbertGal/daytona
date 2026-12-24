@@ -96,11 +96,11 @@ Object.assign(Game, {
     if (ROAD || d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e) + BANK.y(s, d);
   },
   fly(c, dt, inp) {
-    c.v = Math.max(0, c.v + (inp.nitro ? 5 : -1.5) * dt); c.psi = damp(c.psi, 0, 1.5, dt); c.steer = damp(c.steer, inp.steer, 9, dt); c.slip = c.ax = c.yaw = 0; c.drift = 0; c.slide = damp(c.slide || 0, 0, 6, dt); c.brk = 0; c.thr = inp.thr;
+    c.v = Math.max(0, c.v + (inp.nitro ? 5 : -1.5) * dt); c.steer = damp(c.steer, inp.steer, 9, dt); const aim = c.me && !c.homing && !inp.roll ? c.steer * .08 : 0; c.psi = damp(c.psi, aim, aim * c.psi < 0 ? 5 : aim ? 3 : 1.5, dt); c.slip = c.ax = c.yaw = 0; c.drift = 0; c.slide = damp(c.slide || 0, 0, 6, dt); c.brk = 0; c.thr = inp.thr;
     c.dive = c.wing > 0 && inp.brk; if (c.dive) c.dived = 1; else if (c.wing > 0) { c.vh = Math.max(c.vh, -2.5); c.v = Math.max(c.v, Math.min(92, c.v + 14 * dt)); c.d += c.steer * 7 * dt; }
     if (c.homing) c.d = damp(c.d, 1, 1.7, dt);
     c.s += c.v * dt / (1 + TRK.k(c.s) * c.d * .92); c.d += (c.v * Math.sin(c.psi) + c.steer * 5) * dt;
-    if (c.skims) { c.d += c.steer * 8 * dt; c.tr = 0; } else if (c.wing > 0) c.tr = damp(c.tr, c.steer * .5, 5, dt); else if (Math.abs(inp.steer) > .5 && (Math.abs(c.tr) > .6 || (c.rollT = c.rollS === Math.sign(inp.steer) ? c.rollT + dt : 0, c.rollS = Math.sign(inp.steer), c.rollT > .24))) c.tr += inp.steer * 7.2 * dt; /* a short tap only steers: rolling takes a clear hold */ else c.tr = damp(c.tr, Math.round(c.tr / TAU) * TAU, 5.5, dt);
+    if (c.skims) { c.d += c.steer * 8 * dt; c.tr = 0; } else if (c.wing > 0) c.tr = damp(c.tr, c.steer * .5, 5, dt); else if (inp.roll) c.tr += inp.steer * 7.2 * dt; else c.tr = damp(c.tr, Math.round(c.tr / TAU) * TAU + (c.me ? c.steer * .2 : 0), 5.5, dt); /* left or right alone steers and leans a little. Only with S does it roll */
   },
   terrain(c, dt) {
     let gh = 0, R = null, X = 0; if (c.haul) return; for (const r of this.ramps || RAMPS) { const x = lapGap(c.s, r.s); if (x < 0 || x > r.len + (r.flat || 0) + (r.back || 0) || Math.abs(c.d - r.d) > r.w / 2 + .5 || (r.haul && !this.hauler) || (r.roof && c.h < r.hgt - 1.2)) continue; gh = rampH(r, x, c.d); R = r; X = x; if (!c.air && gh - c.h > .95) { c.d = r.d + (c.d < r.d ? -1 : 1) * (r.w / 2 + .6); c.psi = 0; R = null; gh = 0; } }
