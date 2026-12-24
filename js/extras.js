@@ -104,6 +104,7 @@ Object.assign(Game, {
   },
   terrain(c, dt) {
     let gh = 0, R = null, X = 0; if (c.haul) return; for (const r of this.ramps || RAMPS) { const x = lapGap(c.s, r.s); if (x < 0 || x > r.len + (r.flat || 0) + (r.back || 0) || Math.abs(c.d - r.d) > r.w / 2 + .5 || (r.haul && !this.hauler) || (r.roof && c.h < r.hgt - 1.2)) continue; gh = rampH(r, x, c.d); R = r; X = x; if (!c.air && gh - c.h > .95) { c.d = r.d + (c.d < r.d ? -1 : 1) * (r.w / 2 + .6); c.psi = 0; R = null; gh = 0; } }
+    if (R?.top && c.onr?.kick && c.onr !== R && c.v > 20) { R = null; gh = 0; } // the sloping end of a barrier throws you up. Only when you crawl do you roll on along the top
     let lip = 0; if (R) { if (R.back && X > R.len && c.onr === R && c.rx <= R.len && c.v > 14) { R = null; lip = 1; } /* over the top: fly, do not roll down the far side */ c.rx = X; }
     if (c.air) { c.airT += dt; c.vh -= this.gravity(c) * dt; c.h += c.vh * dt; if (c.me) { this.hoops(c); if (this.boardBlimp(c)) return; } if (c.h <= gh && c.vh < 0) { c.h = gh; this.land(c); if (R?.top && !c.air) c.onr = R; } }
     else if (R && !(c.onr && c.onr !== R && c.h - gh > .5)) { c.h = gh; c.vh = X > R.len && !R.back ? 0 : (c.v - (R.v || 0)) * rampUp(R, X); if (c.onr !== R) c.surf = c.surfPay = 0; c.onr = R; if (R.haul) this.onHauler(c, X, dt); }

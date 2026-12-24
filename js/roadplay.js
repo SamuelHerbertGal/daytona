@@ -92,7 +92,7 @@ Object.assign(Game, {
   sideHit(m, o, ol, ow, sd, p) { // you, or somebody else, meets a car that is driving across
     if (ow < .45) { m.d -= sd * (ow + .15); this.fx.sparks(p, m.vel, 12, 9); if (m.me) { this.hurt(m, 10, null, 1); this.jolt(m, .5); Snd.play('scrape'); } return; }
     const big = HEAVY[o.kind], by = m.cop && this.stars ? this.offender : null, v = m.v; if (m.me) { this.hurt(m, v * (big ? 1.1 : .5), null, 1, 'head'); this.jolt(m, 1.2); if (!m.wreck) { m.v *= big ? .35 : .55; m.inv = Math.max(m.inv, .8); } } else { this.hurt(m, m.cop ? 9999 : v * .8, by, 0, 'head'); if (!m.wreck) { m.v *= .6; m.inv = Math.max(m.inv, .8); } }
-    this.fx.boom(p, { x: m.vel.x * .3, y: 0, z: m.vel.z * .3 }, .7); this.fx.sparks(p, m.vel, 30, 12); Snd.play('crash', this.near(m)); if (big) { if (!m.wreck) { m.s -= ol; m.v = Math.min(m.v, 6); } o.pace0 = 3; } else { this.wreck(o, null, 'ram'); o.s = m.s + 6; o.v = o.wv = Math.min(70, v * .95); o.d += Math.sign(o.d - m.d || 1) * 1.5; } /* knocked down the road, clear of the camera */
+    this.fx.boom(p, { x: m.vel.x * .3, y: 0, z: m.vel.z * .3 }, .7); this.fx.sparks(p, m.vel, 30, 12); Snd.play('crash', this.near(m)); if (big) this.wreck(o, null, 'ram'); else { this.wreck(o, null, 'ram'); o.s = m.s + 6; o.v = o.wv = Math.min(70, v * .95); o.d += Math.sign(o.d - m.d || 1) * 1.5; } /* knocked down the road, clear of the camera */
   },
   trafficStep(dt) {
     this.trT = (this.trT || 0) - dt; const on = this.players.filter(p => !p.out); if (!on.length) return; if (RD.streets) this.streetStep(dt, on);
@@ -118,7 +118,7 @@ Object.assign(Game, {
     if (o.across) return this.sideHit(m, o, ol, ow, sd, p);
     if (o.opp) {
       if (ow < .4) { m.d -= sd * (ow + .1); m.psi = -sd * .03; this.fx.sparks(p, m.vel, 12, 9); if (m.me) { this.hurt(m, 14, null, 1); this.jolt(m, .5); Snd.play('scrape'); } return; }
-      const by = m.cop && this.stars ? this.offender : null; if (m.me) { this.hurt(m, 430, null, 1, 'head'); this.jolt(m, 1.2); if (!m.wreck) { m.v *= .4; m.inv = Math.max(m.inv, 1); } } else this.hurt(m, 9999, by, 0, 'head'); this.fx.boom(p, { x: 0, y: 0, z: 0 }, 1); Snd.play('boom', this.near(m)); if (HEAVY[o.kind]) o.v *= .4; else if (!o.wreck) this.wreck(o, null, 'ram'); return;
+      const by = m.cop && this.stars ? this.offender : null; if (m.me) { this.hurt(m, 430, null, 1, 'head'); this.jolt(m, 1.2); if (!m.wreck) { m.v *= .4; m.inv = Math.max(m.inv, 1); } } else this.hurt(m, 9999, by, 0, 'head'); this.fx.boom(p, { x: 0, y: 0, z: 0 }, 1); Snd.play('boom', this.near(m)); if (!o.wreck) this.wreck(o, null, 'ram'); /* also a bus or a truck: one crash, one bang, and then the way is clear */ return;
     }
     if (m.me && ahead && ow >= ol) this.makeWay(m, o); if (ow < ol) { m.d -= sd * ow * (o.mass > 1 ? 1 : .6); o.d += sd * ow * (o.mass > 1 ? 0 : .4); m.psi *= .5; if (Math.random() < .3) this.fx.sparks(p, m.vel, 3, 5); if (m.me && Math.random() < .2) { Snd.play('scrape'); this.jolt(m, .15); } return; }
     if (!ahead) { o.s -= ol; return; } m.s -= ol; const rv = m.v - o.v; if (rv <= 0) return; const big = o.mass > 1; if (!big && rv > 38) { m.v -= 12; this.hurt(o, 9999, m.me ? m : null, 0, 'ram'); if (m.me) this.hurt(m, Math.min(10, m.hp - 1), null, 1); } else { m.v = o.v + (big ? -1 : 3); o.v += rv * (big ? .06 : .45); if (m.me) this.hurt(m, Math.min(rv * .4, m.hp - 1), null, 1); }
