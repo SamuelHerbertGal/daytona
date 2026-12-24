@@ -3,7 +3,7 @@
 const SEASON = [['oval', 'day'], ['eight', 'sunset'], ['oval', 'storm'], ['eight', 'night'], ['oval', 'snow'], ['eight', 'storm']];
 const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1], PRIZES = [150000, 60000, 25000], TRACKS = { oval: 'Speedway', eight: 'Figure-8', ...Object.fromEntries(ROADLIST.map(r => [r.id, r.name])) }, NEM = 'Viper Kane';
 const TAUNTS = { start: ['Stay out of my way.', 'You again? Good.', 'I remember what you did.', 'Today you walk home.'], hit: ['That was for last time!', 'Too slow!', 'Read my bumper.'], hurt: ['You will pay for that!', 'Now it is personal.', 'I am coming for you!'] };
-KILLS.tbone = ['T-boned', 3500]; Object.assign(EARN, { cop: 'Police cars wrecked', nem: `Beating ${NEM}`, taxi: 'Taxis wrecked', away: 'Got away from the police', season: 'Season purse, half extra' });
+KILLS.tbone = ['T-boned', 3500]; Object.assign(EARN, { cop: 'Police cars wrecked', nem: `Wrecking ${NEM}`, taxi: 'Taxis wrecked', away: 'Got away from the police', season: 'Season purse, half extra' });
 const pick = L => L[Math.random() * L.length | 0];
 
 const newSeason = () => { const names = [...RIVALS].sort(() => Math.random() - .5).slice(0, 8), nums = [3, 7, 11, 21, 24, 42, 48, 88].sort(() => Math.random() - .5); return { round: 0, grudge: 1, pts: {}, prize: 0, cal: mixRoads(), roster: [{ name: NEM, num: 13, tier: 2, nem: 1 }, ...names.map((name, i) => ({ name, num: nums[i], tier: (Math.random() * 4 | 0) - 1, hue: Math.random() * 4 | 0 }))] }; };
@@ -34,7 +34,7 @@ Object.assign(Game, {
   snapMore() { return { mode: this.mode, heat: this.heat, nemHits: this.nemHits }; },
   stopped() { this.nem = null; },
   payday(place) {
-    if (this.play) return []; if (!place && this.stars && this.P === this.offender) { if (this.stars >= 3) this.feat('getaway'); if (TRACK === 'city' && this.robbed) this.feat('heist'); } const L = basePay.call(this, place), first = this.P === this.players[0]; if (this.mode === 'season' && PAY[place]) L.splice(1, 0, [EARN.season, PAY[place] / 2]); if (this.stars && this.P === this.offender) L.push([`${EARN.away} (${this.stars} stars)`, 1500 * this.stars]); if (this.nem && !this.nem.fin && place < this.rank.indexOf(this.nem)) L.push([EARN.nem, 2000]); if (this.fined && first) L.push(['Police fines', -this.fined]); return L;
+    if (this.play) return []; if (!place && this.stars && this.P === this.offender) { if (this.stars >= 3) this.feat('getaway'); if (TRACK === 'city' && this.robbed) this.feat('heist'); } const L = basePay.call(this, place), first = this.P === this.players[0]; if (this.mode === 'season' && PAY[place]) L.splice(1, 0, [EARN.season, PAY[place] / 2]); if (this.stars && this.P === this.offender) L.push([`${EARN.away} (${this.stars} stars)`, 1500 * this.stars]); if (this.nem && !this.nem.fin && place < this.rank.indexOf(this.nem)) L.push([`Finishing ahead of ${NEM}`, 2000]); if (this.fined && first) L.push(['Police fines', -this.fined]); return L;
   },
 
   // ---- the crossing on the figure-8 ----
