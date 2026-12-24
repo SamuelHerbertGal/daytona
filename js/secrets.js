@@ -112,7 +112,12 @@ const SECRETS = [
   ['tanker', 'Big bang', 25000, 'What is in that shiny round truck, and who is driving next to it?', 'Blow up a fuel tanker on the highway while a rival or a police car is close to it.'],
   ['stones', 'Stepping stone', 20000, 'A truck roof is just a road that moves.', 'Come down out of the air onto the roof of a truck or a bus.'],
   ['cheese', 'Say cheese', 10000, 'The yellow box beside the highway likes to take pictures. Give it a blurry one.', 'Pass the speed camera on the highway at 220 mph.'],
+  ['mill', 'Blade runner', 25000, 'A big fan, and a bigger wind. Something has to give.', 'On the highway, send the pocket tornado past one of the wind turbines beside the road. A blade comes off and chases your rivals.'],
+  ['surge2', 'Power surge', 20000, 'It makes electricity all day. What if you gave it some back?', 'On the highway, shoot the Tesla coil at a wind turbine beside the road with a rival close to it.'],
   // City streets
+  ['blackout', 'Lights out', 20000, 'The whole city hangs on one wire.', 'In the city, shoot the Tesla coil at a traffic light.'],
+  ['rink', 'Skating rink', 20000, 'Water on the road is a nuisance. Colder water is a trap.', 'In the city, knock over a fire hydrant, then shoot the freeze ray at the water. Rivals slip on the ice.'],
+  ['swing', 'Swinger', 25000, 'A hook and a rope. In the air, look for something solid to hang from.', 'Fire the grapple hook in midair at a traffic light, a wind turbine or a stone arch over the pass.'],
   ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, take the unfinished car park ramp after the start line at 170 mph. You fly over the block.'],
   ['geyser', 'Geyser', 12000, 'Firefighters keep a lot of water under the street. It wants to get out.', 'Knock over a fire hydrant in the city, then drive over the water on a later lap.'],
   ['chase', 'Slow-speed chase', 15000, 'The police are very fast. Time does not have to be.', 'Use the time warp while the police are after you.'],
@@ -122,7 +127,9 @@ const SECRETS = [
   ['mud', 'Mud bath', 15000, 'A dirt road is even better when it rains.', 'Drift for three seconds on the dirt road in a thunderstorm.'],
   ['bunny', 'Bunny hops', 20000, 'Two bumps, one lap, and the car should not stay the right way up.', 'Barrel roll off both dirt jumps in the same lap. You need speed and a quick hand.'],
   ['raiser', 'Barn raiser', 20000, 'Farms and tornadoes have never got along.', 'Send the pocket tornado on the dirt road.'],
+  ['smoke', 'Smoke screen', 15000, 'Hay burns. Drivers behind you like to see where they are going.', 'On the dirt road, set a hay bale on fire with a missile, fireworks or a grenade, and let a rival drive into the smoke.'],
   // Himalayan pass
+  ['quarry', 'Quarry', 20000, 'That rock face looks loose. Somebody should not shoot at it.', 'On the Himalayan pass, fire a missile or fireworks with no car in your sights. It hits the rock face, and rocks fall on the cars ahead.'],
   ['landslide', 'Landslide', 25000, 'Mountains do not like loud noises.', 'Use the shockwave on the Himalayan pass. Rocks come down on everyone ahead.'],
   ['summit', 'Summit photo', 10000, 'The best view on the mountain is right at the start. Nobody ever stops for it.', 'Stop for three seconds by the white shrine, just after the start of the pass.'],
   ['edge', 'Living on the edge', 12000, 'In places there is no edge, just air. That is not a reason to stay away.', 'On the pass, drive for a second and a half with your wheels right on the open edge.'],

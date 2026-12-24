@@ -247,7 +247,7 @@ Object.assign(Game, {
   },
   sonic(P, dt) { // 300 mph, and 400
     P.warpT = Math.max(0, (P.warpT || 0) - dt); if (P.v >= 178.8 && !P.warpT && !P.ride && !P.space && !P.heli) { P.warpT = 20; this.shake = 1; this.flash = .3; Snd.noise(200, 2600, 1.8, 1); this.big('400 MPH!'); this.award('stunt', '400 mph', 10000); this.secret('warp'); }
-    P.boomT = Math.max(0, (P.boomT || 0) - dt); if (P.v > 118 && !P.ride) { const p = P.wpos.clone(); p.y += P.h + .8; this.fx.p(0, p, { x: P.vel.x * .9 + (Math.random() - .5) * 14, y: (Math.random() - .3) * 10, z: P.vel.z * .9 + (Math.random() - .5) * 14 }, .22, .6, 3, [.9, .95, 1], .28); }
+    P.boomT = Math.max(0, (P.boomT || 0) - dt); if (P.v > 118 && !P.ride && !P.heli) { const p = P.wpos.clone(); p.y += P.h + .8; this.fx.p(0, p, { x: P.vel.x * .9 + (Math.random() - .5) * 14, y: (Math.random() - .3) * 10, z: P.vel.z * .9 + (Math.random() - .5) * 14 }, .22, .6, 3, [.9, .95, 1], .28); }
     if (P.v < SONIC_V || P.boomT || P.ride || P.space || P.heli) return; P.boomT = 15; const p = P.wpos.clone(); p.y += P.h + 1; for (let i = 0; i < 2; i++) { this.fx.boom(p, P.vel, .5); this.fx.rings[this.fx.ri].s = 3 + i * 3; } this.shake = 1; Snd.noise(900, 30, 1.8, 1.4); Snd.tone(70, 22, 1.2, .9, 'sine'); UI.msg('SONIC BOOM!', 1); if (P.skims || this.onLake(P)) this.secret('sound'); this.award('stunt', '300 mph', 4000); this.feat('sonic');
     for (const o of this.cars) if (o !== P && !o.wreck && !o.haul && Math.abs(this.gap(o, P)) < 60) { o.air = 1; o.airT = 0; o.tr = 0; o.vh = 9; o.psi = (Math.random() - .5) * .4; this.hurt(o, 45, P, 0, 'blast'); }
   },

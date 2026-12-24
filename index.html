@@ -24,7 +24,7 @@
   <div id="pads"><button data-t="l" aria-label="Steer left">◀</button><button data-t="r" aria-label="Steer right">▶</button><button data-t="brk">Brake</button><button data-t="w">Swap</button><button data-t="nitro">Nitro</button><button data-t="fire">Fire</button><button data-t="drift">Drift</button><button data-t="rear">Rear</button><button data-t="special">Special</button></div>
 </div>
 <div id="menu">
-  <header><strong>Thunder 500</strong><nav><button data-do="tab" data-v="race">Race</button><button data-do="tab" data-v="cars">Cars</button><button data-do="tab" data-v="guns">Weapons</button><button data-do="tab" data-v="secrets">Secrets</button></nav><span class="ver"><b>Intense</b><a href="training/index.html">Training</a></span><b id="money">$2,000</b></header>
+  <header><strong>Thunder 500</strong><nav><button data-do="tab" data-v="race">Race</button><button data-do="tab" data-v="cars">Shop</button><button data-do="tab" data-v="secrets">Secrets</button></nav><span class="ver"><b>Intense</b><a href="training/index.html">Training</a></span><b id="money">$2,000</b></header>
   <main id="main"></main>
 </div>
 <div id="load"><div><strong>Thunder 500</strong><p id="lmsg">Paving the speedway</p></div></div>
@@ -44,7 +44,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 Object.assign(window, { THREE, RoundedBoxGeometry, BufferGeometryUtils, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass });
 const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.append(s); });
-for (const f of [...(TRACK === 'eight' ? ['eight'] : ROAD ? ['roads'] : []), 'track', 'fx', 'game', 'extras', 'ramps', 'unlocks', 'secrets', 'ui', 'intense', ...(ROAD ? ['roadplay'] : []), 'skills', 'offroad', 'room', 'sky']) await load(`js/${f}.js`);
+for (const f of [...(TRACK === 'eight' ? ['eight'] : ROAD ? ['roads'] : []), 'track', 'fx', 'game', 'extras', 'ramps', 'unlocks', 'secrets', 'ui', 'intense', ...(ROAD ? ['roadplay'] : []), 'skills', 'offroad', 'room', 'sky', 'scenery']) await load(`js/${f}.js`);
 await Promise.race([Promise.all(['900 40px "Saira Condensed"', 'italic 900 40px "Saira Condensed"', 'italic 800 40px "Saira Condensed"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
 await new Promise(r => setTimeout(r, 30));
 window.start?.();

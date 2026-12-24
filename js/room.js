@@ -47,10 +47,10 @@ Object.assign(Game, {
   },
   // ---- cutting a corner through the air: in a long flight, steer into the bend and the car leaves the road behind. Already pointed at a later piece of road? Then it simply flies there ----
   shortcut(c, q = 0, aim = null) { // is there a later piece of road that this flight can reach? The best one, or nothing
-    const v = c.v, wing = c.wing > 0 ? 12 : 0, LIFT = Math.max(0, c.vh, c.upV || 0) + 12 + wing, steep = TRACK === 'city' ? [9, 12, 15] : [9], from = TRK.pos(c.s, c.d, c.h, new THREE.Vector3()), a0 = TRK.head(c.s) - c.psi, V = new THREE.Vector3(), end = Math.min((Math.floor(c.s / TRK.LAP) + 1) * TRK.LAP - 40, TRK.long ? TRK.LEN - 150 : 1e9); let best = null; // a finish line or a stage line is always crossed on the road
+    const v = c.v, wing = c.flock ? 24 : c.wing > 0 ? 12 : c.mis > 0 ? 14 : 0 /* geese and missiles carry you further */, LIFT = Math.max(0, c.vh, c.upV || 0) + 12 + wing, steep = TRACK === 'city' ? [9, 12, 15] : [9], from = TRK.pos(c.s, c.d, c.h, new THREE.Vector3()), a0 = TRK.head(c.s) - c.psi, V = new THREE.Vector3(), end = Math.min((Math.floor(c.s / TRK.LAP) + 1) * TRK.LAP - 40, TRK.long ? TRK.LEN - 150 : 1e9); let best = null; // a finish line or a stage line is always crossed on the road
     for (let x = 100; x < 1500 && c.s + x < end; x += 10) {
-      const s = c.s + x, w = TRK.wrap(s); TRK.pos(s, 0, 0, V); const D = Math.hypot(V.x - from.x, V.z - from.z), gain = x - D; if (gain < 45 || D < 70 || D > v * 6 || (best && gain <= best.gain)) continue;
-      const T = D * 1.16 / v, up = G => (V.y - from.y) / T + G * T / 2; if (up(9) > LIFT || T < .9 || T > (wing ? 7 : 5.4)) continue; // too far for this jump
+      const s = c.s + x, w = TRK.wrap(s); TRK.pos(s, 0, 0, V); const D = Math.hypot(V.x - from.x, V.z - from.z), gain = x - D; if (gain < 45 || D < 70 || D > v * (c.flock ? 8 : 6) || (best && gain <= best.gain)) continue;
+      const T = D * 1.16 / v, up = G => (V.y - from.y) / T + G * T / 2; if (up(9) > LIFT || T < .9 || T > (c.flock ? 9 : wing ? 7 : 5.4)) continue; // too far for this jump
       const turn = q => Math.atan2(Math.sin(q), Math.cos(q)), chord = Math.atan2(-(V.z - from.z), V.x - from.x), side = turn(a0 - chord), in_ = turn(TRK.head(s) - chord); if (Math.abs(side) > 1 || (q && side * q < -.07) || (aim !== null && Math.abs(turn(aim - chord)) > .15) || Math.abs(in_) > 1.2) continue;
       if (inPitZone(w) || inPitZone(w + 60) || [0, 30, 60].some(q => Math.abs(TRK.k(s + q)) > 1 / 75) || RAMPS.some(r => { const g = lapGap(r.s, s); return g > -r.len - 30 && g < 70; })) continue;
       let p; if (steep.some(G => up(G) < LIFT + (G - 9) * 2 && this.clearWay(p = this.arc(from, a0, V.clone(), TRK.head(s), D, T, up(G), G)))) best = { gain, side, p: Object.assign(p, { s0: c.s, s1: s, d1: 0 }), D };
@@ -67,7 +67,7 @@ Object.assign(Game, {
   cutting(c, dt) {
     c.upV = c.airT < .1 ? c.vh : Math.max(c.upV || 0, c.vh); // how hard the ramp threw you
     if (c.airT < .1) { c.aim0 = TRK.head(c.s) - c.psi; c.hands = c.noCut = 0; } else if (c.airS || Math.abs(c.airIn) > .3) c.hands = 1;
-    if (c.airT < .2 || c.v < 45 || c.wreck || c.lift || c.homing || c.skims || c.meteor || c.mis > 0 || c.dive || c.d < -14 || c.noCut || this.state !== 'race' || (c.h < 1.5 && c.vh < 4)) { c.inT = 0; return false; }
+    if (c.airT < .2 || c.v < 45 || c.wreck || c.lift || c.homing || c.skims || c.meteor || c.grab || c.beam || c.dive || c.d < -14 || c.noCut || this.state !== 'race' || (c.h < 1.5 && c.vh < 4)) { c.inT = 0; return false; }
     const q = Math.abs(c.airIn) > .45 && Math.abs(c.tr) < .5 ? Math.sign(c.airIn) : 0; c.inT = q && q === c.inQ ? (c.inT || 0) + dt : 0; c.inQ = q; c.lookT = (c.lookT || 0) - dt; const lined = !c.hands && c.airT < .5, steer = c.inT >= .22; if (c.lookT > 0 || (!steer && !lined && Save.told.cut > 2)) return false; c.lookT = .08; let B = steer ? this.shortcut(c, q) : lined ? this.shortcut(c, 0, c.aim0) : null; const go = !!B; if (!B && !steer && !(Save.told.cut > 2)) B = this.shortcut(c); if (!B) return false;
     if (!go) { if (!(c.cutTip > this.time)) { c.cutTip = this.time + 25; Save.told.cut = (Save.told.cut || 0) + 1; UI.msg('Steer into the bend to cut the corner'); } return false; }
     this.makeRoom(c, B.p.s1, B.D * 1.16 / c.v);
