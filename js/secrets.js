@@ -52,7 +52,7 @@ const SECRETS = [
   ['eclipse', 'Eclipse', 30000, 'Open something dark, high above everybody.', 'Open the black hole while riding the blimp.'],
   ['worm', 'Wormhole', 30000, 'Everyone runs from the black hole. Where does it lead?', 'Drive into your own black hole. You come out 400 metres ahead.'],
   // Things to hop on
-  ['balloon', 'Pop star', 15000, 'Past the first ramp, there are balloons. They look bouncy.', 'Hit the ramp after the start line at 200 mph and land on a balloon.'],
+  ['balloon', 'Pop star', 15000, 'Past the first jump, there are balloons. They look bouncy.', 'Drive up the car transporter after the start line at 200 mph and land on a balloon.'],
   ['trail', 'Around the world', 60000, 'One balloon is a stunt. Five is a journey.', 'Bounce along all five balloons, steering from one to the next.'],
   ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. On some flights the helicopter comes and catches you and drops you on the leader.'],
   ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive over the green lift near the end of the lap at 180 mph. It throws you onto the grandstand roof.'],
@@ -101,11 +101,11 @@ const SECRETS = [
   ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred. Be the first.', 'Reach 400 mph on any road. Rocket engine and nitro in a very fast car, with a tow or a downhill to help.'],
   // Off the road
   ['crop', 'Crop circle', 10000, 'Farmers along the highway tell strange stories about one of their fields.', 'On the highway, take the farm track on the right in the farm country and drive through the crop circle.'],
-  ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, take the track on the left that runs through a barn. The ramp in front of it throws you onto the roof.'],
+  ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, take the track on the left that runs through a barn. The stone bank in front of it throws you onto the roof.'],
   ['bigtop', 'Big top', 20000, 'Everybody watches the race from the front of the grandstand. What goes on behind it?', 'On the speedway, drive off the back edge of the grandstand roof. The circus tents throw you right back.'],
   // The highway
-  ['beam', 'Balance beam', 20000, 'The highway has a third road, about ten feet wide.', 'On the highway, jump the ramp where the middle barrier starts, land on top of the barrier and stay on it for 500 metres. It wobbles, so keep correcting.'],
-  ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and hit the ramp at 190 mph. You fly over the bridge.'],
+  ['beam', 'Balance beam', 20000, 'The highway has a third road, about ten feet wide.', 'On the highway, jump off whatever stands where the middle barrier starts, land on top of the barrier and stay on it for 500 metres. It wobbles, so keep correcting.'],
+  ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and take the unfinished slip road at 190 mph. You fly over the bridge.'],
   ['salmon', 'Salmon run', 15000, 'Some fish only swim upstream.', 'Drive on the wrong side of the highway for ten seconds in a row.'],
   ['needle', 'Thread the needle', 20000, 'Once is luck. Three times is needlework.', 'On the highway, just miss three oncoming cars within six seconds.'],
   ['parting', 'Parting the sea', 20000, 'Traffic coming at you? Ask it to move. Loudly.', 'Use the shockwave on the wrong side of the highway.'],
@@ -113,7 +113,7 @@ const SECRETS = [
   ['stones', 'Stepping stone', 20000, 'A truck roof is just a road that moves.', 'Come down out of the air onto the roof of a truck or a bus.'],
   ['cheese', 'Say cheese', 10000, 'The yellow box beside the highway likes to take pictures. Give it a blurry one.', 'Pass the speed camera on the highway at 220 mph.'],
   // City streets
-  ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, hit the steel ramp after the start line at 170 mph. You fly over the block.'],
+  ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, take the unfinished car park ramp after the start line at 170 mph. You fly over the block.'],
   ['geyser', 'Geyser', 12000, 'Firefighters keep a lot of water under the street. It wants to get out.', 'Knock over a fire hydrant in the city, then drive over the water on a later lap.'],
   ['chase', 'Slow-speed chase', 15000, 'The police are very fast. Time does not have to be.', 'Use the time warp while the police are after you.'],
   ['inside', 'Inside job', 30000, 'The best time to rob a bank is when every police car is already busy with you.', 'Break the bank vault in the city while the police are after you.'],

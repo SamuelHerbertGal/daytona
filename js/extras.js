@@ -15,7 +15,7 @@ const FEATS = [
   { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph. Rocket engine, nitro and a tow from another car, or a very fast car.', pay: 15000 },
   { id: 'skip', name: 'Stone skipper', how: 'Hit the lake at 210 mph or more and skip off the water three times.', pay: 10000 },
   { id: 'water', name: 'Walk on water', how: 'Skip 300 metres across the lake and reach dry land. Or clear both big jumps on the highway in one race.', pay: 30000 },
-  { id: 'blimp', name: 'Stowaway', how: 'Hit the lake ramp at about 270 mph and land on the blimp. Anything over 245 can bounce up onto it. Rocket engine plus nitro will do it. Or make both cliff jumps on the Himalayan pass in one race.', pay: 40000 },
+  { id: 'blimp', name: 'Stowaway', how: 'Hit the lake jump at about 270 mph and land on the blimp. Anything over 245 can bounce up onto it. Rocket engine plus nitro will do it. Or make both cliff jumps on the Himalayan pass in one race.', pay: 40000 },
   { id: 'drop', name: 'Death from above', how: 'Drop off the blimp and land on a rival.', pay: 60000 },
   { id: 'hop', name: 'Hopscotch', how: 'Bounce off two cars without touching the ground.', pay: 25000 },
   { id: 'roll', name: 'Corkscrew', how: 'Land three barrel rolls in one jump.', pay: 20000 },
@@ -36,12 +36,10 @@ const FEATS = [
   { id: 'high', name: 'Mountain air', how: 'Get 100 feet up in the air and come down in one piece.', pay: 15000 },
   { id: 'grain', name: 'Against the grain', how: 'On the highway, drive a whole mile on the wrong side without a break.', pay: 30000 },
   { id: 'heist', name: 'Clean getaway', how: 'In the city, rob the bank and then win the race with the police still after you.', pay: 40000 },
-  { id: 'barn', name: 'Over the barn', how: 'On the dirt road, take the wooden ramp at 145 mph and clear the barn.', pay: 25000 },
+  { id: 'barn', name: 'Over the barn', how: 'On the dirt road, drive up the big hay stack at 145 mph and clear the barn.', pay: 25000 },
   { id: 'faith', name: 'Leap of faith', how: 'On the Himalayan pass, drive off the cliff at 155 mph and land two roads below.', pay: 40000 },
 ];
 const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' }, gate: { need: 45, h: 1.5, pay: 400, back: 1e9, label: 'Road opened', soft: 1 }, hay: { need: 30, h: 1.7, pay: 200, back: 1e9, label: 'Hay bale', soft: 1 }, rock: { need: 60, h: 2.4, pay: 600, back: 1e9, label: 'Rock smashed' }, hydrant: { need: 20, h: 1, pay: 300, back: 1e9, label: 'Fire hydrant', soft: 1 } };
-// ramp colours on the open roads: [odd strips, even strips]
-const RAMPTONE = { guard: [{ color: 0x3a3d40, rough: .85 }, { color: 0xe8a800, rough: .6, glow: .12 }], stone: [{ color: 0x9a978e, rough: .9 }, { color: 0xc6c3ba, rough: .9 }], steel: [{ color: 0x4a5058, rough: .5, metal: .4 }, { color: 0xffc400, rough: .5, glow: .3 }], wood: [{ color: 0x7a5630, rough: .9 }, { color: 0x9a7444, rough: .9 }], rock: [{ color: 0x6e645a, rough: 1 }, { color: 0x7c7166, rough: 1 }], dirt: [{ color: 0x6b4a2c, rough: 1 }, { color: 0x74512f, rough: 1 }] };
 const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
 const LEGEND_PAY = 250000, GOLD = 0xffb000;
 const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.MOD) * TRK.MOD; };
@@ -293,28 +291,6 @@ Object.assign(Game, {
     if (c.bounty) { c.bounty = 0; c.G.remove(c.mark); c.mark = null; this.award('bounty', 'Bounty collected', BOUNTY); }
   },
 
-  rampLook(r, g, pt) { // things that happen to make good ramps: earth, a broken slab, a parked tow truck, road plates, logs
-    const q = rng(Math.round(r.s) + 7), w = r.w / 2, L = r.look, e = r.s + r.len, H = (x, d) => rampH(r, x, d), mt = (s, d, y, pitch = 0) => { const p = pt(s, d, y); return new THREE.Matrix4().makeRotationY(TRK.head(s)).setPosition(...p).multiply(new THREE.Matrix4().makeRotationZ(pitch)); };
-    const bx = (s, d, y, a, h, b, o, pitch) => g.box(a, h, b, { m: mt(s, d, y, pitch), ...o }), log = (s, d, y, rad, len, o) => g.cyl(rad, rad, len, 9, { m: mt(s, d, y).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ...o }), cone = (s, d) => { g.cyl(.05, .24, .7, 8, { m: mt(s, d, .36), color: 0xff5a10, rough: .6, glow: .25 }); g.cyl(.13, .17, .16, 8, { m: mt(s, d, .42), color: 0xf4f4f0, rough: .6 }); };
-    const strip = (n, tone, side, thick) => { for (let i = 0; i < n; i++) { const a = r.len * i / n, b = r.len * (i + 1) / n, y = (x, d) => H(x, d) + .03, D = [r.d + w, r.d - w]; g.quad(pt(r.s + a, D[0], y(a, D[0])), pt(r.s + b, D[0], y(b, D[0])), pt(r.s + b, D[1], y(b, D[1])), pt(r.s + a, D[1], y(a, D[1])), tone(i)); for (const d of D) g.quad(pt(r.s + a, d, thick ? y(a, d) - thick : -.6), pt(r.s + b, d, thick ? y(b, d) - thick : -.6), pt(r.s + b, d, y(b, d)), pt(r.s + a, d, y(a, d)), side(i)); } const y = H(r.len, r.d - w), z = H(r.len, r.d + w); g.quad(pt(e, r.d - w, thick ? y - thick : -.6), pt(e, r.d + w, thick ? z - thick : -.6), pt(e, r.d + w, z), pt(e, r.d - w, y), side(1)); };
-    if (L === 'mound') {
-      const tail = r.back || r.tail || 0, full = r.w > 15, N = Math.round((r.len + tail) / 1.6), M = full ? 22 : 10, C = r.sand ? [0x8f7a56, 0x9d8761, 0x84704e] : [0x5f4228, 0x6b4a2c, 0x7a5633], k = full ? 1.04 : 1.4, V = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const x = (r.len + tail) * i / N, u = (j / M * 2 - 1) * k, d = r.d + u * w, top = x <= r.len || r.back ? H(x, d) : H(r.len, d) * Math.max(0, 1 - (x - r.len) / tail), edge = full ? 1 : smooth(1.4, .95, Math.abs(u)); V.push(pt(r.s + x + (q() - .5) * .5, d + (q() - .5) * .3, top * edge + (i && i < N ? (q() - .5) * .16 : -.12) - (edge < .05 ? .15 : 0))); }
-      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, rut = Math.abs(Math.abs(j - M / 2 + .5) - 1.5) < .6; g.quad(V[a + 1], V[a + M + 2], V[a + M + 1], V[a], { color: C[rut ? 0 : 1 + (q() * 2 | 0)], rough: 1 }); }
-      for (let i = 0; i < (full ? 14 : 22); i++) { const z = q() < .5 ? -1 : 1, rad = .1 + q() * q() * .42; g.add(new THREE.IcosahedronGeometry(rad, 0), { m: mt(r.s + q() * (r.len + tail), r.d + z * w * (full ? .99 : 1.05 + q() * .4), rad * .4), color: C[q() * 3 | 0], rough: 1 }); }
-      if (r.sand) { for (let i = 0; i < 4; i++) cone(r.s - 3 + i * 5, r.d + (r.d > 0 ? -1 : 1) * (w + 1.5)); }
-    } else if (L === 'slab') {
-      strip(5, i => ({ color: [0xa3a097, 0x8f8c84, 0xb0ada4][q() * 3 | 0], rough: .95 }), () => ({ color: 0x77746c, rough: 1 }), .42); for (let i = 0; i < 5; i++) bx(r.s + 2 + i * r.len / 6, r.d + (q() - .5) * 2, H(2 + i * r.len / 6) + .05, .07, .02, r.w * (.5 + q() * .4), { color: 0x4c4a45, rough: 1 }); // cracks
-      for (let i = 0; i < 16; i++) { const x = r.len * (.35 + q() * .7), z = .4 + q() * .8; bx(r.s + x, r.d + (q() - .5) * r.w * 1.1, Math.min(.4, H(x) * .35), z, z * .7, z, { color: q() < .5 ? 0x8a877e : 0x6f6c65, rough: 1 }, q() * 1.2); } for (let i = 0; i < 6; i++) bx(e + .35, r.d - w + .5 + i * (r.w - 1) / 5, H(r.len, r.d - w + .5 + i * (r.w - 1) / 5) - .22, .9, .05, .05, { color: 0x6a3a22, rough: .8, metal: .4 }, (q() - .5) * .9);
-    } else if (L === 'truck') {
-      const deck = { color: 0x34383d, rough: .6, metal: .4 }, Y = { color: r.s > 2000 ? 0xd8761a : 0x2a66c8, rough: .4 }, up = Math.atan(r.hgt / r.len); strip(9, i => i % 3 ? deck : { color: 0x50565d, rough: .5, metal: .5 }, () => Y, .3); for (const z of [-1, 1]) { bx(r.s + r.len / 2, r.d + z * w, r.hgt / 2 + .12, r.len, .16, .14, Y, up); for (const x of [r.len - 4.6, r.len - 3.4, r.len + 1.7]) log(r.s + x, r.d + z * (w - .25), .5, .5, .42, { color: 0x111214, rough: .9 }); bx(r.s - .2, r.d + z * (w - .5), .16, .3, .16, .4, { color: 0xff2210, glow: 1 }); }
-      bx(r.s + r.len - 1.6, r.d, .75, 6.6, .35, r.w * .5, { color: 0x1c1e21, rough: .8 }); bx(e + 1.55, r.d, r.hgt * .55, 2.5, r.hgt * .88, r.w * .94, Y); bx(e + 2.82, r.d, r.hgt * .72, .06, r.hgt * .3, r.w * .8, { color: 0x10161c, rough: .1, metal: .5 }); for (const z of [-1, 1]) bx(e + 1.7, r.d + z * r.w * .475, r.hgt * .72, 1.2, r.hgt * .28, .05, { color: 0x10161c, rough: .1, metal: .5 }); bx(e + 1.2, r.d, r.hgt + .06, .3, .16, r.w * .6, { color: 0xffa010, glow: 1.6 });
-    } else if (L === 'plates') {
-      strip(6, i => ({ color: [0x5a6068, 0x666c73, 0x4f555c][i % 3], rough: .45, metal: .6 }), () => ({ color: 0x3a3f45, rough: .7, metal: .3 }), .1); for (let i = 1; i < 6; i++) for (const z of [-1, 1]) { const x = r.len * i / 6, y = H(x, r.d + z * (w - .4)); if (y > .3) bx(r.s + x, r.d + z * (w - .4), y / 2, .25, y, .25, { color: 0x6a5236, rough: .9 }); } for (const z of [-1, 1]) { const y = H(r.len, r.d + z * w); for (let i = 0; i < 6; i++) bx(e - .1, r.d + z * (w * (i + .5) / 6), y * .55, .1, .32, w / 6, { color: i % 2 ? 0xf4f4f0 : 0xff5a10, rough: .5, glow: .2 }); } cone(r.s - 2, r.d - w); cone(r.s - 2, r.d + w); cone(r.s + 4, r.d + (r.d > 0 ? -1 : 1) * (w + 1));
-    } else if (L === 'logs') {
-      for (let x = .3; x < r.len; x += .52) { const t = .27 + q() * .05; log(r.s + x, r.d + (q() - .5) * .4, Math.max(.05, H(x) - t + .06), t, r.w + q() * .7, { color: [0x6d4b2c, 0x7d5836, 0x5c3f25][q() * 3 | 0], rough: 1 }); } for (let k = 0; k < 3; k++) for (let i = 0; i < 4 - k; i++) log(e - .5 - (i + k * .5) * .95, r.d, .45 + k * .5, .46, r.w - .3, { color: k % 2 ? 0x5c3f25 : 0x6d4b2c, rough: 1 }); for (const z of [-1, 1]) for (const x of [r.len - .2, r.len * .6]) bx(r.s + x, r.d + z * (w + .15), H(x) * .5, .24, H(x) + .5, .24, { color: 0x4a3420, rough: 1 });
-    } else strip(14, i => ({ color: i % 4 < 2 ? 0xd8231c : 0xf2f2ee, rough: .45, glow: .12 }), () => ({ color: 0x2f343a, rough: .5, metal: .4 })); // a curled stunt kicker
-  },
-
   // ---- pickups off the racing line, crates, signs, ramps ----
   buildStunts() {
     const S = this.scene, V = new THREE.Vector3(), M = new THREE.Matrix4(), dbl = makeVMat({ side: THREE.DoubleSide }); dbl.userData.glow.value = 1; this.stuntM = dbl;
@@ -325,14 +301,11 @@ Object.assign(Game, {
     if (TRACK === 'oval') { road(DIRT.s0, DIRT.a - 1); road(DIRT.b + 1, DIRT.s3);
       const p = [], uv = [], ix = []; let n = 0; for (let s = 1800; s <= 1920; s += 4) { const a = DIRT.d(s) - 5; let b = lerp(a, -98, smooth(1800, 1845, s)); while (b < a - .5 && (TRK.pos(s, b, 0, V), LAKE.inside(V.x, V.z))) b += .5; for (const d of [a, b]) { TRK.pos(s, d, 0, V); p.push(V.x, .02, V.z); uv.push(d / 13, s / 14); } if (n++) { const k = n * 2 - 4; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, dm); m.receiveShadow = true; S.add(m);
       }
-    // ramps with chevrons, and a ring of fire past each one
+    // the jumps (what they look like is in ramps.js), some with a ring of fire past them
     this.rings = []; const g = new Geo(), pt = (s, d, h) => { TRK.pos(s, d, 0, V); const y = V.y; return [V.x, y + h + (d < -30 ? this.groundY(s, d) : 0), V.z]; };
     for (const r of RAMPS) {
       if (r.top || r.roof) continue; // the barrier itself, or a roof
-      if (r.look) this.rampLook(r, g, pt); else {
-      const w = r.w / 2, n = r.lake ? 12 : 8, e = r.s + r.len; for (let i = 0; i < n; i++) { const a = r.s + r.len * i / n, b = r.s + r.len * (i + 1) / n, h0 = rampH(r, r.len * i / n) + .03, h1 = rampH(r, r.len * (i + 1) / n) + .03, o = r.tone ? RAMPTONE[r.tone][i % 2] : i % 2 ? { color: 0xffc400, rough: .5, glow: .35 } : { color: 0x15171b, rough: .6 }; g.quad(pt(a, r.d + w, h0), pt(b, r.d + w, h1), pt(b, r.d - w, h1), pt(a, r.d - w, h0), o); for (const q of [w, -w]) g.quad(pt(a, r.d + q, -.7), pt(b, r.d + q, -.7), pt(b, r.d + q, h1), pt(a, r.d + q, h0), r.tone ? { ...RAMPTONE[r.tone][0], glow: 0 } : { color: i % 2 ? 0xd8231c : 0xf2f2ee, rough: .5, glow: .15 }); }
-      g.quad(pt(e, r.d - w, -.7), pt(e, r.d + w, -.7), pt(e, r.d + w, r.hgt), pt(e, r.d - w, r.hgt), { color: 0x2a2d32, rough: .6 }); }
-      if (!r.hoop) continue; const hs = r.s + r.hoop.x, t = put(new THREE.Mesh(new THREE.TorusGeometry(r.hoop.r + .35, .13, 10, 60), new THREE.MeshStandardMaterial({ color: 0x1c1a19, roughness: .8, metalness: .5, emissive: 0xff3808, emissiveIntensity: .7 })), hs, r.d, r.hoop.h); this.rings.push({ m: t, r });
+      this.buildRamp(r, pt); if (!r.hoop) continue; const hs = r.s + r.hoop.x, t = put(new THREE.Mesh(new THREE.TorusGeometry(r.hoop.r + .35, .13, 10, 60), new THREE.MeshStandardMaterial({ color: 0x1c1a19, roughness: .8, metalness: .5, emissive: 0xff3808, emissiveIntensity: .7 })), hs, r.d, r.hoop.h); this.rings.push({ m: t, r });
       if (!r.lake && !TRK.cross) for (const q of [-1, 1]) { const a = pt(hs, r.d + q * (r.hoop.r + .4), 0); g.cyl(.09, .13, r.hoop.h + .7, 8, { at: [a[0], a[1] + r.hoop.h / 2, a[2]], color: 0x55595d, metal: .7, rough: .4 }); }
     }
     // glowing guide studs down the pit road

@@ -21,7 +21,7 @@ WEAPONS.push(
 );
 SPECIALS.push(
   { id: 'twister', name: 'Pocket tornado', lock: 'twist', blurb: 'Send a tornado up the track. It hunts down cars and throws them into the sky.' },
-  { id: 'wings', name: 'Glider wings', lock: 'blimp', blurb: 'Take off from anywhere and fly for 6 seconds. Hold brake to dive-bomb whoever is below. Open them off the lake ramp to reach the blimp without a rocket.' },
+  { id: 'wings', name: 'Glider wings', lock: 'blimp', blurb: 'Take off from anywhere and fly for 6 seconds. Hold brake to dive-bomb whoever is below. Open them off the lake jump to reach the blimp without a rocket.' },
   { id: 'hole', name: 'Black hole', lock: 'sonic', blurb: 'Opens up ahead of you and swallows every car it can reach.' },
   { id: 'stampede', name: 'Stampede', lock: 'barn', on: 'dirt', blurb: 'A herd of angry bulls runs up the road ahead of you. Cars do not stop them. Only on the dirt road.' },
   { id: 'boulder', name: 'Boulder', lock: 'faith', on: 'pass', blurb: 'A giant rock rolls after the cars ahead and flattens them one by one. Only on the Himalayan pass.' },

@@ -52,11 +52,11 @@ if (TRACK === 'oval') { const v = new THREE.Vector3(); let a = 0, b = 0; for (le
 const rampH = (r, x, d = r.d) => { const u = Math.min(1, x / r.len), f = u + (r.bow || 0) * u * (1 - u), b = r.back && !r.box && x > r.len ? Math.max(0, 1 - (x - r.len) / r.back) : 1; return Math.max(0, (r.hgt + (r.lean || 0) * (d - r.d)) * f * b); };
 const rampUp = (r, x) => r.back && x > r.len ? r.box ? 0 : -r.hgt / r.back : r.hgt / r.len * (1 + (r.bow || 0) * (1 - 2 * Math.min(1, x / r.len)));
 const RAMPS = TRACK !== 'oval' ? TRK.ramps : [
-  { s: 300, d: -12.6, w: 5.6, len: 16, hgt: 2.6, hoop: { x: 75, h: 7.4, r: 3.6 } },
-  { s: DIRT.a - 38, d: DIRT.d(DIRT.a - 20), w: 14, len: 34, hgt: 8.5, lake: 1, hoop: { x: 136, h: 21, r: 5.5 } },
-  { s: 2060, d: -12.8, w: 6.4, len: 20, hgt: 2.7, bow: .1, back: 14, look: 'mound' },
-  { s: 2700, d: -50, w: 7, len: 18, hgt: 3, bow: .1, back: 12, look: 'mound' },
-  { s: 3640, d: -12.6, w: 5, len: 15, hgt: 2.3, bow: -.45, look: 'kicker', hoop: { x: 100, h: 9, r: 4 } },
+  { s: 300, d: -12.6, w: 5.6, len: 16, hgt: 2.6, back: 4, box: 1, look: 'carrier', paint: 0x1d4f9c, hoop: { x: 75, h: 7.4, r: 3.6 } },
+  { s: DIRT.a - 38, d: DIRT.d(DIRT.a - 20), w: 14, len: 34, hgt: 8.5, lake: 1, look: 'bluff', hoop: { x: 136, h: 21, r: 5.5 } },
+  { s: 2060, d: -12.8, w: 6.4, len: 20, hgt: 2.7, bow: .1, back: 14, look: 'earth' },
+  { s: 2700, d: -50, w: 7, len: 18, hgt: 3, bow: .1, back: 12, look: 'bank' },
+  { s: 3640, d: -12.6, w: 5, len: 15, hgt: 2.3, bow: -.45, look: 'tyres', hoop: { x: 100, h: 9, r: 4 } },
 ];
 // Weather controls shared by the ground materials
 const ENV = { tint: { value: new THREE.Color(1, 1, 1) }, amt: { value: 0 }, wet: { value: 0 }, snow: { value: 0 } };
