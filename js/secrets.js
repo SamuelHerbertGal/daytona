@@ -97,7 +97,7 @@ const SECRETS = [
   // Himalayan pass
   ['landslide', 'Landslide', 25000, 'Mountains do not like loud noises.', 'Use the shockwave on the Himalayan pass. Rocks come down on everyone ahead.'],
   ['summit', 'Summit photo', 10000, 'You climbed all the way up. Stop and look.', 'Stop for three seconds by the white shrine at the top of the pass.'],
-  ['edge', 'Living on the edge', 12000, 'Some of the guard stones are missing. That is not a reason to stay away.', 'On the pass, drive for a second and a half with your wheels right on the open edge.'],
+  ['edge', 'Living on the edge', 12000, 'In places there is no edge, just air. That is not a reason to stay away.', 'On the pass, drive for a second and a half with your wheels right on the open edge.'],
   ['glide', 'Paraglider', 20000, 'Tourists pay a lot of money to jump off that mountain.', 'Open the glider wings near the top of the pass.'],
 ].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 2, hint, how }));
 const secretCount = () => SECRETS.filter(q => Save.secrets[q.id]).length;

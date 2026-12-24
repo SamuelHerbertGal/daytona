@@ -24,10 +24,18 @@ Object.assign(Game, {
   sideAim(c) { const s = TRK.wrap(c.s), hw = TRK.W / 2; if (c.d < hw - .8) return 0; if (inPitZone(s)) { const h = c.v * .25; return clamp((laneC(s + h + 1) - laneC(s + h - 1)) / 2 + (laneC(s) - c.d) * .02, -.4, .4); } return inSpur(s) ? clamp((RD.spur.c - c.d) * .012, -.1, .1) : 0; },
   inLane(c) { const s = TRK.wrap(c.s); return s > LANE.at[1] && s < LANE.at[2] && c.d > TRK.W / 2 + .5; },
   pullIn(c) { const s = TRK.wrap(c.s), hw = TRK.W / 2; return s > LANE.at[0] && s < LANE.at[1] + 10 && (c.d > hw + .5 || (s < LANE.cut[0] && c.d > hw - 3.4 && c.steer > .12)); }, // steer right near the side road and it draws you in
-  cornerV(c, b) { const g = this.gripAt(c) * .97, far = Math.min(260, c.v * c.v / b / 2 + 12); let v = 1e9; for (let x = 0; x < far; x += 9) { const k = Math.abs(TRK.k(c.s + x)); if (k > 1e-4) v = Math.min(v, Math.sqrt(g / k + 2 * b * x)); } return v; }, // fastest speed that still makes the next corner, braking at b
+  cornerV(c, b) { const g = this.gripAt(c) * .97 * (c.me && RD.slide && !c.drift ? RD.slide : 1), far = Math.min(260, c.v * c.v / b / 2 + 12); let v = 1e9; for (let x = 0; x < far; x += 9) { const k = Math.abs(TRK.k(c.s + x)); if (k > 1e-4) v = Math.min(v, Math.sqrt(g / k + 2 * b * x)); } return v; }, // fastest speed that still makes the next corner, braking at b
   behindCar(c) { let v = 1e9; for (const o of this.cars) { if (o === c || o.wreck || o.air || o.opp || (o.me && (c.cop || c.nem)) || Math.abs(o.d - c.d) > (o.wid + c.wid) / 2 - .1) continue; const g = this.gap(o, c) - (o.len + c.len) / 2; if (g > -1 && g < 150) v = Math.min(v, Math.sqrt(o.v * o.v + 24 * Math.max(0, g - 2)) + (g > 5 ? 2 : 0)); } return v; }, // fastest speed that will not run into the car in front
   leapNear(c, d, far) { return RAMPS.find(r => { const x = lapGap(r.s, c.s); return r.leap && x > -r.len - 4 && x < far && Math.abs(d - r.d) < r.w / 2 + 1.4; }); },
-  tooFast(P) { if (P.air || P.onr || P.rkt > 0 || this.inLane(P) || this.leapNear(P, P.d, 280)) return false; return P.v > this.cornerV(P, 11) * 1.05; }, // automatic gas eases off by itself before tight corners
+  tight(c) { if (!ROAD || !RD.slide || c.air || c.v < 26) return 0; const k = TRK.k(c.s + c.v * .28), q = TRK.k(c.s); const m = Math.abs(k) > Math.abs(q) ? k : q; return Math.abs(m) > 1 / 150 ? -Math.sign(m) : 0; }, // in, or just before, a tight corner: 1 = right, -1 = left
+  slideShow(c, k, dt) {
+    if (c.me && c.drift) { const lim = TRK.W / 2 - c.wid / 2 - .3, q = Math.sign(c.d); if (Math.abs(c.d) > lim - 2.4 && c.psi * q > 0 && !openEdge(c.s, q) && !this.pullIn(c)) c.psi = damp(c.psi, 0, 9, dt); } // near the wall a slide brushes along it instead of slamming in // the look of a powerslide: the car hangs sideways and throws up smoke, stones and sparks
+    if (!c.me) { const t = !c.civ && !c.wreck && this.tight(c); c.slide = damp(c.slide || 0, t ? t * clamp(.28 + Math.abs(k) * c.v * .3, .3, .65) : 0, 5, dt); } const w = Math.abs(c.slide || 0); if (w < .2 || c.air || c.v < 20) return; const n = this.near(c); if (n < .5 || Math.random() > (c.me ? .9 : .35)) return;
+    const out = -Math.sign(c.slide), p = this.sp0 = this.sp0 || new THREE.Vector3(), q = this.sp1 = this.sp1 || new THREE.Vector3(), rough = RD.dust || RD.wild; TRK.pos(c.s - c.len * .36, c.d + out * (.5 + w * 2.2) + (Math.random() - .5) * 1.3, .25, p); TRK.pos(c.s - c.len * .36, c.d + out * (7 + w * 2.2), .25, q).sub(p); q.multiplyScalar(w * 1.3).addScaledVector(c.vel, .35); const tone = RD.dust ? [.34, .25, .15] : RD.wild ? [.42, .38, .33] : [.62, .62, .64];
+    this.fx.p(0, p, { x: q.x, y: 1.4 + Math.random(), z: q.z }, 1.1, .7, 3.6 + w * 2.4, tone, .34); if (rough && Math.random() < .6) this.fx.p(0, p, { x: q.x * 1.5 + (Math.random() - .5) * 4, y: 3 + Math.random() * 5, z: q.z * 1.5 + (Math.random() - .5) * 4 }, .8, .16, .1, [.2, .17, .14], 1, 18);
+    const lim = TRK.W / 2 - c.wid / 2 - .5; if (c.me && c.d * out > lim - .7) { c.brink = (c.brink || 0) + dt; this.fx.sparks(p, c.vel, 3, 7); this.shake = Math.max(this.shake, .3); }
+  },
+  tooFast(P) { if (P.air || P.onr || P.rkt > 0 || this.inLane(P) || this.leapNear(P, P.d, 280)) return false; return P.v > this.cornerV(P, 11) * (this.keys.gas ? 1 : .93); }, // the car eases off by itself before tight corners; W pushes harder, and a drift (more grip) lets it go faster still
   dodge(c, t) { const hw = TRK.W / 2; if (c.d < -14 || t < -14) return t; const r = c.haul ? null : this.leapNear(c, clamp(t, -hw, hw), 130); if (r) t = r.d + (r.d < 0 ? 1 : -1) * (r.w / 2 + c.wid / 2 + .8);
     if (!c.civ && !c.haul) { // go round slow traffic early, on whichever side has room
       let b = null, bg = 1e9; for (const o of this.cars) if (o.civ && !o.opp && !o.wreck) { const g = this.gap(o, c); if (g > -o.len / 2 - 3 && g < 26 + Math.max(0, c.v - o.v) * 2.8 && g < bg && Math.min(Math.abs(o.d - t), Math.abs(o.d - c.d)) < (o.wid + c.wid) / 2 + .5) { b = o; bg = g; } }
@@ -123,9 +131,10 @@ Object.assign(Game, {
     const L = c.lift, was = L?.at && (this.pw = this.pw || new THREE.Vector3()).copy(c.wpos); roadBase.place.call(this, c, dt); if (!L?.at) return; const G = c.G; G.position.copy(L.at); G.up.set(0, 1, 0); G.lookAt(this.v[3].copy(L.at).add(L.dir)); G.translateY(.7); G.rotateZ(L.tr); G.translateY(-.7); if (dt > 0) { c.vel.copy(L.at).sub(was).divideScalar(dt); if (c.vel.length() > 200) c.vel.set(0, 0, 0); } c.wpos.copy(L.at);
   },
   view(dt) { // in a big jump the camera follows the car through the air instead of along the road
-    roadBase.view.call(this, dt); const L = this.P.lift; if (!L?.at || this.P.out) return; const C = this.camera, k = L.fall ? 1 : smooth(0, .1, L.k) * smooth(1, .88, L.k), a = this.v[0].copy(L.at).addScaledVector(L.dir, -9.5), b = this.v[1].copy(L.at).addScaledVector(L.dir, 9); a.y += 3.4; b.y += .4; if (L.fall) { a.copy(TRK.pos(this.P.s, 0, 3.2)); b.copy(L.at); } C.position.lerp(a, k); const q = C.quaternion.clone(); C.up.set(0, 1, 0); C.lookAt(b); C.quaternion.slerpQuaternions(q, C.quaternion.clone(), k);
+    roadBase.view.call(this, dt); { const P = this.P; if (RD.slide && !P.out && !this.orbit && !this.keys.back && this.cam !== 1) { const w = P.swing = damp(P.swing || 0, P.drift ? P.slide || 0 : 0, 3.2, dt), C = this.camera; if (Math.abs(w) > .01) { C.translateX(-w * 2.6); C.translateY(-Math.abs(w) * .45); C.rotateY(-w * .17); C.rotateZ(-w * .11); } } } // the camera swings out and leans with a powerslide
+    const L = this.P.lift; if (!L?.at || this.P.out) return; const C = this.camera, k = L.fall ? 1 : smooth(0, .1, L.k) * smooth(1, .88, L.k), a = this.v[0].copy(L.at).addScaledVector(L.dir, -9.5), b = this.v[1].copy(L.at).addScaledVector(L.dir, 9); a.y += 3.4; b.y += .4; if (L.fall) { a.copy(TRK.pos(this.P.s, 0, 3.2)); b.copy(L.at); } C.position.lerp(a, k); const q = C.quaternion.clone(); C.up.set(0, 1, 0); C.lookAt(b); C.quaternion.slerpQuaternions(q, C.quaternion.clone(), k);
   },
-  land(c) { const r = c.from, n = Math.abs(Math.round(c.tr / TAU)), hp = c.hp; roadBase.land.call(this, c); if (c.me && r?.jump && n && c.hp === hp) { const b = c.bun = c.bun?.lap === c.lap ? c.bun : { lap: c.lap, L: new Set() }; b.L.add(r); if (b.L.size > 1) this.secret('bunny'); } },
+  land(c) { const r = c.from, n = Math.abs(Math.round(c.tr / TAU)), hp = c.hp; roadBase.land.call(this, c); if (c.me && TRACK === 'dirt' && r?.jump && n && c.hp === hp) { const b = c.bun = c.bun?.lap === c.lap ? c.bun : { lap: c.lap, L: new Set() }; b.L.add(r); if (b.L.size > 1) this.secret('bunny'); } },
 
   // ---- things that break ----
   propMesh(k, w) {
@@ -140,14 +149,14 @@ Object.assign(Game, {
     if (q.k === 'vault') { this.robbed = 1; if (this.stars) this.secret('inside'); this.offender = c; this.calm = 0; this.heat = Math.max(this.heat + 2, 4); this.copT = 1; setTimeout(() => { if (this.state === 'race') UI.msg('The alarm is ringing. Win with the police on your tail!', 1); }, 2100); }
   },
   roadSigns(sign) {
-    const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; sign(LANE.at[0] - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['SHORT CUT', '170 MPH'], dirt: ['BARN JUMP', '145 MPH'], pass: ['CLIFF', '135 MPH OR ELSE'] }[TRACK]; sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
+    const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; sign(LANE.at[0] - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['SHORT CUT', '170 MPH'], dirt: ['BARN JUMP', '145 MPH'], pass: ['CLIFF', '155 MPH OR ELSE'] }[TRACK]; sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
     if (RD.wrong) { sign(400, -5.5, 12, ['NO U-TURNS', 'WE MEAN IT'], '#0b5a3c', '#ffffff', 6.6); sign(3540, 4, 14, ['REST STOP', 'NEXT RIGHT'], '#0b5a3c', '#ffffff', 6.8); }
   },
   roadCombo(id, P, at, near) { // what these places do to a special
     const road = at === 'road' || at === 'line'; if (id === 'shock' && RD.wrong && P.d < -14) { for (const o of this.cars) if (o.opp && !o.wreck && Math.abs(this.gap(o, P)) < 450) { o.air = 1; o.vh = 14 + Math.random() * 8; o.lane = o.d = clamp(o.d, -36, -18); o.pace = 12; } this.secret('parting'); }
     if (id === 'shock' && TRACK === 'pass' && road) { this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && this.gap(o, P) > 0 && this.gap(o, P) < 420).forEach((o, i) => this.slides.push({ t: .7 + i * .35, o, by: P })); Snd.noise(120, 40, 3.4, 1.3); this.shake = 1.1; this.secret('landslide'); }
     if (id === 'twister' && TRACK === 'dirt' && road) { const q = this.fields[this.fields.length - 1]; if (q?.k === 'twister') q.t += 5; this.secret('raiser'); }
-    if (id === 'wings' && TRACK === 'pass') { const s = TRK.wrap(P.s); if (s > 1250 && s < 1720) this.secret('glide'); }
+    if (id === 'wings' && TRACK === 'pass') { const s = TRK.wrap(P.s); if (s > 700 && s < 1400) this.secret('glide'); }
   },
 
   // ---- once per race and once per step ----

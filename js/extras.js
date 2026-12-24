@@ -37,11 +37,11 @@ const FEATS = [
   { id: 'grain', name: 'Against the grain', how: 'On the highway, drive a whole mile on the wrong side without a break.', pay: 30000 },
   { id: 'heist', name: 'Clean getaway', how: 'In the city, rob the bank and then win the race with the police still after you.', pay: 40000 },
   { id: 'barn', name: 'Over the barn', how: 'On the dirt road, take the wooden ramp at 145 mph and clear the barn.', pay: 25000 },
-  { id: 'faith', name: 'Leap of faith', how: 'On the Himalayan pass, drive off the cliff at 135 mph and land two roads below.', pay: 40000 },
+  { id: 'faith', name: 'Leap of faith', how: 'On the Himalayan pass, drive off the cliff at 155 mph and land two roads below.', pay: 40000 },
 ];
 const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' }, gate: { need: 45, h: 1.5, pay: 400, back: 1e9, label: 'Road opened', soft: 1 }, hay: { need: 30, h: 1.7, pay: 200, back: 1e9, label: 'Hay bale', soft: 1 }, rock: { need: 60, h: 2.4, pay: 600, back: 1e9, label: 'Rock smashed' }, hydrant: { need: 20, h: 1, pay: 300, back: 1e9, label: 'Fire hydrant', soft: 1 } };
 // ramp colours on the open roads: [odd strips, even strips]
-const RAMPTONE = { stone: [{ color: 0x9a978e, rough: .9 }, { color: 0xc6c3ba, rough: .9 }], steel: [{ color: 0x4a5058, rough: .5, metal: .4 }, { color: 0xffc400, rough: .5, glow: .3 }], wood: [{ color: 0x7a5630, rough: .9 }, { color: 0x9a7444, rough: .9 }], dirt: [{ color: 0x6b4a2c, rough: 1 }, { color: 0x74512f, rough: 1 }] };
+const RAMPTONE = { stone: [{ color: 0x9a978e, rough: .9 }, { color: 0xc6c3ba, rough: .9 }], steel: [{ color: 0x4a5058, rough: .5, metal: .4 }, { color: 0xffc400, rough: .5, glow: .3 }], wood: [{ color: 0x7a5630, rough: .9 }, { color: 0x9a7444, rough: .9 }], rock: [{ color: 0x6e645a, rough: 1 }, { color: 0x7c7166, rough: 1 }], dirt: [{ color: 0x6b4a2c, rough: 1 }, { color: 0x74512f, rough: 1 }] };
 const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
 const LEGEND_PAY = 250000, GOLD = 0xffb000;
 const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.LEN) * TRK.LEN; };
@@ -73,10 +73,10 @@ Object.assign(Game, {
 
   // ---- drifting: more grip and a tighter turn while sliding, then a kick of speed on the way out ----
   drifting(c, dt, inp, off) {
-    const turn = Math.abs(inp.steer) > .3, ok = inp.drift && c.v > 28 && !off; if (ok && turn) c.driftHold = .4; else c.driftHold = Math.max(0, (c.driftHold || 0) - dt); // short gaps are fine, so you can tap to steer the slide
-    const on = ok && c.driftHold > 0; if (on) { if (!c.drift) { c.drift = 1; c.driftT = c.driftL = 0; } c.driftL += dt; if (c.driftL > 5) this.feat('marathon'); if (turn) c.driftWay = Math.sign(inp.steer); const ice = this.icy() && c.d < -50; if (ice) { c.iceT = (c.iceT || 0) + dt; if (c.iceT > 4) this.feat('ice'); } if (ice || Math.abs(TRK.k(c.s)) > .0012) c.driftT += dt; }
-    else if (c.drift) { c.drift = 0; const t = c.driftT; if (c.iceT > 1) this.award('stunt', `Ice drift ${c.iceT.toFixed(1)}s`, c.iceT * 600); c.iceT = 0; if (t > .7 && !off) { c.kick = Math.min(1.6, t * .5); c.nitro = Math.min(1, c.nitro + Math.min(.2, t * .05)); Snd.play('nitro'); this.award('stunt', `Drift ${t.toFixed(1)}s`, Math.min(5, t) * 120); } }
-    c.slide = damp(c.slide || 0, c.drift ? c.driftWay * .42 : 0, c.drift ? 5 : 7, dt);
+    const turn = Math.abs(inp.steer) > .3, tight = ROAD ? this.tight(c) : 0, auto = tight && (c.drift || inp.steer * tight > .3), ok = (inp.drift || auto) && c.v > 28 && !off; if (ok && (turn || auto)) c.driftHold = .4; else c.driftHold = Math.max(0, (c.driftHold || 0) - dt); // short gaps are fine, so you can tap to steer the slide
+    const on = ok && c.driftHold > 0; if (on) { if (!c.drift) { c.drift = 1; c.driftT = c.driftL = c.driftOwn = c.brink = 0; } if (inp.drift || !auto) c.driftOwn = 1; if (c.driftOwn) c.driftL += dt; if (c.driftL > 5) this.feat('marathon'); if (tight) c.driftWay = tight; else if (turn) c.driftWay = Math.sign(inp.steer); const ice = this.icy() && c.d < -50; if (ice) { c.iceT = (c.iceT || 0) + dt; if (c.iceT > 4) this.feat('ice'); } if (ice || Math.abs(TRK.k(c.s)) > .0012) c.driftT += dt; }
+    else if (c.drift) { c.drift = 0; const t = c.driftT; if (c.iceT > 1) this.award('stunt', `Ice drift ${c.iceT.toFixed(1)}s`, c.iceT * 600); c.iceT = 0; if (t > .7 && !off) { c.kick = Math.min(1.6, t * .5); c.nitro = Math.min(1, c.nitro + Math.min(.2, t * .05)); Snd.play('nitro'); if (c.brink > .35) this.award('stunt', 'Slid along the edge', 500); else if (c.driftOwn) this.award('stunt', `Drift ${t.toFixed(1)}s`, Math.min(5, t) * 120); } }
+    c.slide = damp(c.slide || 0, c.drift ? c.driftWay * (tight ? clamp(.34 + Math.abs(TRK.k(c.s)) * c.v * .34, .4, .8) : .42) : 0, c.drift ? 5 : 7, dt);
   },
 
   // ---- ground, ramps and flight ----
