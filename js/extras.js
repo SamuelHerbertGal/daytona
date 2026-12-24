@@ -44,7 +44,7 @@ const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass sma
 const RAMPTONE = { stone: [{ color: 0x9a978e, rough: .9 }, { color: 0xc6c3ba, rough: .9 }], steel: [{ color: 0x4a5058, rough: .5, metal: .4 }, { color: 0xffc400, rough: .5, glow: .3 }], wood: [{ color: 0x7a5630, rough: .9 }, { color: 0x9a7444, rough: .9 }], rock: [{ color: 0x6e645a, rough: 1 }, { color: 0x7c7166, rough: 1 }], dirt: [{ color: 0x6b4a2c, rough: 1 }, { color: 0x74512f, rough: 1 }] };
 const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
 const LEGEND_PAY = 250000, GOLD = 0xffb000;
-const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.LEN) * TRK.LEN; };
+const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.MOD) * TRK.MOD; };
 
 Object.assign(Game, {
   // ---- money ----
@@ -316,7 +316,7 @@ Object.assign(Game, {
     this.buildBars(put); this.buildBarrels(); if (TRACK === 'oval') for (let i = 0; i < 8; i++) add(3520 + i * 125, ROOF.d + (i % 3 - 1) * 4, ROOF.y + .5);
     this.buildWeather();
   },
-  moveCrate(q) { q.s = Math.random() * TRK.LEN; q.d = [-7.5, -3, 3, 7][Math.random() * 4 | 0]; },
+  moveCrate(q) { q.s = TRK.long ? Math.min(TRK.LEN - 300, Math.max(0, this.P?.s || 0) + 500 + Math.random() * 1500) : Math.random() * TRK.LEN; q.d = [-7.5, -3, 3, 7][Math.random() * 4 | 0]; },
   crateStep(dt) { // figure-8: the next package turns up on the road ahead, a while after you take one or drive past it
     if (TRACK === 'oval') return; const q = this.picks.find(p => p.k === 'crate'), on = this.players.filter(p => !p.out); if (!q || !on.length) return;
     if (q.m.visible) { if (on.every(p => { const g = lapGap(p.s, q.s); return g > 40 && g < 400; })) { q.m.visible = false; q.t = 1e9; q.wait = 12; } return; }
@@ -366,7 +366,7 @@ Object.assign(Game, {
   // ---- saving a race part-way ----
   snap() {
     if (!this.P || this.P.out || !['race', 'grid'].includes(this.state)) return null; if (this.players.length > 1) return null; /* two-player races are not saved part-way */ const K = ['id', 'me', 'num', 'paint', 'name', 'st', 'skill', 's', 'v', 'lap', 'hp', 'hpMax', 'nitro', 'kills', 'gun', 'fin', 'place', 'bounty', 'wrecks', 'sp', 'jug', 'rkt', 'slow', 'sp2', 'nem', 'heavy', 'hits'];
-    return { v: 1, tod: Save.opt.playing || 'day', time: this.time, led: this.led, earned: this.earned, lakes: this.lakes, tips: this.tips, truckLap: this.truckLap, wi: this.P.wi || 0, arms: this.P.arms.map(a => [a.id, a.left]), place: this.rank ? this.rank.indexOf(this.P) : 9, track: TRACK, ...this.snapMore?.(), cars: this.cars.filter(c => !c.npc).map(c => { const o = {}; for (const k of K) if (c[k] !== undefined) o[k] = c[k]; o.d = clamp(c.d, -9, 7); if (c.wreck) o.hp = c.hpMax * .75; return o; }) };
+    return { v: 1, tod: Save.opt.playing || 'day', time: this.time, led: this.led, earned: this.earned, lakes: this.lakes, tips: this.tips, truckLap: this.truckLap, wi: this.P.wi || 0, arms: this.P.arms.map(a => [a.id, a.left]), place: this.rank ? this.rank.indexOf(this.P) : 9, track: TRACK, long: TRK.long, ...this.snapMore?.(), cars: this.cars.filter(c => !c.npc).map(c => { const o = {}; for (const k of K) if (c[k] !== undefined) o[k] = c[k]; o.d = clamp(c.d, -9, 7); if (c.wreck) o.hp = c.hpMax * .75; return o; }) };
   },
   autosave() { const s = this.snap(); if (s) { Save.race = s; save(); } },
 });

@@ -35,6 +35,8 @@ const TRK = TRACK === 'eight' ? eightTrack() : ROAD ? roadTrack() : (() => {
   return { laps: 4, par: 192, LEN, W, APRON, wrap, pos, basis, k: s => at(K, s), bank: s => at(BK, s), head: s => at(HD, s), t1, t2, triL, chute, X, Z, N };
 })();
 
+TRK.MOD ??= TRK.LEN; TRK.LAP ??= TRK.LEN; TRK.END ??= TRK.LEN * TRK.laps; // MOD: distances repeat after this much road. LAP: one lap, or one stage of a long course. END: the finish
+
 // Lap position folded so both sides of the start line read the same (0 = start line, 2000 = middle of the back stretch)
 const foldS = s => { const m = TRK.wrap(s); return Math.min(m, TRK.LEN - m); };
 const LAKE = TRACK !== 'oval' ? { inside: () => false } : (() => { // infield lake; its shape is shared by the 3D model and the splash check
@@ -42,7 +44,7 @@ const LAKE = TRACK !== 'oval' ? { inside: () => false } : (() => { // infield la
   return { x: c.x, z: c.z, r, inside: (x, z) => { const p = (x - c.x) / 330, q = (c.z - z) / 92; return Math.hypot(p, q) < r(Math.atan2(q, p)); } };
 })();
 // Pit lane: runs behind the pit wall, with a curved road in and out
-const PIT = TRACK !== 'oval' ? { half: -1, end: -1, wall: -99, c: () => -48, on: () => false } : { half: 430, end: 620, wall: -TRK.W / 2 - 31.6, c: s => lerp(-13, -48, smooth(620, 430, foldS(s))), on(s, d, w = 6.5) { const m = foldS(s); return m < 430 ? d < -41 && d > -66.5 : m < 620 && Math.abs(d - this.c(s)) < w; } };
+const PIT = TRACK !== 'oval' ? { half: -1e9, end: -1e9, wall: -99, c: () => -48, on: () => false } : { half: 430, end: 620, wall: -TRK.W / 2 - 31.6, c: s => lerp(-13, -48, smooth(620, 430, foldS(s))), on(s, d, w = 6.5) { const m = foldS(s); return m < 430 ? d < -41 && d > -66.5 : m < 620 && Math.abs(d - this.c(s)) < w; } };
 // Dirt road off the back stretch that jumps the corner of the lake
 const DIRT = TRACK !== 'oval' ? { s0: 1e9, s3: -1, b: 1e9, d: () => 0, on: () => false } : { s0: 1470, s1: 1880, s2: 2190, s3: 2560, d: s => { s = TRK.wrap(s); return lerp(-12.5, -71, smooth(1470, 1880, s) * smooth(2560, 2190, s)); }, on(s, d, w = 6.8) { s = TRK.wrap(s); return s > 1470 && s < 2560 && Math.abs(d - this.d(s)) < w; } };
 if (TRACK === 'oval') { const v = new THREE.Vector3(); let a = 0, b = 0; for (let s = 1700; s < 2400; s++) { TRK.pos(s, DIRT.d(s), 0, v); if (LAKE.inside(v.x, v.z)) { a = a || s; b = s; } } DIRT.a = a; DIRT.b = b; } // where the road meets the water
@@ -77,9 +79,9 @@ function bakeSky(ren, T) {
   const rt = new THREE.WebGLRenderTarget(4096, 2048, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
   rt.texture.mapping = THREE.EquirectangularReflectionMapping; rt.texture.wrapS = THREE.RepeatWrapping;
   const v = a => ({ value: new THREE.Vector3(...a) }), m = new THREE.ShaderMaterial({
-    depthTest: false, uniforms: { n: { value: noiseTex() }, sun: { value: new THREE.Vector3(...T.sun).normalize() }, top: v(T.top), hor: v(T.hor), glow: v(T.glow), cl: v(T.cloud), sh: v(T.shade), cov: { value: T.cover }, night: { value: T === TIMES.night ? 1 : 0 } },
+    depthTest: false, uniforms: { n: { value: noiseTex() }, sun: { value: new THREE.Vector3(...T.sun).normalize() }, top: v(T.top), hor: v(T.hor), glow: v(T.glow), cl: v(T.cloud), sh: v(T.shade), cov: { value: T.cover }, night: { value: T === TIMES.night ? 1 : 0 }, haze: { value: TRACK === 'pass' ? 1 : 0 } },
     vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `varying vec2 u;uniform sampler2D n;uniform vec3 sun,top,hor,glow,cl,sh;uniform float cov,night;
+    fragmentShader: `varying vec2 u;uniform sampler2D n;uniform vec3 sun,top,hor,glow,cl,sh;uniform float cov,night,haze;
       float bl(vec2 p){return 1.-abs(textureLod(n,p,0.).r*2.-1.);}
       float f(vec2 p){return textureLod(n,p*.8,0.).b*.5+bl(p*1.7+.3)*.27+bl(p*4.3+.7)*.14+bl(p*11.)*.09;}
       void main(){float th=(u.y-.5)*3.14159265,ph=(u.x-.5)*6.2831853;vec3 d=vec3(cos(th)*cos(ph),sin(th),cos(th)*sin(ph));
@@ -92,7 +94,7 @@ function bakeSky(ren, T) {
         float wisp=smoothstep(.45,.85,textureLod(n,p*vec2(.5,2.6)+.37,0.).r)*.22;c=mix(c,cl,wisp*smoothstep(.05,.3,d.y)*(1.-night));
         c=mix(c,k,dn*smoothstep(.012,.12,d.y)*.96);
         if(night>.5){float st=step(.9985,fract(sin(dot(floor(u*vec2(2600.,1300.)),vec2(12.9,78.2)))*43758.5));c+=st*.6*(1.-dn)*y;}}
-      if(d.y<0.){vec3 g=mix(vec3(.13,.15,.10),vec3(.17,.17,.18),smoothstep(-.1,-.35,d.y))*(night>.5?.35:1.)*mix(vec3(1.),hor,.45);c=mix(hor*.75,g,smoothstep(0.,-.045,d.y));}
+      if(d.y<0.){vec3 g=mix(vec3(.13,.15,.10),vec3(.17,.17,.18),smoothstep(-.1,-.35,d.y))*(night>.5?.35:1.)*mix(vec3(1.),hor,.45);c=mix(hor*.75,g,smoothstep(0.,-.045,d.y));c=mix(c,hor*mix(.92,.55,smoothstep(0.,-.5,d.y)),haze);}
       gl_FragColor=vec4(c,1.);}`,
   });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; const s = new THREE.Scene(); s.add(q);

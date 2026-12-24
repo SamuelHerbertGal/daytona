@@ -62,7 +62,7 @@ const SECRETS = [
   ['flyby', 'Low flyer', 15000, 'The line on the road only counts tyres. Prove it wrong.', 'Cross the start and finish line in midair.'],
   ['slide', 'Slide home', 8000, 'Cross the line in style, sideways.', 'Cross the start and finish line while drifting.'],
   ['drive', 'Drive-through', 25000, 'The finish line is wider than you think.', 'Finish the race in the pit lane.'],
-  ['comeback', 'Comeback kid', 30000, 'Last can be first, if last waits long enough.', 'Win after starting the last lap in eighth or worse.'],
+  ['comeback', 'Comeback kid', 30000, 'Last can be first, if last waits long enough.', 'Win after starting the last lap, or the last stage, in eighth or worse.'],
   ['gunship', 'Gunship', 25000, 'The blimp has no guns. You might.', 'Wreck a rival with a weapon while riding the blimp.'],
   ['skeet', 'Skeet shooting', 12000, 'Usually the shooter stays on the ground.', 'Wreck a rival with a weapon while you are in midair.'],
   ['pitkill', 'Drive-by service', 12000, 'The pit crew looks away for one second.', 'Wreck a rival with a weapon while you are in the pit lane.'],
@@ -96,10 +96,11 @@ const SECRETS = [
   ['raiser', 'Barn raiser', 20000, 'Farms and tornadoes have never got along.', 'Send the pocket tornado on the dirt road.'],
   // Himalayan pass
   ['landslide', 'Landslide', 25000, 'Mountains do not like loud noises.', 'Use the shockwave on the Himalayan pass. Rocks come down on everyone ahead.'],
-  ['summit', 'Summit photo', 10000, 'You climbed all the way up. Stop and look.', 'Stop for three seconds by the white shrine at the top of the pass.'],
+  ['summit', 'Summit photo', 10000, 'The best view on the mountain is right at the start. Nobody ever stops for it.', 'Stop for three seconds by the white shrine, just after the start of the pass.'],
   ['edge', 'Living on the edge', 12000, 'In places there is no edge, just air. That is not a reason to stay away.', 'On the pass, drive for a second and a half with your wheels right on the open edge.'],
   ['glide', 'Paraglider', 20000, 'Tourists pay a lot of money to jump off that mountain.', 'Open the glider wings near the top of the pass.'],
 ].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 2, hint, how }));
+const atLine = s => TRK.long ? Math.min(Math.abs(s), Math.abs(s - TRK.LEN)) : Math.abs(lapGap(s, 0)); // how far to the start or finish line
 const secretCount = () => SECRETS.filter(q => Save.secrets[q.id]).length;
 const MILES = [
   { n: 8, name: 'Lucky start', text: 'Start every race already holding a random special' },
@@ -136,7 +137,7 @@ Object.assign(Game, {
   onLake(P) { if (P.d > -50 || TRACK !== 'oval') return false; const p = TRK.pos(P.s, P.d, 0, this.gv = this.gv || new THREE.Vector3()); return LAKE.inside(p.x, p.z); },
   where(P) {
     if (P.space) return 'space'; if (P.heli) return 'heli'; if (P.ride) return 'blimp'; if (P.roof) return 'roof'; if (P.lift) return 'air'; if (P.onr?.haul) return 'truck'; if (P.skims) return 'water'; if (this.onLake(P) && P.h < 14) return this.icy() && !P.air ? 'ice' : 'water';
-    if (P.inPit) return 'pit'; if (P.air && P.h > .8) return 'air'; if (Math.abs(lapGap(P.s, 0)) < 60) return 'line'; return 'road';
+    if (P.inPit) return 'pit'; if (P.air && P.h > .8) return 'air'; if (atLine(P.s) < 60) return 'line'; return 'road';
   },
 
   // ---- pockets ----
@@ -257,7 +258,7 @@ Object.assign(Game, {
       if (P.meteor && P.air) for (let i = 0; i < 4; i++) { const p = P.wpos.clone(); p.y += P.h + 1; p.x += (Math.random() - .5) * 3; p.z += (Math.random() - .5) * 3; this.fx.p(1, p, { x: P.vel.x * .8, y: 6, z: P.vel.z * .8 }, .5, 2.4, .6, i % 2 ? [4, 1.4, .2] : [4, 2.6, .5], .9); }
       if (P.id === 'ufo' && Math.random() < .6) this.fx.p(1, P.wpos.clone().setY(P.wpos.y + P.h + .3), { x: P.vel.x * .92, y: -1, z: P.vel.z * .92 }, .2, 1.2, .3, [.4, 3, 1.8], .5);
       const lap = Math.floor(P.s / TRK.LEN), was = P.lapS; P.lapS = lap; if (was != null && lap > was && lap > 0) { if (P.onr?.haul) this.secret('valet'); if (P.air && P.h > 1) this.secret('flyby'); if (P.drift) this.secret('slide'); }
-      const slow = P.v < 11.2 && !P.out && this.time > 5 && !P.air; P.slowT = slow ? (P.slowT || 0) + dt : 0; if (P.slowT > 6) { P.slowT = -1e3; this.secret('sunday'); } P.lineT = P.v < 2 && Math.abs(lapGap(P.s, 0)) < 9 && this.time > 5 ? (P.lineT || 0) + dt : 0; if (P.lineT > 3) { P.lineT = -1e3; this.secret('parked'); }
+      const slow = P.v < 11.2 && !P.out && this.time > 5 && !P.air; P.slowT = slow ? (P.slowT || 0) + dt : 0; if (P.slowT > 6) { P.slowT = -1e3; this.secret('sunday'); } P.lineT = P.v < 2 && atLine(P.s) < 9 && this.time > 5 ? (P.lineT || 0) + dt : 0; if (P.lineT > 3) { P.lineT = -1e3; this.secret('parked'); }
       P.rallyT = P.drift && DIRT.on(P.s, P.d) && P.d < -18 ? (P.rallyT || 0) + dt : 0; if (P.rallyT > 1.5) { P.rallyT = -1e3; this.secret('rally'); }
       for (const q of this.fields) if (q.k === 'hole' && !q.used && q.by === P && Math.abs(lapGap(P.s, q.s)) < 5 && Math.abs(P.d - q.d) < 5 && P.h < 6) { q.used = 1; this.flash = 1; this.shake = 1; P.s += 400; P.inv = 1.2; P.v = Math.max(P.v, 90); this.camPos = null; Snd.tone(900, 40, .9, .8, 'sine'); this.secret('worm'); }
       if (this.play && !P.sp && !P.out) { this.playT = (this.playT || 0) + dt; if (this.playT > 1.2) { this.playT = 0; P.sp = Save.opt.playSp && this.crateIds().includes(Save.opt.playSp) ? Save.opt.playSp : 'rocket'; } }

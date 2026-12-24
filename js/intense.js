@@ -92,6 +92,7 @@ Object.assign(Game, {
 });
 
 // ---- cheat codes: type one anywhere in the menu ----
+if (['highway', 'pass'].includes(Save.race?.track) && !Save.race.long) Save.race = null; // a race saved when these two roads were still loops
 const CODES = { OPENROAD: ['highway'], BIGCITY: ['city'], MUDPIE: ['dirt'], EVEREST: ['pass'], ALLROADS: ROADLIST.map(r => r.id) };
 let typed = ''; const tryCode = t => { const k = Object.keys(CODES).find(k => t.endsWith(k)); if (!k) return false; typed = ''; Save.roads = { ...Save.roads }; for (const r of CODES[k]) Save.roads[r] = 1; Save.opt.track = CODES[k][0]; save(); UI.tab = 'race'; UI.render(); UI.toast(CODES[k].length > 1 ? 'All four roads are open!' : `New road open: ${TRACKS[CODES[k][0]]}`); Snd.start(); Snd.play('go'); return true; };
 addEventListener('keydown', e => { if (Game.state === 'menu' && e.key?.length === 1) { typed = (typed + e.key.toUpperCase()).slice(-12); tryCode(typed); } });

@@ -16,14 +16,14 @@ Object.assign(Game, {
   limits(c, lim) {
     const s = TRK.wrap(c.s), hw = TRK.W / 2, e = hw - lim; let inn = -lim, out = lim;
     if (RD.wrong) { const gap = inGap(s), over = c.d < -14; if (over || gap) inn = RD.wrong[0] + e; if (over && !gap) out = RD.wrong[1] - e; }
-    if (c.d > -14 && inPitZone(s)) { const m = laneC(s), w = LANE.w / 2, [a, b] = LANE.cut; if (s < a || s > b) out = m + w - e; else if (c.d > (hw + m - w) / 2 + .2) { inn = m - w + e; out = m + w - e; } }
+    if (c.d > -14 && inPitZone(s)) { const m = laneC(s), w = LANE.w / 2, [a, b] = LANE.cut, z = pitS(s); if (z < a || z > b) out = m + w - e; else if (c.d > (hw + m - w) / 2 + .2) { inn = m - w + e; out = m + w - e; } }
     if (inSpur(s) && c.d > -14) out = RD.spur.c + RD.spur.w / 2 - e;
     if (c.me && RD.open) for (const q of [1, -1]) if (openEdge(s, q) && c.d * q > lim - .1) { if (c.d * q > hw + .5) { this.tumble(c, q); return [-99, 99]; } if (q > 0) out = 99; else inn = -99; }
     return [inn, out];
   },
   sideAim(c) { const s = TRK.wrap(c.s), hw = TRK.W / 2; if (c.d < hw - .8) return 0; if (inPitZone(s)) { const h = c.v * .25; return clamp((laneC(s + h + 1) - laneC(s + h - 1)) / 2 + (laneC(s) - c.d) * .02, -.4, .4); } return inSpur(s) ? clamp((RD.spur.c - c.d) * .012, -.1, .1) : 0; },
-  inLane(c) { const s = TRK.wrap(c.s); return s > LANE.at[1] && s < LANE.at[2] && c.d > TRK.W / 2 + .5; },
-  pullIn(c) { const s = TRK.wrap(c.s), hw = TRK.W / 2; return s > LANE.at[0] && s < LANE.at[1] + 10 && (c.d > hw + .5 || (s < LANE.cut[0] && c.d > hw - 3.4 && c.steer > .12)); }, // steer right near the side road and it draws you in
+  inLane(c) { const s = pitS(TRK.wrap(c.s)); return s > LANE.at[1] && s < LANE.at[2] && c.d > TRK.W / 2 + .5; },
+  pullIn(c) { const s = pitS(TRK.wrap(c.s)), hw = TRK.W / 2; return s > LANE.at[0] && s < LANE.at[1] + 10 && (c.d > hw + .5 || (s < LANE.cut[0] && c.d > hw - 3.4 && c.steer > .12)); }, // steer right near the side road and it draws you in
   cornerV(c, b) { const g = this.gripAt(c) * .97 * (c.me && RD.slide && !c.drift ? RD.slide : 1), far = Math.min(260, c.v * c.v / b / 2 + 12); let v = 1e9; for (let x = 0; x < far; x += 9) { const k = Math.abs(TRK.k(c.s + x)); if (k > 1e-4) v = Math.min(v, Math.sqrt(g / k + 2 * b * x)); } return v; }, // fastest speed that still makes the next corner, braking at b
   behindCar(c) { let v = 1e9; for (const o of this.cars) { if (o === c || o.wreck || o.air || o.opp || (o.me && (c.cop || c.nem)) || Math.abs(o.d - c.d) > (o.wid + c.wid) / 2 - .1) continue; const g = this.gap(o, c) - (o.len + c.len) / 2; if (g > -1 && g < 150) v = Math.min(v, Math.sqrt(o.v * o.v + 24 * Math.max(0, g - 2)) + (g > 5 ? 2 : 0)); } return v; }, // fastest speed that will not run into the car in front
   leapNear(c, d, far) { return RAMPS.find(r => { const x = lapGap(r.s, c.s); return r.leap && x > -r.len - 4 && x < far && Math.abs(d - r.d) < r.w / 2 + 1.4; }); },
@@ -72,13 +72,13 @@ Object.assign(Game, {
   },
   dropCar(c) { if (!c.civ) return roadBase.dropCar.call(this, c); this.scene.remove(c.G); c.body.rotation.set(0, 0, 0); c.body.position.set(0, 0, 0); this.pool[c.kind].push(c.core); },
   addTraffic(P, opp) {
-    const F = FLOW, K = F.kinds; let r = Math.random() * K.reduce((a, q) => a + q[1], 0), k = K[0]; for (const q of K) { r -= q[1]; if (r < 0) { k = q; break; } } const s = P.s + F.near + Math.random() * (F.far - F.near), L = opp ? AGAINST : LANES, d = L[Math.random() * L.length | 0];
+    const F = FLOW, K = F.kinds; let r = Math.random() * K.reduce((a, q) => a + q[1], 0), k = K[0]; for (const q of K) { r -= q[1]; if (r < 0) { k = q; break; } } const s = P.s + F.near + Math.random() * (F.far - F.near), L = opp ? AGAINST : LANES, d = L[Math.random() * L.length | 0]; if (TRK.long && s > TRK.LEN + (opp ? POST - 60 : -150)) return;
     let beside = 0; for (const o of this.cars) { const g = Math.abs(lapGap(o.s, s)); if (o.civ) { if (!!o.opp !== !!opp) continue; if (g < 55 && Math.abs(o.d - d) < 2) return; if (g < 32) beside++; } else if (g < 75 || (o.haul && g < 160)) return; } if (beside >= Math.max(1, L.length - 2)) return; // there is always a way through
     if (!opp && this.leapNear({ s }, d, 160)) return; this.civ(k[0], s, d, k[2] * (.92 + Math.random() * .16), opp);
   },
   trafficStep(dt) {
     this.trT = (this.trT || 0) - dt; const on = this.players.filter(p => !p.out); if (!on.length) return;
-    for (const c of this.cars) if (c.civ && !c.wreck && on.every(p => { const g = this.gap(c, p); return g < -130 || g > FLOW.far + 250; })) c.gone = 1;
+    for (const c of this.cars) if (c.civ && !c.wreck && (on.every(p => { const g = this.gap(c, p); return g < -130 || g > FLOW.far + 250; }) || (TRK.long && (c.s < 20 - PRE || c.s > TRK.LEN + POST - 60)))) c.gone = 1;
     if (this.trT < 0) { this.trT = .3; const P = on[Math.random() * on.length | 0]; for (const opp of [0, 1]) { const most = opp ? FLOW.opp : FLOW.own, n = this.cars.filter(c => c.civ && !!c.opp === !!opp && !c.gone && this.gap(c, P) > -20 && this.gap(c, P) < FLOW.far + 100).length; if (n < most) this.addTraffic(P, opp); } }
     on.forEach((P, i) => { const key = 'g' + i; for (const o of this.cars) { if (!o.civ || o.wreck) continue; const g = this.gap(o, P), was = o[key]; o[key] = g; if (P.wreck || P.lift) continue;
       if (o.opp && was > 0 && g <= 0 && g > -12 && P.h < 1.5 && P.d < -14 && Math.abs(o.d - P.d) - (o.wid + P.wid) / 2 < 1.5) this.as(P, () => { this.award('pass', 'Near miss', 500); Snd.noise(900, 200, .35, .5, 'bandpass'); P.miss = (P.miss || []).filter(t => this.time - t < 6); P.miss.push(this.time); if (P.miss.length >= 3) this.secret('needle'); });
@@ -112,7 +112,7 @@ Object.assign(Game, {
   // ---- the big jumps ----
   terrain(c, dt) { const r = c.onr; roadBase.terrain.call(this, c, dt); if (r?.leap && c.me && c.air && c.from === r && !c.airT && !c.wreck) this.leap(c, r); },
   leap(c, r) {
-    const miss = c.v < r.leap.need, p = leapPath(r, miss); c.lift = { r, p, miss, base: Math.floor(c.s / TRK.LEN) * TRK.LEN, k: 0, tr: 0, v: miss ? Math.max(32, c.v * .8) : Math.max(c.v, 52), at: p.at(0), dir: new THREE.Vector3() }; c.air = 0; c.from = null; c.h = 3; c.vh = 0; c.drift = 0; c.psi = 0; this.shake = .5; Snd.play('nitro'); if (!miss) { Snd.noise(300, 1500, 1.6, .6, 'bandpass'); this.big(r.leap.name + '!'); }
+    const miss = c.v < r.leap.need, p = leapPath(r, miss); c.lift = { r, p, miss, base: TRK.long ? 0 : Math.floor(c.s / TRK.LEN) * TRK.LEN, k: 0, tr: 0, v: miss ? Math.max(32, c.v * .8) : Math.max(c.v, 52), at: p.at(0), dir: new THREE.Vector3() }; c.air = 0; c.from = null; c.h = 3; c.vh = 0; c.drift = 0; c.psi = 0; this.shake = .5; Snd.play('nitro'); if (!miss) { Snd.noise(300, 1500, 1.6, .6, 'bandpass'); this.big(r.leap.name + '!'); }
   },
   liftStep(c, dt, inp) {
     const L = c.lift; if (!L.at) return roadBase.liftStep.call(this, c, dt); L.t = (L.t || 0) + dt;
@@ -122,7 +122,7 @@ Object.assign(Game, {
     c.lift = null; c.h = c.vh = 0; c.s = L.base + p.s1; c.d = p.d1; const q = L.r.leap, rolls = Math.abs(Math.round(L.tr / TAU)), off = Math.abs(L.tr - Math.round(L.tr / TAU) * TAU); this.shake = 1; Snd.play('crash', .7); this.fx.sparks(L.at, c.vel, 26, 10); for (let i = 0; i < 14; i++) this.fx.smoke(L.at, { x: c.vel.x * .4 + (Math.random() - .5) * 9, y: 0, z: c.vel.z * .4 + (Math.random() - .5) * 9 }, 1.4, .5, .35);
     if (L.miss) { UI.msg(q.short, 1); if (q.lose.die) this.hurt(c, 9999, null, 1); else { c.v *= .5; this.hurt(c, Math.min(35, c.hp - 1), null, 1); } return; }
     c.v = Math.min(c.v, this.cornerV(c, 10)); c.inv = .8; if (off > 1.1) { UI.msg('Bad landing!'); c.v *= .7; this.hurt(c, 30, null, 1); return; }
-    const n = this.leaps = (this.leaps || 0) + 1; this.award('stunt', q.name, q.pay * (n > 1 ? .25 : 1)); if (rolls) this.award('stunt', rolls > 1 ? `${rolls} barrel rolls` : 'Barrel roll', 800 * rolls * rolls); if (n === 1) this.giveSpecial(); if (FEATS.some(f => f.id === q.id)) this.feat(q.id); else this.secret(q.id, 1);
+    const n = this.leaps = (this.leaps || 0) + 1, again = this.leapt.has(q); this.leapt.add(q); this.award('stunt', q.name, q.pay * (again ? .25 : 1)); if (rolls) this.award('stunt', rolls > 1 ? `${rolls} barrel rolls` : 'Barrel roll', 800 * rolls * rolls); if (n === 1) this.giveSpecial(); if (FEATS.some(f => f.id === q.id)) this.feat(q.id); else if (q.id) this.secret(q.id, 1);
   },
   tumble(c, q) { // over an edge with no guard stones
     if (c.lift || c.air) return; const h = TRK.head(c.s), go = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)).multiplyScalar(c.v * .7).add(new THREE.Vector3(Math.sin(h), 0, Math.cos(h)).multiplyScalar(q * 9)); c.lift = { fall: q, at: TRK.pos(c.s, c.d, 0, new THREE.Vector3()), go, vy: 2, tr: 0, dir: go.clone().normalize() }; c.h = 3; c.drift = 0; this.chainT = 0; UI.msg('Over the edge!', 1); Snd.noise(900, 120, 1.6, .7);
@@ -149,18 +149,18 @@ Object.assign(Game, {
     if (q.k === 'vault') { this.robbed = 1; if (this.stars) this.secret('inside'); this.offender = c; this.calm = 0; this.heat = Math.max(this.heat + 2, 4); this.copT = 1; setTimeout(() => { if (this.state === 'race') UI.msg('The alarm is ringing. Win with the police on your tail!', 1); }, 2100); }
   },
   roadSigns(sign) {
-    const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; sign(LANE.at[0] - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['SHORT CUT', '170 MPH'], dirt: ['BARN JUMP', '145 MPH'], pass: ['CLIFF', '155 MPH OR ELSE'] }[TRACK]; sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
-    if (RD.wrong) { sign(400, -5.5, 12, ['NO U-TURNS', 'WE MEAN IT'], '#0b5a3c', '#ffffff', 6.6); sign(3540, 4, 14, ['REST STOP', 'NEXT RIGHT'], '#0b5a3c', '#ffffff', 6.8); }
+    const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; for (const o of RD.twin ? [0, RD.twin] : [0]) sign(LANE.at[0] + o - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['SHORT CUT', '170 MPH'], dirt: ['BARN JUMP', '145 MPH'], pass: ['CLIFF', '155 MPH OR ELSE'] }[TRACK]; for (const r of RD.ramps) if (r.leap) sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
+    if (RD.wrong) { sign(400, -5.5, 12, ['NO U-TURNS', 'WE MEAN IT'], '#0b5a3c', '#ffffff', 6.6); for (const o of [0, RD.twin]) sign(LANE.at[0] + o - 260, 4, 14, ['REST STOP', 'NEXT RIGHT'], '#0b5a3c', '#ffffff', 6.8); }
   },
   roadCombo(id, P, at, near) { // what these places do to a special
     const road = at === 'road' || at === 'line'; if (id === 'shock' && RD.wrong && P.d < -14) { for (const o of this.cars) if (o.opp && !o.wreck && Math.abs(this.gap(o, P)) < 450) { o.air = 1; o.vh = 14 + Math.random() * 8; o.lane = o.d = clamp(o.d, -36, -18); o.pace = 12; } this.secret('parting'); }
     if (id === 'shock' && TRACK === 'pass' && road) { this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && this.gap(o, P) > 0 && this.gap(o, P) < 420).forEach((o, i) => this.slides.push({ t: .7 + i * .35, o, by: P })); Snd.noise(120, 40, 3.4, 1.3); this.shake = 1.1; this.secret('landslide'); }
     if (id === 'twister' && TRACK === 'dirt' && road) { const q = this.fields[this.fields.length - 1]; if (q?.k === 'twister') q.t += 5; this.secret('raiser'); }
-    if (id === 'wings' && TRACK === 'pass') { const s = TRK.wrap(P.s); if (s > 700 && s < 1400) this.secret('glide'); }
+    if (id === 'wings' && TRACK === 'pass') { const s = TRK.wrap(P.s); if (s < 2500) this.secret('glide'); }
   },
 
   // ---- once per race and once per step ----
-  raceReady(old) { roadBase.raceReady.call(this, old); this.jets = []; this.slides = []; this.hay = this.robbed = this.leaps = 0; this.tipped = {}; this.trT = 0; for (const c of this.players) { c.lift = c.hook = null; c.miss = []; } for (const [k] of FLOW.kinds) if (HEAVY[k]) { const p = (this.pool = this.pool || {})[k] = this.pool[k] || []; if (!p.length) p.push(this.rig(k)); } },
+  raceReady(old) { roadBase.raceReady.call(this, old); this.jets = []; this.slides = []; this.hay = this.robbed = this.leaps = 0; this.tipped = {}; this.leapt = new Set(); this.trT = 0; for (const c of this.players) { c.lift = c.hook = null; c.miss = []; } for (const [k] of FLOW.kinds) if (HEAVY[k]) { const p = (this.pool = this.pool || {})[k] = this.pool[k] || []; if (!p.length) p.push(this.rig(k)); } },
   intenseStep(dt) {
     roadBase.intenseStep.call(this, dt); this.trafficStep(dt);
     for (const q of this.slides) { q.t -= dt; if (q.t > 0 || q.done) continue; q.done = 1; const p = q.o.wpos.clone(); for (let i = 0; i < 3; i++) this.fx.smoke(p, { x: q.o.vel.x * .5, y: 3, z: q.o.vel.z * .5 }, 3, .4, .6, 1.6); this.fx.boom(p.clone().setY(p.y + 1), q.o.vel, .8); this.hurt(q.o, 9999, q.by, 0, 'rock'); } this.slides = this.slides.filter(q => !q.done);
@@ -174,7 +174,7 @@ Object.assign(Game, {
       }
       if (RD.top) { P.topT = P.v < 2 && s > RD.top[0] && s < RD.top[1] ? (P.topT || 0) + dt : 0; if (P.topT > 3) { P.topT = -1e3; this.flash = 1; this.secret('summit'); } P.edgeT = !P.air && !P.lift && [1, -1].some(q => openEdge(s, q) && P.d * q > hw - 1.5) ? (P.edgeT || 0) + dt : 0; if (P.edgeT > 1.5) { P.edgeT = -1e3; this.secret('edge'); } }
       if (RD.dust) { P.mudT = P.drift && this.T.wet ? (P.mudT || 0) + dt : 0; if (P.mudT > 3) { P.mudT = -1e3; this.secret('mud'); } }
-      const tip = (k, at, len, t) => { const x = lapGap(P.s, at); if (!this.tipped[k] && x > 0 && x < len) { this.tipped[k] = 1; UI.msg(t); } }, r = RD.ramps[0], L = r.leap; if (P.lap < 2 && !(Save.secrets[L.id] || Save.feats[L.id])) tip('j', r.s - 330, 60, { highway: 'That closed road on the right looks fast', city: 'Steel ramp on the left. How fast can you hit it?', dirt: 'There is a jump on the right, by the barn', pass: 'Is that a ramp at the edge of the cliff?' }[TRACK]); if (P.hp < P.hpMax * .55) tip('p' + P.lap, LANE.at[0] - 260, 80, 'Pit stop ahead on the right');
+      const tip = (k, at, len, t) => { const x = lapGap(P.s, at); if (!this.tipped[k] && x > 0 && x < len) { this.tipped[k] = 1; UI.msg(t); } }, r = RD.ramps[0], L = r.leap; if (P.lap < 2 && !(Save.secrets[L.id] || Save.feats[L.id])) tip('j', r.s - 330, 60, { highway: 'That closed road on the right looks fast', city: 'Steel ramp on the left. How fast can you hit it?', dirt: 'There is a jump on the right, by the barn', pass: 'Is that a ramp at the edge of the cliff?' }[TRACK]); if (P.hp < P.hpMax * .55) for (const o of RD.twin ? [0, RD.twin] : [0]) tip('p' + P.lap + o, LANE.at[0] + o - 260, 80, 'Pit stop ahead on the right');
     });
   },
 });
