@@ -44,7 +44,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 Object.assign(window, { THREE, RoundedBoxGeometry, BufferGeometryUtils, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass });
 const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.append(s); });
-for (const f of [...(TRACK === 'eight' ? ['eight'] : ROAD ? ['roads'] : []), 'track', 'fx', 'game', 'extras', 'ramps', 'unlocks', 'secrets', 'ui', 'intense', ...(ROAD ? ['roadplay'] : []), 'skills', 'offroad', 'room', 'sky', 'scenery']) await load(`js/${f}.js`);
+for (const f of [...(TRACK === 'eight' ? ['eight'] : ROAD ? ['roads'] : []), 'track', 'fx', 'game', 'extras', 'ramps', 'unlocks', 'secrets', 'ui', 'intense', ...(ROAD ? ['roadplay'] : []), 'skills', 'offroad', 'room', 'sky', 'scenery', 'roofs']) await load(`js/${f}.js`);
 await Promise.race([Promise.all(['900 40px "Saira Condensed"', 'italic 900 40px "Saira Condensed"', 'italic 800 40px "Saira Condensed"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
 await new Promise(r => setTimeout(r, 30));
 window.start?.();

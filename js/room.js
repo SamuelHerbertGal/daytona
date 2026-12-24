@@ -52,7 +52,7 @@ Object.assign(Game, {
       const s = c.s + x, w = TRK.wrap(s); TRK.pos(s, 0, 0, V); const D = Math.hypot(V.x - from.x, V.z - from.z), gain = x - D; if (gain < 45 || D < 70 || D > v * (c.flock ? 8 : 6) || (best && gain <= best.gain)) continue;
       const T = D * 1.16 / v, up = G => (V.y - from.y) / T + G * T / 2; if (up(9) > LIFT || T < .9 || T > (c.flock ? 9 : wing ? 7 : 5.4)) continue; // too far for this jump
       const turn = q => Math.atan2(Math.sin(q), Math.cos(q)), chord = Math.atan2(-(V.z - from.z), V.x - from.x), side = turn(a0 - chord), in_ = turn(TRK.head(s) - chord); if (Math.abs(side) > 1 || (q && side * q < -.07) || (aim !== null && Math.abs(turn(aim - chord)) > .15) || Math.abs(in_) > 1.2) continue;
-      if (inPitZone(w) || inPitZone(w + 60) || [0, 30, 60].some(q => Math.abs(TRK.k(s + q)) > 1 / 75) || RAMPS.some(r => { const g = lapGap(r.s, s); return g > -r.len - 30 && g < 70; })) continue;
+      if (skyPit(w) || skyPit(w + 60) || [0, 30, 60].some(q => Math.abs(TRK.k(s + q)) > 1 / 75) || RAMPS.some(r => { const g = lapGap(r.s, s); return g > -r.len - 30 && g < 70; })) continue;
       let p; if (steep.some(G => up(G) < LIFT + (G - 9) * 2 && this.clearWay(p = this.arc(from, a0, V.clone(), TRK.head(s), D, T, up(G), G)))) best = { gain, side, p: Object.assign(p, { s0: c.s, s1: s, d1: 0 }), D };
     } return best;
   },
@@ -71,7 +71,7 @@ Object.assign(Game, {
     const q = Math.abs(c.airIn) > .45 && Math.abs(c.tr) < .5 ? Math.sign(c.airIn) : 0; c.inT = q && q === c.inQ ? (c.inT || 0) + dt : 0; c.inQ = q; c.lookT = (c.lookT || 0) - dt; const lined = !c.hands && c.airT < .5, steer = c.inT >= .22; if (c.lookT > 0 || (!steer && !lined && Save.told.cut > 2)) return false; c.lookT = .08; let B = steer ? this.shortcut(c, q) : lined ? this.shortcut(c, 0, c.aim0) : null; const go = !!B; if (!B && !steer && !(Save.told.cut > 2)) B = this.shortcut(c); if (!B) return false;
     if (!go) { if (!(c.cutTip > this.time)) { c.cutTip = this.time + 25; Save.told.cut = (Save.told.cut || 0) + 1; UI.msg('Steer into the bend to cut the corner'); } return false; }
     this.makeRoom(c, B.p.s1, B.D * 1.16 / c.v);
-    c.lift = { r: { s: c.s, d: c.d, leap: { s: B.p.s1, name: 'Cut the corner', pay: Math.min(2000, Math.round(B.gain * 5 / 50) * 50) } }, p: B.p, miss: false, base: 0, k: 0, tr: c.tr, v: c.v, at: B.p.at(0), dir: new THREE.Vector3(), cut: 1, held: q, way: q }; c.air = 0; c.from = null; c.vh = 0; c.wing = 0; c.inT = 0; c.breeze = 0; c.drift = 0; c.over = 0; if (steer) Save.told.cut = 3; Snd.noise(300, 1500, 1.5, .45, 'bandpass'); return true;
+    c.lift = { r: { s: c.s, d: c.d, leap: { s: B.p.s1, name: 'Cut the corner', pay: Math.min(2000, Math.round(B.gain * 5 / 50) * 50) } }, p: B.p, miss: false, base: 0, k: 0, tr: c.tr, v: c.v, at: B.p.at(0), dir: new THREE.Vector3(), cut: 1, held: q, way: q }; c.air = 0; c.from = null; c.vh = 0; c.inT = 0; c.breeze = 0; c.drift = 0; c.over = 0; if (steer) Save.told.cut = 3; Snd.noise(300, 1500, 1.5, .45, 'bandpass'); return true;
   },
   backOut(c, dt, inp) { // changed your mind early on: let go, then steer back to the road you left, and the flight follows it again
     const L = c.lift, q = inp.hold || inp.roll || Math.abs(inp.steer) < .45 ? 0 : Math.sign(inp.steer); if (L.held && q !== L.held) L.held = 0; if (!q) L.back = 0; if (!q || L.held || L.k > .4) return false;

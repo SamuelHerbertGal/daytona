@@ -87,6 +87,11 @@ const SECRETS = [
   ['wall', 'Off the wall', 20000, 'The fence is just a road standing on its side.', 'At 130 mph, hold Shift and steer into the outside fence, on the speedway or in the figure-8 turns. Stay up for two and a half seconds. Steer away to jump off.'],
   ['donut', 'Donut shop', 8000, 'Going nowhere, very fast, three times.', 'Almost stopped, hold S and Shift together and steer. Spin round three times. Let go and you shoot off.'],
   ['ridge', 'Ridge runner', 25000, 'Wind that hits a mountain has only one way to go.', 'On the Himalayan pass, fly out over an open edge with your glider wings open. The wind holds you up.'],
+  // Anywhere
+  ['crowd', 'Crowd pleaser', 15000, 'They came for a race. Give them a show.', 'Fire the fireworks launcher near the start or finish line with no car in your sights.'],
+  ['livewire', 'Live wire', 15000, 'Water and electricity. You know this one.', 'In a thunderstorm, shoot the Tesla coil at a puddle on the road, and let a rival drive through it.'],
+  ['blackice', 'Black ice', 15000, 'A puddle is only ice that has not been told yet.', 'In a thunderstorm, shoot the freeze ray at a puddle on the road, and let a rival drive over it.'],
+  ['seats', 'Best seats', 25000, 'The figure-8 has very good stands. They have very good roofs.', 'In the figure-8, land on the roof of a grandstand. Hook, wings or helicopter will do it.'],
   // While drifting
   ['driveby', 'Side window', 20000, 'In a slide, your headlights point somewhere new. So does whatever is on your roof.', 'Wreck a rival with a gun while drifting. Guns follow the nose of the car, and reach anybody right beside you.'],
   ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Hit two rivals or police cars with the tail of your car in one drift.'],
@@ -114,11 +119,16 @@ const SECRETS = [
   ['cheese', 'Say cheese', 10000, 'The yellow box beside the highway likes to take pictures. Give it a blurry one.', 'Pass the speed camera on the highway at 220 mph.'],
   ['mill', 'Blade runner', 25000, 'A big fan, and a bigger wind. Something has to give.', 'On the highway, send the pocket tornado past one of the wind turbines beside the road. A blade comes off and chases your rivals.'],
   ['surge2', 'Power surge', 20000, 'It makes electricity all day. What if you gave it some back?', 'On the highway, shoot the Tesla coil at a wind turbine beside the road with a rival close to it.'],
+  ['hobo', 'All aboard', 30000, 'Something long and heavy keeps you company in the desert.', 'On the highway, in the desert, take the sand ramp on the right and steer right in the air. Land on the roof of the freight train.'],
+  ['paparazzi', 'No photos', 12000, 'That yellow box has seen enough.', 'On the highway, shoot the speed camera with a gun.'],
+  ['popcorn', 'Popcorn', 20000, 'Corn, and a great deal of heat.', 'Fire a missile, fireworks or a grenade near a grain silo with no car in your sights, on the highway or the dirt road.'],
   // City streets
   ['blackout', 'Lights out', 20000, 'The whole city hangs on one wire.', 'In the city, shoot the Tesla coil at a traffic light.'],
   ['rink', 'Skating rink', 20000, 'Water on the road is a nuisance. Colder water is a trap.', 'In the city, knock over a fire hydrant, then shoot the freeze ray at the water. Rivals slip on the ice.'],
   ['swing', 'Swinger', 25000, 'A hook and a rope. In the air, look for something solid to hang from.', 'Fire the grapple hook in midair at a traffic light, a wind turbine or a stone arch over the pass.'],
   ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, take the unfinished car park ramp after the start line at 170 mph. You fly over the block.'],
+  ['parkour', 'Parkour', 25000, 'The shops are full. The roofs above them are empty.', 'In the city, land on the roofs beside the road. Take the scaffolding ramp on the left and steer left in the air, or get there by hook, wings or helicopter.'],
+  ['redlight', 'Red means stop', 12000, 'Everybody obeys traffic lights. Who is in charge of the lights?', 'In the city, shoot a traffic light with a gun while rivals are driving towards it.'],
   ['geyser', 'Geyser', 12000, 'Firefighters keep a lot of water under the street. It wants to get out.', 'Knock over a fire hydrant in the city, then drive over the water on a later lap.'],
   ['chase', 'Slow-speed chase', 15000, 'The police are very fast. Time does not have to be.', 'Use the time warp while the police are after you.'],
   ['inside', 'Inside job', 30000, 'The best time to rob a bank is when every police car is already busy with you.', 'Break the bank vault in the city while the police are after you.'],
@@ -129,6 +139,7 @@ const SECRETS = [
   ['raiser', 'Barn raiser', 20000, 'Farms and tornadoes have never got along.', 'Send the pocket tornado on the dirt road.'],
   ['smoke', 'Smoke screen', 15000, 'Hay burns. Drivers behind you like to see where they are going.', 'On the dirt road, set a hay bale on fire with a missile, fireworks or a grenade, and let a rival drive into the smoke.'],
   // Himalayan pass
+  ['gallery', 'Upstairs', 20000, 'That roof keeps the snow off the road. Nobody said it was not a road.', 'On the Himalayan pass, drive up the bank of snow before the concrete gallery and land on top of it.'],
   ['quarry', 'Quarry', 20000, 'That rock face looks loose. Somebody should not shoot at it.', 'On the Himalayan pass, fire a missile or fireworks with no car in your sights. It hits the rock face, and rocks fall on the cars ahead.'],
   ['landslide', 'Landslide', 25000, 'Mountains do not like loud noises.', 'Use the shockwave on the Himalayan pass. Rocks come down on everyone ahead.'],
   ['summit', 'Summit photo', 10000, 'The best view on the mountain is right at the start. Nobody ever stops for it.', 'Stop for three seconds by the white shrine, just after the start of the pass.'],

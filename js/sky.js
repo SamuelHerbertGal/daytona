@@ -2,7 +2,7 @@
 const skyBase = {}; for (const k of ['drifting', 'gravity', 'weatherStep', 'setWeather', 'launch', 'spaceStep', 'place', 'view', 'raceReady']) skyBase[k] = Game[k];
 
 // Puddles in the rain, patches of ice in the snow: always in the same places, never on a ramp or at an exit. x = how far along, y = how far across
-const skyPit = s => typeof inPitZone === 'function' && inPitZone(s);
+const skyPit = s => (typeof inPitZone === 'function' && inPitZone(s)) || (TRACK === 'pass' && s > 1990 && s < 2240); // no landing in the pits, or under the snow gallery
 const PATCHES = (() => {
   const L = [], hw = TRK.W / 2; let n = 0; for (let s = 150; s < TRK.LEN - 60; s += 170 + (n * 97) % 120) {
     n++; const l = 6 + (n * 37) % 5, w = 1.7 + (n * 13) % 4 * .22, d = ((n * 61) % 100 / 100 - .5) * 2 * (hw - 3.2);

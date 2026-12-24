@@ -17,13 +17,13 @@ Object.assign(Game, {
     if (!c.me || c.wreck) return null; const L = [], put = (k, q, s, lo, hi) => { const g = lapGap(s, c.s) * (back ? -1 : 1); if (g > lo && g < hi) L.push({ k, q, g }); };
     if (w.id === 'tesla' && !back) { for (const q of this.mills()) if (!q.k) put('mill', q, q.s, 4, 115); if (!this.dim) for (const q of SWINGS) if (q.light) put('light', q, q.s, 5, 90); }
     if (w.id === 'frost') for (const j of this.jets || []) if (!j.ice) put('jet', j, j.s, 2, 100);
-    const b = L.sort((a, b) => a.g - b.g)[0]; if (!b) return null; const t = this.target(c, back, w.range), p = this.propAhead(c, back, w.range); return (t && !t.civ && Math.abs(this.gap(t, c)) < b.g) || (p && p.g < b.g) ? null : b;
+    this.moreScenic?.(c, w, back, put); const b = L.sort((a, b) => a.g - b.g)[0]; if (!b) return null; const t = this.target(c, back, w.range), p = this.propAhead(c, back, w.range); return (t && !t.civ && Math.abs(this.gap(t, c)) < b.g) || (p && p.g < b.g) ? null : b;
   },
   behind(c, w) { return sceneBase.behind.call(this, c, w) && !this.scenic(c, w, false); },
   fire(c, w, back) {
     if (!c.me) return sceneBase.fire.call(this, c, w, back);
     if (w.id === 'hook' && !back && this.grabbing(c)) { c.fired = this.time; return; }
-    const S = this.scenic(c, w, back); if (S) { c.fired = this.time; c.firedBack = back; const m = this.muzzle(c); if (S.k === 'mill') this.surge(c, S.q, m); else if (S.k === 'light') this.blackout(c, S.q, m); else this.rink(c, S.q, m); return; }
+    const S = this.scenic(c, w, back); if (S) { c.fired = this.time; c.firedBack = back; const m = this.muzzle(c); if (S.k === 'mill') this.surge(c, S.q, m); else if (S.k === 'light') this.blackout(c, S.q, m); else if (S.k === 'jet') this.rink(c, S.q, m); else this[S.k](c, S.q, m); return; }
     const cliff = TRACK === 'pass' && !back && !c.air && ['missile', 'fireworks'].includes(w.id) && !(this.quakeT > this.time) && !this.target(c, false, w.range) && !this.propAhead(c, false, w.range) ? this.crag(c) : null, n = this.shots.length; sceneBase.fire.call(this, c, w, back);
     if (cliff && this.shots.length > n) { const s = this.shots[this.shots.length - 1]; s.crag = cliff; this.quakeT = this.time + 6; }
   },
@@ -100,7 +100,7 @@ Object.assign(Game, {
     const V = this.gv = this.gv || new THREE.Vector3(), tall = (s, q) => { TRK.pos(s, q * (TRK.W / 2 + 6), 0, V); return TRK.ground(V.x, V.z) - V.y; }, w = Math.abs(c.psi) > .05 ? Math.sign(c.psi) : 0; for (let x = 100; x < 260; x += 8) for (const q of w ? [w, -w] : [1, -1]) if (c.s + x < TRK.LEN - 60 && tall(c.s + x, q) > 5 && tall(c.s + x + 6, q) > 4) return { s: c.s + x, q, h: 6.5 }; return null;
   },
   updShots(dt) {
-    for (const s of this.shots) if (s.crag) { const k = s.crag, g = k.s - s.s; k.y = k.y ?? s.h; k.y = damp(k.y, k.h, 3, dt); s.h = k.y; s.d = damp(s.d, k.q * (TRK.W / 2 + 1.6), g < 60 ? 6 : 2.5, dt); s.life = Math.max(s.life, .2); if (g < Math.abs(s.v) * dt + 1) { s.life = 0; k.go = 1; } }
+    for (const s of this.shots) if (s.crag) { const k = s.crag, g = k.s - s.s; k.y = k.y ?? s.h; k.y = damp(k.y, k.h, 3, dt); s.h = k.y; s.d = damp(s.d, k.d ?? k.q * (TRK.W / 2 + 1.6), g < 60 ? 6 : 2.5, dt); if (s.vh) s.vh = 0; s.life = Math.max(s.life, .2); if (g < Math.abs(s.v) * dt + 1) { s.life = 0; k.go = 1; } }
     const L = this.shots.filter(s => s.crag?.go); sceneBase.updShots.call(this, dt); for (const s of L) this.rockfall(s.c, s.crag);
   },
   rock(p, v, r, floor, far) { if (!this.stoneG) { const e = new THREE.IcosahedronGeometry(1, 1), a = e.attributes.position; for (let i = 0; i < a.count; i++) { const q = 1 + .2 * Math.sin(a.getX(i) * 5 + a.getZ(i) * 3); a.setXYZ(i, a.getX(i) * q, a.getY(i) * q * .8, a.getZ(i) * q); } e.computeVertexNormals(); this.stoneG = e; this.stoneMt = new THREE.MeshStandardMaterial({ color: 0x7d7268, roughness: .95, flatShading: true }); } const m = new THREE.Mesh(this.stoneG, this.stoneMt); m.castShadow = true; m.scale.setScalar(r); m.position.copy(p); this.scene.add(m); const q = { m, v, r, floor, t: far || 5, a: Math.random() * 3 }; this.stones.push(q); return q; },
@@ -134,11 +134,11 @@ Object.assign(Game, {
     if (Q.k === 'swing') { // down, under and up again, like a rope swing
       const g = lapGap(Q.q.s, c.s), low = Q.q.rotor ? 24 : Math.max(1.8, Q.q.h - 5); if (g < -1 || Q.t > Q.T || (Q.q.rotor && Q.t > 1.3)) { c.grab = null; c.noCut = 0; c.vh = Math.max(c.vh, Q.q.rotor ? 15 : 17); c.v = Math.max(c.v, Math.min(c.v + 13, 125)); c.from = null; Snd.noise(400, 1600, .7, .5, 'bandpass'); this.award('stunt', Q.q.rotor ? 'Turbine sling' : TRACK === 'pass' ? 'Rock arch swing' : 'Traffic light swing', 1500); this.secret('swing'); }
       else c.vh = Math.max(c.h < 1.6 ? 1 : -30, damp(c.vh, clamp((low - c.h) * (Q.q.rotor ? 2 : 3), -13, 19), Q.q.rotor ? 5 : 7, dt));
-    } else if (Q.k === 'ball') { c.d = damp(c.d, Q.q.d, 3.2, dt); if (c.hopI !== Q.q.i || Q.t > Q.T + .5) c.grab = null; } else if (Q.t > Q.T) c.grab = null;
+    } else if (Q.k === 'ball') { c.d = damp(c.d, Q.q.d, 3.2, dt); if (c.hopI !== Q.q.i || Q.t > Q.T + .5) c.grab = null; } else if (Q.k === 'roof') { c.d = damp(c.d, Q.to, 2.6, dt); if (Q.t > Q.T) c.grab = null; } else if (Q.t > Q.T) c.grab = null;
     return sceneBase.fly.call(this, c, dt, inp, ...r);
   },
   grabRope(c) { // the cable
-    const Q = c.grab; if (!Q) return; if (!c.air || c.wreck || c.lift || c.ride) { c.grab = null; return; } const a = this.muzzle(c), p = Q.k === 'swing' ? Q.q.rotor ? this.v[2].set(0, -24, 0).add(this.hubOf(Q.q)) : TRK.pos(Q.q.s, 0, Q.q.h, this.v[2]) : Q.k === 'ball' ? this.v[2].copy(Q.q.m.position).setY(Q.q.m.position.y - 4) : Q.k === 'blimp' ? this.v[2].copy(this.world.blimp.position) : this.vee ? this.v[2].copy(this.geese[0].G.position) : this.wild ? this.v[2].copy(this.wild.p) : null; if (p) this.fx.rope(a, p.clone(), .035, 3 + this.players.indexOf(c), c.vel);
+    const Q = c.grab; if (!Q) return; if (!c.air || c.wreck || c.lift || c.ride) { c.grab = null; return; } const a = this.muzzle(c), p = Q.k === 'swing' ? Q.q.rotor ? this.v[2].set(0, -24, 0).add(this.hubOf(Q.q)) : TRK.pos(Q.q.s, 0, Q.q.h, this.v[2]) : Q.k === 'ball' ? this.v[2].copy(Q.q.m.position).setY(Q.q.m.position.y - 4) : Q.k === 'roof' ? TRK.pos(Q.q.s, Q.to, Q.h, this.v[2]) : Q.k === 'blimp' ? this.v[2].copy(this.world.blimp.position) : this.vee ? this.v[2].copy(this.geese[0].G.position) : this.wild ? this.v[2].copy(this.wild.p) : null; if (p) this.fx.rope(a, p.clone(), .035, 3 + this.players.indexOf(c), c.vel);
   },
   reelIn(c, dt) { // from a big jump too
     const L = c.lift; if (!L) return sceneBase.reelIn.call(this, c, dt); c.reel -= dt; if (!L.at || L.fall || c.wreck) { c.reel = 0; return; } const b = this.v[2].copy(L.at); b.y += 6; this.fx.rope(L.at.clone().setY(L.at.y + 1.4), b.clone(), .04, 1 + this.players.indexOf(c)); if (c.reel > 0) return;
