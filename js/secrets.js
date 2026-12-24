@@ -91,7 +91,7 @@ const SECRETS = [
   ['crowd', 'Crowd pleaser', 15000, 'They came for a race. Give them a show.', 'Fire the fireworks launcher near the start or finish line with no car in your sights.'],
   ['livewire', 'Live wire', 15000, 'Water and electricity. You know this one.', 'In a thunderstorm, shoot the Tesla coil at a puddle on the road, and let a rival drive through it.'],
   ['blackice', 'Black ice', 15000, 'A puddle is only ice that has not been told yet.', 'In a thunderstorm, shoot the freeze ray at a puddle on the road, and let a rival drive over it.'],
-  ['seats', 'Best seats', 25000, 'The figure-8 has very good stands. They have very good roofs.', 'In the figure-8, land on the roof of a grandstand. Hook, wings or helicopter will do it.'],
+  ['seats', 'Best seats', 25000, 'The figure-8 has very good stands. They have very good roofs.', 'In the figure-8, land on the roof of a grandstand. Take a ramp really fast and steer at the stand, or use the hook, wings or helicopter.'],
   // While drifting
   ['driveby', 'Side window', 20000, 'In a slide, your headlights point somewhere new. So does whatever is on your roof.', 'Wreck a rival with a gun while drifting. Guns follow the nose of the car, and reach anybody right beside you.'],
   ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Hit two rivals or police cars with the tail of your car in one drift.'],
