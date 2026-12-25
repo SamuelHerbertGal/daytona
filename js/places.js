@@ -205,7 +205,7 @@ if (TRACK === 'pass') {
     Build.cliff(W, -6, 66, ter, tones, { rough: 4.6, step: 3.2 }); for (const u of [-6, 66]) Build.crag(W, u, ter, 0, tones, 5); Build.cliff(W, 56, n + 1, spur, tones, { rough: 4.2, step: 2.8 }); Build.crag(W, n + 1, () => rock(w(n) + .2, w(n) + .2, .42, .5, 0), 0, tones, 4);
     Build.track(W, 54, n - .5, 0x8a7c6a, { rut: 0x6d6152, w: u => 2.8 });
     for (let u = 1; u < 57; u += 2.9) for (let x = -8; x < 9; x += 2.9) Build.box(g, W, u + 1.4, x + .2, .012, 2.8, .03, 2.8, { color: [0xa89c8a, 0xa09482, 0xb0a492][q() * 3 | 0], rough: .95 }); for (let u = 60; u < n - 2; u += 5) for (const s of [-1, 1]) { const p = W.pos(u, s * (w(u) + .2), -.1); for (let i = 0; i < 4; i++) Build.rock(g, p.clone().setY(p.y + i * .3), .34 - i * .07, tones[i], q, .7); } Build.show(g);
-    W.landed = (c, G) => { c.hp = c.hpMax; c.nitro = 1; [523, 784, 1047, 1318].forEach((f, i) => setTimeout(() => Snd.tone(f, f * .995, 2.2, .16, 'sine'), i * 190)); };
+    W.landed = (c, G) => { G.as(c, () => G.secret('pilgrim')); c.hp = c.hpMax; c.nitro = 1; [523, 784, 1047, 1318].forEach((f, i) => setTimeout(() => Snd.tone(f, f * .995, 2.2, .16, 'sine'), i * 190)); };
   });
   { const r = RAMPS.find(r => r.s === 2885); if (r) r.aside = { W: temple, u: 8, q: 1 }; }
 }

@@ -149,6 +149,7 @@ const SECRETS = [
   ['summit', 'Summit photo', 10000, 'The best view on the mountain is right at the start. Nobody ever stops for it.', 'Stop for three seconds by the white shrine, just after the start of the pass.'],
   ['edge', 'Living on the edge', 12000, 'In places there is no edge, just air. That is not a reason to stay away.', 'On the pass, drive for a second and a half with your wheels right on the open edge.'],
   ['glide', 'Paraglider', 20000, 'Tourists pay a lot of money to jump off that mountain.', 'Open the glider wings near the top of the pass.'],
+  ['pilgrim', 'Pilgrim', 25000, 'Someone built a monastery where no road goes. They were not expecting cars.', 'On the Himalayan pass, take the rock ledge on the right after the zigzags and steer right in the air. Land in the monastery courtyard.'],
 ].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 2, hint, how }));
 const atLine = s => TRK.long ? Math.min(Math.abs(s), Math.abs(s - TRK.LEN)) : Math.abs(lapGap(s, 0)); // how far to the start or finish line
 const secretCount = () => SECRETS.filter(q => Save.secrets[q.id]).length;
