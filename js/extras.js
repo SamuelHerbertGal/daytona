@@ -10,11 +10,11 @@ const SPECIALS = [
 const KILLS = { gun: ['Shot down', 1500], blast: ['Blown up', 1500], crush: ['Crushed', 1500], ram: ['Takedown', 2500], pin: ['Wall crush', 3000], stomp: ['Stomped from above', 4000], zap: ['Electrocuted', 2500], barrel: ['Barrel bomb', 2000] };
 const EARN = { purse: 'Finishing place', time: 'Beat the target time', margin: 'Winning margin', clean: 'Never wrecked', kill: 'Wrecks and takedowns', bounty: 'Bounty', truck: 'Money truck', stunt: 'Jumps and stunts', pass: 'Overtakes', cash: 'Cash picked up', smash: 'Things smashed', weather: 'Bad weather bonus' };
 const BOUNTY = 8000, TRUCK_PAY = 10000, LAKE_PAY = [6000, 4000, 2500, 2500], PAR = TRK.par, GRAV = 20;
-const SKIP_V = 94, SONIC_V = 134.1, DECK = 31; // metres per second: 210 mph to skip on water, 300 mph for the sonic boom. DECK is the height of the blimp's back.
+const SKIP_V = 87, SONIC_V = 134.1, DECK = 31; // metres per second: 195 mph to skip on water, 300 mph for the sonic boom. DECK is the height of the blimp's back.
 const FEATS = [
   { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph. Rocket engine, nitro and a tow from another car, or a very fast car.', pay: 15000 },
-  { id: 'skip', name: 'Stone skipper', how: 'Hit the lake at 210 mph or more and skip off the water three times.', pay: 10000 },
-  { id: 'water', name: 'Walk on water', how: 'Skip 300 metres across the lake and reach dry land. Or clear both big jumps on the highway in one race.', pay: 30000 },
+  { id: 'skip', name: 'Stone skipper', how: 'Hit the lake at 195 mph or more and skip off the water three times.', pay: 10000 },
+  { id: 'water', name: 'Walk on water', how: 'Skip 120 metres across the lake and reach dry land. Or clear both big jumps on the highway in one race.', pay: 30000 },
   { id: 'blimp', name: 'Stowaway', how: 'Hit the lake jump at about 270 mph and land on the blimp. Anything over 245 can bounce up onto it. Rocket engine plus nitro will do it. Or make both cliff jumps on the Himalayan pass in one race.', pay: 40000 },
   { id: 'drop', name: 'Death from above', how: 'Drop off the blimp and land on a rival.', pay: 60000 },
   { id: 'hop', name: 'Hopscotch', how: 'Bounce off two cars without touching the ground.', pay: 25000 },
@@ -107,7 +107,7 @@ Object.assign(Game, {
     if (R?.top && c.onr?.kick && c.onr !== R && c.v > 20) { R = null; gh = 0; } // the sloping end of a barrier throws you up. Only when you crawl do you roll on along the top
     let lip = 0; if (R) { if (R.back && X > R.len && c.onr === R && c.rx <= R.len && c.v > 14) { R = null; lip = 1; } /* over the top: fly, do not roll down the far side */ c.rx = X; }
     if (c.air) { c.airT += dt; c.vh -= this.gravity(c) * dt; c.h += c.vh * dt; if (c.me) { this.hoops(c); if (this.boardBlimp(c)) return; } if (c.h <= gh && c.vh < 0) { c.h = gh; this.land(c); if (R?.top && !c.air) c.onr = R; } }
-    else if (R && !(c.onr && c.onr !== R && c.h - gh > .5)) { c.h = gh; c.vh = X > R.len && !R.back ? 0 : (c.v - (R.v || 0)) * rampUp(R, X); if (c.onr !== R) c.surf = c.surfPay = 0; c.onr = R; if (R.haul) this.onHauler(c, X, dt); }
+    else if (R && !(c.onr && c.onr !== R && c.h - gh > .5)) { c.h = gh; c.vh = X > R.len && !R.back ? 0 : Math.min(R.cap || 99, (c.v - (R.v || 0)) * rampUp(R, X)); if (c.onr !== R) c.surf = c.surfPay = 0; c.onr = R; if (R.haul) this.onHauler(c, X, dt); }
     else if (!lip && c.onr?.back && !c.onr.box && c.rx > c.onr.len) { c.onr = null; c.h = c.vh = 0; }
     else if (c.onr) { const L = c.onr.lean || 0; c.air = 1; c.airT = c.rollT = c.rollS = 0; c.tr = -Math.atan(L) * 3; c.psi -= L * .35; /* a crooked ramp throws you sideways */ c.from = c.onr; c.onr = null; c.hooped = 0; if (c.from.haul && lapGap(c.s, c.from.s) > 26) { c.vh = 15; c.v += 14; if (c.me) { UI.msg('CATAPULT!', 1); this.award('stunt', 'Catapult', 1000); } } if (c.me) { Snd.play('nitro'); this.callBlimp(c); } }
     else { c.h = 0; c.glide = Math.max(0, (c.glide || 0) - dt); if (c.me && c.d < -50 && !c.wreck) { const p = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()); if (LAKE.inside(p.x, p.z)) { if (FLOATS[c.id]) this.boating(c, dt); else if (!this.icy()) this.water(c); else if (!this.iced) { this.iced = 1; UI.msg('Ice! Hold it straight.'); } } } }
@@ -116,7 +116,7 @@ Object.assign(Game, {
   land(c) {
     c.air = 0; const hard = -c.vh; c.vh = 0; const rolls = Math.abs(Math.round(c.tr / TAU)), off = Math.abs(c.tr - Math.round(c.tr / TAU) * TAU), r = c.from, T = c.airT; c.tr = 0; c.from = null; if (!c.me) return;
     const p = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()); if (!this.icy() && !FLOATS[c.id] && c.d < -50 && LAKE.inside(p.x, p.z)) { if (c.meteor) { c.meteor = c.homing = 0; this.wave(c, 220); } this.water(c); return; }
-    if (c.meteor) this.slam(c, c.meteor); if (c.charged > 0 && c.jug > 0) { this.secret('thor'); for (const o of this.cars) if (o !== c && !o.wreck && !o.haul && Math.abs(this.gap(o, c)) < 150) { this.bolt(c.wpos, o.wpos); this.hurt(o, 999, c, 0, 'zap'); } } if (c.wing > 0 && c.dived) this.diveBomb(c); c.wing = c.dived = 0; if (c.charged > 0) this.discharge(c); const fell = c.drop; if (fell && this.T.snow) for (const o of this.cars) if (o !== c && Math.abs(this.gap(o, c)) < 50) this.freeze(o); c.drop = c.stomps = c.homing = 0; if (c.skims) { const n = Math.round(c.s - c.skim0); c.skims = 0; c.glide = 4; this.award('stunt', `Skipped ${n}m of water`, n * 12); if (n >= 300) this.feat('water'); }
+    if (c.meteor) this.slam(c, c.meteor); if (c.charged > 0 && c.jug > 0) { this.secret('thor'); for (const o of this.cars) if (o !== c && !o.wreck && !o.haul && Math.abs(this.gap(o, c)) < 150) { this.bolt(c.wpos, o.wpos); this.hurt(o, 999, c, 0, 'zap'); } } if (c.wing > 0 && c.dived) this.diveBomb(c); c.wing = c.dived = 0; if (c.charged > 0) this.discharge(c); const fell = c.drop; if (fell && this.T.snow) for (const o of this.cars) if (o !== c && Math.abs(this.gap(o, c)) < 50) this.freeze(o); c.drop = c.stomps = c.homing = 0; if (c.skims) { const n = Math.round(c.s - c.skim0); c.skims = 0; c.glide = 4; this.award('stunt', `Skipped ${n}m of water`, n * 12); if (n >= 120) this.feat('water'); }
     this.shake = Math.min(1, .3 + hard * .03); Snd.play('crash', .5); for (let i = 0; i < 10; i++) this.fx.smoke(c.wpos, { x: c.vel.x * .5 + (Math.random() - .5) * 8, y: 0, z: c.vel.z * .5 + (Math.random() - .5) * 8 }, 1, .5, .3); this.fx.sparks(c.wpos, c.vel, 14, 8);
     if (off > 1.1 && !r?.jump) { UI.msg('Bad landing!'); c.v *= .78; this.hurt(c, 24, null, 1); return; }
     if (c.peak > 30.5) this.feat('high'); if (ROAD && r?.tw) this.feat('twist'); c.peak = 0; if (off > 1.1) return; /* a small bump just settles */ if (rolls >= 3) this.feat('roll'); if (fell) this.award('stunt', 'Sky dive', 2500);
@@ -125,7 +125,7 @@ Object.assign(Game, {
   },
   // Fast enough and the car skips off the water like a stone, losing a little speed each time. Too slow and it sinks.
   water(c) {
-    if (c.v < SKIP_V) { this.splash(c); return; } if (!c.skims) { c.skims = 0; c.skim0 = c.s; } c.skims++; c.air = 1; c.airT = 0; c.tr = 0; c.onr = null; c.h = .02; c.vh = 4 + (c.v - SKIP_V) * .06; c.v *= .972; this.shake = Math.max(this.shake, .5); Snd.noise(3200, 500, .5, .7);
+    if (c.v < SKIP_V) { this.splash(c); return; } if (!c.skims) { c.skims = 0; c.skim0 = c.s; } c.skims++; c.air = 1; c.airT = 0; c.tr = 0; c.onr = null; c.h = .02; c.vh = 4.6 + (c.v - SKIP_V) * .06; c.v *= .984; this.shake = Math.max(this.shake, .5); Snd.noise(3200, 500, .5, .7);
     for (let i = 0; i < 46; i++) { const q = i % 2 ? 1 : -1; this.fx.p(0, c.wpos, { x: c.vel.x * .45 + (Math.random() - .5) * 9 + q * 5, y: 3 + Math.random() * 10, z: c.vel.z * .45 + (Math.random() - .5) * 9 + q * 5 }, .7 + Math.random() * .7, .8, 3.6, [.78, .88, .95], .7, 15, .5); }
     this.award('stunt', c.skims > 1 ? `Water skip x${c.skims}` : 'Water skip', 300 * Math.min(6, c.skims)); if (c.skims === 3) this.feat('skip'); if (this.T.wet && !(c.charged > 0)) this.charge(c, 'The storm water charged you up!');
   },

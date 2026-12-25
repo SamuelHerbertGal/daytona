@@ -38,7 +38,7 @@ if (TRACK === 'highway') { const G = RD.gaps, top = (a, b, off) => RD.ramps.push
 
 // a few more ramps, for getting up on things (see roofs.js)
 if (TRACK === 'city') RD.ramps.push({ s: 1408, d: -6.6, w: 4.8, len: 25, hgt: 5.2, look: 'scaffold', kick: 1 }, { s: 2486, d: -6.6, w: 4.6, len: 25, hgt: 5.5, bow: .08, look: 'scaffold', kick: 1 });
-if (TRACK === 'pass') RD.ramps.push({ s: 2030, d: 4.6, w: 5, len: 24, hgt: 4.8, look: 'snow', kick: 1 });
+if (TRACK === 'pass') RD.ramps.push({ s: 2030, d: 4.6, w: 5, len: 24, hgt: 4.8, look: 'snow', kick: 1, onto: 1 });
 if (TRACK === 'highway') RD.ramps.push({ s: 12080, d: 8.4, w: 5, len: 20, hgt: 3, bow: -.1, look: 'dune', kick: 1 }, { s: 12620, d: 8.2, w: 5.4, len: 23, hgt: 3.2, bow: .1, look: 'earth', kick: 1 });
 
 const PRE = 260, POST = 700; // on a long course: how much road there is before the start and after the finish
@@ -142,7 +142,7 @@ const inStreet = (s, w = 7) => !!RD.streets && RD.streets.some(x => Math.abs(lap
 // a, b = from, to. q = side. c = how far out it runs, w = half its width. barn = one you can drive through, or land on
 const TRAILS = RD.trails || [], trailIn = (s, q, m = 0) => TRAILS.find(t => t.q === q && s > t.a - m && s < t.b + m), trailK = (t, s) => smooth(t.a, t.a + 90, s) * smooth(t.b, t.b - 90, s), trailC = (t, s) => t.q * (RD.W / 2 - 5 + (t.c + 5) * trailK(t, s)), trailOut = (t, s) => RD.W / 2 + (t.c + t.w + 5) * smooth(t.a, t.a + 60, s) * smooth(t.b, t.b - 60, s);
 const BARN = { len: 34, w: 6.6, h: 6.4 };
-for (const t of TRAILS) { const at = (s, o) => [s, trailC(t, s) + o]; if (t.barn) { const e = t.barn - 62, off = -t.q * 3.6; RD.ramps.push({ s: e, d: trailC(t, e) + off, w: 4.4, len: 14, hgt: 4, look: TRACK === 'dirt' ? 'stonebank' : 'hay', trail: 1, jump: 1 }, { s: t.barn, d: trailC(t, t.barn), w: BARN.w * 2 + 1, len: .1, hgt: BARN.h, flat: BARN.len, roof: 1, trail: 1 }); for (let i = 0; i < 3; i++) RD.cash.push([...at(t.barn + 6 + i * 11, 0), BARN.h + .3]); }
+for (const t of TRAILS) { const at = (s, o) => [s, trailC(t, s) + o]; if (t.barn) { const e = t.barn - 62, off = -t.q * 3.6; RD.ramps.push({ s: e, d: trailC(t, e) + off, w: 4.4, len: 14, hgt: 4, look: TRACK === 'dirt' ? 'stonebank' : 'hay', trail: 1, jump: 1, onto: 1, cap: 12 /* however fast you come, it drops you on the roof and not behind the barn */ }, { s: t.barn, d: trailC(t, t.barn), w: BARN.w * 2 + 1, len: .1, hgt: BARN.h, flat: BARN.len, roof: 1, trail: 1 }); for (let i = 0; i < 3; i++) RD.cash.push([...at(t.barn + 6 + i * 11, 0), BARN.h + .3]); }
   else for (let i = 0; i < 3; i++) RD.cash.push(at(t.a + 110 + i * 16, 0)); const e = t.b - 104; RD.ramps.push({ s: e, d: trailC(t, e), w: 7, len: 15, hgt: 2.3, ...{ highway: t.a > 9e3 ? { look: 'redrock', lean: -.1 } : { look: t.a > 3e3 ? 'bank' : 'earth' }, dirt: { look: t.a > 2e3 ? 'bank' : 'logs', back: t.a > 2e3 ? 8 : 0 } }[TRACK], trail: 1, jump: 1 }); } // and a jump that lands you back beside the road
 // Himalayas: a few things at the side of the road. They are added late so the crests of the road stay where they are
 if (TRACK === 'pass') RD.ramps.push({ s: 572, d: -5.6, w: 5, len: 15, hgt: 1.9, lean: -.12, look: 'ledge', kick: 1 }, { s: 3484, d: 5, w: 5.4, len: 13, hgt: 1.7, lean: .1, look: 'scree', kick: 1 }, { s: 8010, d: -5, w: 5.4, len: 13, hgt: 1.8, look: 'logs', kick: 1 });

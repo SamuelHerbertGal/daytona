@@ -26,7 +26,7 @@ Object.assign(Game, {
     if (RISE && c.me && !c.homing && !c.wreck && !this.auto) {
       const at = TRK.wrap(c.s), lim = TRK.W / 2 - c.wid / 2 + .42; if (!c.air && at > 3052 && at < 3238 && c.d > lim - .05 && c.d < lim + 1.5 && c.steer <= .35) { c.d = Math.min(c.d, lim); c.psi = Math.min(c.psi, 0); return; } /* no wall here, just the lip of the ramp */
       if (!c.air && at > 3052 && at < 3238 && c.d > lim - .8 && c.steer > .35) { c.roof = 1; c.roofUp = c.edge = c.roofT = c.h = 0; c.drift = c.slide = 0; c.onr = null; if (!this.tips.up) { this.tips.up = 1; UI.msg('Up to the grandstand roof!', 1); } return; }
-      if (c.air && c.d > lim && foldS(c.s) < 560) { const y = c.h + TRK.pos(c.s, c.d, 0, this.gv).y; if (y > ROOF.y - 1 || (c.vh > 0 && y > 9 && y + c.vh * c.vh / 40 > ROOF.y + 1)) return; if (y > 6) { c.homing = 1; return; } } /* high enough to reach the roof: go on. Too low: back to the track */
+      if (c.air && c.d > lim && foldS(c.s) < 560) { const y = c.h + TRK.pos(c.s, c.d, 0, this.gv).y; if (y > ROOF.y - 1 || (c.vh > 0 && y > 9 && y + c.vh * c.vh / 40 > ROOF.y + 1)) return; if (y > 6) { if (c.d < lim + 14 && foldS(c.s) > 440 && TRK.wrap(c.s) > 2000) { c.d = damp(c.d, lim, 10, 1 / 60); return; } /* turned a little early: you wait beside the track until the stand is there */ c.homing = 1; return; } } /* high enough to reach the roof: go on. Too low: back to the track */
     }
     return offBase.bounds.call(this, c);
   },

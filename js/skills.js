@@ -15,7 +15,7 @@ Object.assign(Game, {
 
   // ---- things to do in a drift ----
   target(c, back, range) { // your guns follow the nose of the car, also in a slide, and reach anybody right beside you
-    const t = skillBase.target.call(this, c, back, range); if (!c.me || back) return t; range = Math.min(range, this.T.sight || 1e9); const A = c.psi + (c.slide || 0); let b = t, bs = t ? Math.hypot(this.gap(t, c), t.d - c.d) + (t.civ ? 500 : 0) : 1e9;
+    let t = skillBase.target.call(this, c, back, range); if (!c.me || back) return t; if (!t && c.inPit) t = this.cars.filter(o => o !== c && !o.wreck && !o.haul && !o.civ && !o.me && this.gap(o, c) > -15 && this.gap(o, c) < Math.min(range, 130)).sort((a, b) => Math.abs(this.gap(a, c)) - Math.abs(this.gap(b, c)))[0] || null; /* from the pit lane you shoot across at the track */ range = Math.min(range, this.T.sight || 1e9); const A = c.psi + (c.slide || 0); let b = t, bs = t ? Math.hypot(this.gap(t, c), t.d - c.d) + (t.civ ? 500 : 0) : 1e9;
     for (const o of this.cars) { if (o === c || o.wreck || o.haul || o.civ || o.h > 6) continue; const g = this.gap(o, c), x = o.d - c.d, q = Math.hypot(g, x); if (q > range) continue; let a = Math.atan2(x, g) - A; a = Math.abs(a - Math.round(a / TAU) * TAU); if (!(q < 13 && g > -4) && !(a < .16 + 1.4 / q && g > 0)) continue; const sc = q * (1 + a * .7); if (sc < bs) { bs = sc; b = o; } } return b;
   },
   swing(c, t) { // the gun on the roof turns to its target, and what it shoots flies that way too
@@ -25,9 +25,9 @@ Object.assign(Game, {
   killed(c, by, kind) { if (by.drift && !c.civ && (!kind || kind === 'gun' || kind === 'zap') && by.fired && this.time - by.fired < 1) this.secret('driveby'); return skillBase.killed.call(this, c, by, kind); },
   sliding(P, dt) {
     for (const o of this.cars) if (o.blind > 0 && o !== P) { if (P === this.players[0]) { o.blind -= dt; if (!o.me && o.v > 32) o.v -= 17 * dt; } }
-    if (!P.drift || P.air) { P.whips = 0; return; } const w = Math.abs(P.slide || 0), out = -Math.sign(P.slide || 1), G = this.ground(P); if (w < .25) return;
+    if (P.whips && this.time > P.whipE) P.whips = 0; if (!P.drift || P.air) return; const w = Math.abs(P.slide || 0), out = -Math.sign(P.slide || 1), G = this.ground(P); if (w < .25) return;
     for (const o of this.cars) { if (o === P || o.wreck || o.haul || o.civ || o.h > 1.5 || o.ride) continue; const g = this.gap(o, P), x = (o.d - P.d) * out, reach = (o.wid + P.wid) / 2;
-      if (g < 2 && g > -(o.len + P.len) / 2 - .6 && x > reach * .5 && x < reach + 1.3 && !(o.whipT > this.time)) { o.whipT = this.time + 1.5; P.whips = (P.whips || 0) + 1; P.driftT += .8; o.psi += out * .16; o.d += out * .35; o.v *= .88; const p = o.wpos.clone().lerp(P.wpos, .4); p.y += .6; this.fx.sparks(p, P.vel, 24, 10); Snd.play('crash', .8); this.shake = Math.max(this.shake, .45); this.hurt(o, o.me ? 12 : 42, P, 0, 'whip'); this.award('stunt', 'Tail whip', 700); if (P.whips === 2) this.secret('whip'); }
+      if (g < 3 && g > -(o.len + P.len) / 2 - 2 && x > reach * .5 && x < reach + 2 && !(o.whipT > this.time)) { o.whipT = this.time + 1.5; P.whips = (P.whips || 0) + 1; P.whipE = this.time + 6; P.driftT += .8; o.psi += out * .16; o.d += out * .35; o.v *= .88; const p = o.wpos.clone().lerp(P.wpos, .4); p.y += .6; this.fx.sparks(p, P.vel, 24, 10); Snd.play('crash', .8); this.shake = Math.max(this.shake, .45); this.hurt(o, o.me ? 12 : 42, P, 0, 'whip'); this.award('stunt', 'Tail whip', 700); if (P.whips === 2) this.secret('whip'); }
       else if ((G === 'mud' || G === 'snow') && P.driftT > .4 && g < -4 && g > -30 && Math.abs(o.d - P.d) < 4.5 && !(o.blind > 0)) { o.blind = 2.6; if (G === 'mud') o.mud = 1; this.award('stunt', G === 'mud' ? 'Mud in the eye' : 'Snow in the eye', 500); this.secret('mudpie'); } }
   },
 

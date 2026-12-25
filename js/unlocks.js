@@ -93,7 +93,7 @@ Object.assign(Game, {
     if (id === 'hole') {
       const near = this.cars.filter(o => o !== P && !o.wreck && this.gap(o, P) > 0 && this.gap(o, P) < 260), v = near.length ? near.reduce((a, o) => a + o.v, 0) / near.length : P.v * .9, m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.SphereGeometry(2.7, 32, 24), new THREE.MeshBasicMaterial({ color: 0, fog: false })));
       for (const [r, w, col] of [[3.5, .32, [6, 2.4, .5]], [4.5, .2, [3.4, .7, .15]], [2.85, .09, [7, 5, 3]]]) { const q = new THREE.Mesh(new THREE.TorusGeometry(r, w, 10, 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(...col), fog: false })); q.rotation.x = r < 3 ? 0 : 1.25; q.scale.z = r < 3 ? 1 : .3; m.add(q); }
-      this.scene.add(m); this.fields.push({ k: 'hole', by: P, m, s: P.s + (near.length ? clamp(Math.min(...near.map(o => this.gap(o, P))) + 45, 90, 200) : 140), d: 0, v, t: 4.5, h: 3.4 }); Snd.tone(220, 28, 3, .8, 'sine');
+      this.scene.add(m); this.fields.push({ k: 'hole', by: P, m, s: P.s + (near.length ? clamp(Math.min(...near.map(o => this.gap(o, P))) + 45, 90, 200) : 140), d: 0, v, t: 5.4, h: 3.4 }); Snd.tone(220, 28, 3, .8, 'sine');
     }
   },
   // bulls and boulders: things that run up the road ahead of you
@@ -123,7 +123,7 @@ Object.assign(Game, {
         const t = L.filter(o => !q.hit.has(o) && G(o) > -8 && G(o) < 260).sort((a, b) => G(a) - G(b))[0]; q.d = damp(q.d, t ? t.d : 0, 2.6, dt); q.v = damp(q.v, t ? t.v + clamp(G(t) * .5, 14, 60) : q.v, 3, dt); this.funnel(q.s, q.d);
         for (const o of L) if (!q.hit.has(o) && Math.abs(G(o)) < 6 && Math.abs(o.d - q.d) < 4.5 && !o.air) { q.hit.add(o); o.air = 1; o.airT = 0; o.tr = 0; o.onr = null; o.vh = 19; o.psi = (Math.random() - .5) * .3; if (q.cold) this.freeze(o); if (q.zap) this.bolt(o.wpos.clone().setY(o.wpos.y + 30), o.wpos); this.hurt(o, q.shark || q.zap ? 999 : 88, q.by, 0, q.shark ? 'shark' : q.zap ? 'zap' : 'twist'); }
       } else {
-        const p = TRK.pos(q.s, q.d, q.h, q.m.position); q.m.quaternion.setFromRotationMatrix(TRK.basis(q.s, q.d, this.M)); q.m.children[1].rotation.z += dt * 5; q.m.scale.setScalar(Math.min(1, ((q.wide ? 7 : 4.5) - q.t) * 3 + .02, q.t * 4 + .01));
+        if (!q.wide && q.t < 3.9) q.v = damp(q.v, Math.max(14, q.by.v * .35), 2.2, dt); /* once it has had its fill it slows down, so you can catch it and drive in */ const p = TRK.pos(q.s, q.d, q.h, q.m.position); q.m.quaternion.setFromRotationMatrix(TRK.basis(q.s, q.d, this.M)); q.m.children[1].rotation.z += dt * 5; q.m.scale.setScalar(Math.min(1, ((q.wide ? 7 : 5.4) - q.t) * 3 + .02, q.t * 4 + .01));
         for (let i = 0; i < 4; i++) { const a = Math.random() * TAU, r = 9 + Math.random() * 9, x = new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r * .5, (Math.random() - .5) * 14); this.fx.p(1, p.clone().add(x), { x: q.v * -Math.sin(TRK.head(q.s)) * 0 - x.x * 2.2, y: -x.y * 2.2, z: -x.z * 2.2 }, .4, .35, .05, [4, 1.8, .5], .9); }
         for (const o of L) { const g = G(o); const R = q.wide ? 450 : 130; if (Math.abs(g) > R) continue; const f = 1 - Math.abs(g) / (R + 20); o.s -= clamp(g, -26, 26) * f * (q.wide ? 3 : 1.7) * dt; o.d = damp(o.d, q.d, 1.8 * f, dt); if (Math.abs(g) < 5) this.hurt(o, 9999, q.by, 0, 'hole'); }
         if (q.t <= 0) { this.scene.remove(q.m); this.fx.boom(p.clone(), { x: 0, y: 0, z: 0 }, 1.6); this.fx.rings[this.fx.ri].s = 5; Snd.play('boom', .8); this.shake = Math.max(this.shake, .6); }

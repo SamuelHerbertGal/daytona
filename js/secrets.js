@@ -8,7 +8,7 @@ const SECRETS = [
   ['icebreak', 'Icebreaker', 20000, 'Thin ice does not like heavy guests.', 'Use Juggernaut on the frozen lake.'],
   ['service', 'Monster service', 10000, 'Ask the pit crew to look after something oversized.', 'Use Juggernaut in the pit lane. It lasts 20 seconds.'],
   ['convoy', 'King of the road', 20000, 'Share your strength with the truck that carries you.', 'Use Juggernaut on the deck of the catapult truck. The truck goes on a rampage.'],
-  ['gorilla', 'King Kong', 30000, 'The biggest ape always climbs the tallest building.', 'Use Juggernaut on the grandstand roof.'],
+  ['gorilla', 'King Kong', 30000, 'The biggest ape always climbs the tallest building.', 'Use Juggernaut on a grandstand roof, or any other roof.'],
   ['giant', 'Giant step', 8000, 'Be enormous when the flag waves.', 'Use Juggernaut at the start and finish line.'],
   // Rocket engine
   ['space', 'Rocketship', 100000, 'The blimp is not the highest you can go. It is a launch pad.', 'Fire the rocket engine while riding the blimp.'],
@@ -16,7 +16,7 @@ const SECRETS = [
   ['jetski', 'Jet ski', 20000, 'Add fire to water.', 'Fire the rocket engine while skipping or driving on the lake.'],
   ['ticket', 'Speeding ticket', 8000, 'The pit lane has a speed limit. Allegedly.', 'Fire the rocket engine in the pit lane.'],
   ['human', 'Human cannonball', 20000, 'The truck throws you. Help it.', 'Fire the rocket engine on the deck of the catapult truck.'],
-  ['runway', 'Runway', 30000, 'A long flat roof looks a lot like an airport.', 'Fire the rocket engine on the grandstand roof.'],
+  ['runway', 'Runway', 30000, 'A long flat roof looks a lot like an airport.', 'Fire the rocket engine on a grandstand roof, or any other roof.'],
   ['flash', 'Flash bulb', 8000, 'Give the photographers at the line something to miss.', 'Fire the rocket engine at the start and finish line.'],
   // Airstrike
   ['bomber', 'Bomber run', 40000, 'You are in the sky. So are the bombs.', 'Call the airstrike while riding the blimp. It hits every rival.'],
@@ -46,7 +46,7 @@ const SECRETS = [
   ['snownado', 'Snownado', 15000, 'Spin some winter.', 'Send the pocket tornado in the snow. It freezes what it hits.'],
   ['twins', 'Twin twisters', 15000, 'The desert already has one. It looks lonely.', 'Send the pocket tornado in the desert.'],
   ['funnel', 'Thunder funnel', 15000, 'Wind plus lightning.', 'Send the pocket tornado in a thunderstorm.'],
-  ['base', 'Base jumper', 20000, 'Nobody said you had to wait for the blimp to drop you.', 'Open the glider wings on the blimp or on the grandstand roof.'],
+  ['base', 'Base jumper', 20000, 'Nobody said you had to wait for the blimp to drop you.', 'Open the glider wings on the blimp or on a roof.'],
   ['carrier', 'Aircraft carrier', 15000, 'Planes can take off from things that move.', 'Open the glider wings on the deck of the catapult truck.'],
   ['float', 'Seaplane', 15000, 'Some planes do not need a runway, just a lake.', 'Open the glider wings while skipping or driving on the lake.'],
   ['eclipse', 'Eclipse', 30000, 'Open something dark, high above everybody.', 'Open the black hole while riding the blimp.'],
@@ -65,7 +65,7 @@ const SECRETS = [
   ['comeback', 'Comeback kid', 30000, 'Last can be first, if last waits long enough.', 'Win after starting the last lap, or the last stage, in eighth or worse.'],
   ['gunship', 'Gunship', 25000, 'The blimp has no guns. You might.', 'Wreck a rival with a weapon while riding the blimp.'],
   ['skeet', 'Skeet shooting', 12000, 'Usually the shooter stays on the ground.', 'Wreck a rival with a weapon while you are in midair.'],
-  ['pitkill', 'Drive-by service', 12000, 'The pit crew looks away for one second.', 'Wreck a rival with a weapon while you are in the pit lane.'],
+  ['pitkill', 'Drive-by service', 12000, 'The pit crew looks away for one second.', 'Wreck a rival with a weapon while you are in the pit lane. In there your guns reach across to the track.'],
   ['eyes', 'Eyes in the back', 10000, 'Someone behind you? Say hello.', 'Wreck a rival by firing backward.'],
   ['pinata', 'Pinata', 10000, 'It is big, it is full of money, and it floats.', 'Fire a missile near the lake with nobody in your sights. It goes for the blimp.'],
   ['bounce', 'Barrel jump', 15000, 'Red barrels are bad for you. Unless you are going fast enough.', 'Hit a red barrel with nitro on.'],
@@ -96,7 +96,7 @@ const SECRETS = [
   ['waterworks', 'Waterworks', 20000, 'Those buildings in the figure-8 keep a lot of water on the roof. It would be a pity if it came down.', 'In the figure-8, shoot a water tank on the rooftops and let it catch a rival on the road below. Guns, Tesla coil, freeze ray and explosives each do it their own way.'],
   // While drifting
   ['driveby', 'Side window', 20000, 'In a slide, your headlights point somewhere new. So does whatever is on your roof.', 'Wreck a rival with a gun while drifting. Guns follow the nose of the car, and reach anybody right beside you.'],
-  ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Hit two rivals or police cars with the tail of your car in one drift.'],
+  ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Drift away from a car right beside you, so that your tail swings into it. Do that to two rivals or police cars within a few seconds.'],
   ['mudpie', 'Mud in the eye', 15000, 'Whoever is right behind you gets whatever your tyres throw.', 'Drift through mud or snow with a car close behind you. The driver cannot see and has to slow down.'],
   ['frisbee', 'Frisbee', 20000, 'Take a slide with you when you leave the ground.', 'Drift up a ramp and keep holding S. The car spins flat in the air. Let go in time, and land after a full turn.'],
   // Flying down the pass
@@ -105,7 +105,7 @@ const SECRETS = [
   ['feather', 'Light as a feather', 15000, 'Anyone can fall off a mountain. Try doing it neatly.', 'On the Himalayan pass, make five clean landings in one race: a second and a half in the air, wheels level and steering straight as you touch down.'],
   // Very fast, very twisted
   ['drill', 'Human drill', 40000, 'Three rolls is a corkscrew. What do you call five?', 'Land five or more barrel rolls in one jump. Big leaps and falls from high up give you the time.'],
-  ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred. Be the first.', 'Reach 400 mph on any road. Rocket engine and nitro in a very fast car, with a tow or a downhill to help.'],
+  ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred. Be the first.', 'Reach 400 mph on any road. Rocket engine and nitro in a very fast car, and a long way downhill. The Himalayan pass is the best place for it.'],
   // Off the road
   ['crop', 'Crop circle', 10000, 'Farmers along the highway tell strange stories about one of their fields.', 'On the highway, take the farm track on the right in the farm country and drive through the crop circle.'],
   ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, take the track on the left that runs through a barn. The stone bank in front of it throws you onto the roof.'],
@@ -307,6 +307,7 @@ Object.assign(Game, {
       if (P.meteor && P.air) for (let i = 0; i < 4; i++) { const p = P.wpos.clone(); p.y += P.h + 1; p.x += (Math.random() - .5) * 3; p.z += (Math.random() - .5) * 3; this.fx.p(1, p, { x: P.vel.x * .8, y: 6, z: P.vel.z * .8 }, .5, 2.4, .6, i % 2 ? [4, 1.4, .2] : [4, 2.6, .5], .9); }
       if (P.id === 'ufo' && Math.random() < .6) this.fx.p(1, P.wpos.clone().setY(P.wpos.y + P.h + .3), { x: P.vel.x * .92, y: -1, z: P.vel.z * .92 }, .2, 1.2, .3, [.4, 3, 1.8], .5);
       const lap = Math.floor(P.s / TRK.LEN), was = P.lapS; P.lapS = lap; if (was != null && lap > was && lap > 0) { if (P.onr?.haul) this.secret('valet'); if (P.air && P.h > 1) this.secret('flyby'); if (P.drift) this.secret('slide'); }
+      if (P.v >= SONIC_V && !P.ride && !P.space && !P.heli && P.h < 60 && (P.skims || this.onLake(P))) this.secret('sound', 1); /* also when the boom itself came just before the water */
       const slow = P.v < 11.2 && !P.out && this.time > 5 && !P.air; P.slowT = slow ? (P.slowT || 0) + dt : 0; if (P.slowT > 6) { P.slowT = -1e3; this.secret('sunday'); } P.lineT = P.v < 2 && atLine(P.s) < 9 && this.time > 5 ? (P.lineT || 0) + dt : 0; if (P.lineT > 3) { P.lineT = -1e3; this.secret('parked'); }
       P.rallyT = P.drift && DIRT.on(P.s, P.d) && P.d < -18 ? (P.rallyT || 0) + dt : 0; if (P.rallyT > 1.5) { P.rallyT = -1e3; this.secret('rally'); }
       for (const q of this.fields) if (q.k === 'hole' && !q.used && q.by === P && Math.abs(lapGap(P.s, q.s)) < 5 && Math.abs(P.d - q.d) < 5 && P.h < 6) { q.used = 1; this.flash = 1; this.shake = 1; P.s += 400; P.inv = 1.2; P.v = Math.max(P.v, 90); this.camPos = null; Snd.tone(900, 40, .9, .8, 'sine'); this.secret('worm'); }
