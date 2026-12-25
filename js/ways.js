@@ -29,7 +29,7 @@ class Way {
   }
   gate(a, b, go) {
     const hw = TRK.W / 2, q = this.E[a] || this.E[b]; let i = a, j = b; while (i < b && Math.abs(this.D[i]) + this.wide(i) < hw - .4) i++; while (j > a && Math.abs(this.D[j]) + this.wide(j) < hw - .4) j--; const g = { q, a: this.S[i], b: this.S[j] }; if (this.rim && go) { let r = a; while (r < b && Math.abs(this.D[r]) + this.wide(r) < this.rim(this.S[r]) + .3) r++; g.a = this.S[r]; g.lane = 1; g.from = this.S[i]; } TRK.openings.push(g); if (!go) return; this.door = g;
-    if (typeof EXITS === 'object') EXITS.push({ q, a: g.a - 40, b: g.b - 6, end: g.b + 4, w: this.wide(b), way: 1, f: s => { let u = 0; while (u < this.n && this.S[u] < s) u++; return this.D[u] ?? q * hw; } });
+    if (typeof EXITS === 'object') EXITS.push({ q, a: g.a - 40, b: g.b - 6, end: g.b + 4, w: this.wide(b), way: 1, apart: this.apart, f: s => { let u = 0; while (u < this.n && this.S[u] < s) u++; return this.D[u] ?? q * hw; } });
   }
   get(A, u) { if (u <= 0) return A[0]; if (u >= this.n) return A[this.n]; const i = u | 0; return lerp(A[i], A[i + 1], u - i); }
   lean(u) { return this.tilt ? this.tilt(clamp(u, 0, this.n), this.n) : 0; } // how much higher the right side is than the left, per metre
@@ -51,20 +51,32 @@ Object.assign(Game, {
   drive(c, dt, inp) { if (!c.way) return wayBase.drive.call(this, c, dt, inp); c.exit = null; this.along(c, () => wayBase.drive.call(this, c, dt, inp)); },
   onRoad(s, d) { return this.onWay ? true : wayBase.onRoad.call(this, s, d); },
   roadAim(c) { return this.onWay ? clamp(-c.d * .004, -.03, .03) : wayBase.roadAim.call(this, c); },
-  turnOff(c, dt) { return this.onWay ? null : wayBase.turnOff.call(this, c, dt); },
+  turnOff(c, dt) {
+    if (this.onWay) return null; const q = Math.abs(c.steer) > .3 ? Math.sign(c.steer) : 0, off = Math.abs(c.d) > TRK.W / 2 + .5; c.outT = off && q ? (c.outT || 0) + dt : 0; if (!off) c.laneOk = 0; else if (!q) c.laneOk = 1; // already in the pit lane, and steering again
+    if (q && ROAD && !(c.exit && c.exit.way)) { const s = TRK.wrap(c.s), E = EXITS.find(e => e.way && e.apart && (e.apart === 'again' ? c.laneOk : (c.laneOk || c.outT > .12)) && e.q === q && s > e.a && s < e.b && c.d * q > TRK.W / 2 && (e.f(s) - c.d) * q > -e.w); if (E) c.exit = E; }
+    return wayBase.turnOff.call(this, c, dt);
+  },
   groundY(s, d) { return this.onWay ? 0 : wayBase.groundY.call(this, s, d); },
   pit(c, dt) { if (!c.way) wayBase.pit.call(this, c, dt); },
   hitBars(c, dt) { if (!c.way) wayBase.hitBars.call(this, c, dt); },
   bounds(c) { if (c.way) return; if (c.me && !c.air && !(c.inv > 0) && Math.abs(c.steer) > .3 && WAYS.some(W => W.door && W.door.q === Math.sign(c.steer) && c.d * W.door.q > 0 && lapGap(c.s, W.door.a) > -30 && lapGap(c.s, W.door.b) < 14)) { c.inv = .01; wayBase.bounds.call(this, c); if (c.inv === .01) c.inv = 0; return; } /* turning off a moment too early or too late only brushes the fence */ if (c.me && c.air && !c.wreck && (this.aside(c) || this.nearWay(c))) return; return wayBase.bounds.call(this, c); },
   terrain(c, dt) {
-    if (c.way) return c.air || c.wreck ? this.offWay(c) : this.wayStep(c, dt); if (!c.me || !WAYS.length || c.wreck) return wayBase.terrain.call(this, c, dt); if (!c.air && !c.onr && !c.exitWay && this.turnIn(c)) return; if (!c.air && c.h < 1) this.guard(c, dt); const y0 = c.air ? c.h : 0; wayBase.terrain.call(this, c, dt); if (y0 && !c.lift && !c.wreck) this.touchWay(c, y0);
+    if (c.way) return c.air || c.wreck ? this.offWay(c) : this.wayStep(c, dt); if (!c.me || !WAYS.length || c.wreck) return wayBase.terrain.call(this, c, dt); if (!c.air && !c.onr && !c.exitWay && this.turnIn(c)) return; if ((c.air && this.flyIn(c)) || this.offEdge(c)) return; if (!c.air && c.h < 1) this.guard(c, dt); const y0 = c.air ? c.h : 0; wayBase.terrain.call(this, c, dt); if (y0 && !c.lift && !c.wreck) this.touchWay(c, y0);
   },
   guard(c, dt) { // open ground beside a cutting: its wall is something you can lean on
     for (const W of WAYS) { if (!W.guard || Math.abs(c.d) < W.rim(c.s) || Math.hypot(c.wpos.x - W.mid.x, c.wpos.z - W.mid.z) > W.mid.r + 12) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z), e = W.wide(f.u) + .9 + c.wid / 2; if (f.u < W.in || f.u > W.r0 + 1 || Math.abs(f.x) > e) continue; const q = Math.sign(f.x) || 1, h = turnBy(TRK.head(c.s) - c.psi - W.head(f.u)); c.d += q * Math.min(e - Math.abs(f.x), 30 * dt); if (-h * q < 0) c.psi = damp(c.psi, turnBy(TRK.head(c.s) - W.head(f.u)), 10, dt); if (c.v > 12 && Math.random() < .4) { this.fx.sparks(c.wpos.clone().setY(c.wpos.y + .5), c.vel, 3, 5); if (Math.random() < .25) Snd.play('scrape'); } }
   },
   doorBy(s, q) { return WAYS.some(W => W.door && W.door.q === q && lapGap(s, W.door.a) > -12 && lapGap(W.door.b, s) > 0); }, // no wall here to brush along
+  offEdge(c) { // over an open edge with something in reach below, steering for it: you fall there and not to your death
+    if (!c.me || c.lift || c.wreck || c.space || c.heli || c.homing || c.ride || c.haul || c.out || c.wing > 0 || this.auto || c.v < 70) return false; const s = TRK.wrap(c.s); for (const W of WAYS) { const e = W.brink; if (!e || s < e.a || s > e.b || c.steer * e.q < .3 || c.d * e.q < TRK.W / 2 + .2 || Math.abs(c.h) > 6) continue; this.leapTo(c, { W, u: e.u, x: 0 }); Snd.noise(300, 1500, 1.2, .4, 'bandpass'); return true; } return false;
+  },
+  flyIn(c) { // a fast car skips over the bumps before a turn-off. Low over the entrance and steering for it, it comes down a little further along the way
+    if (!c.me || c.h > 5 || Math.abs(c.steer) < .3 || c.lift || c.wing > 0 || c.space || c.heli || c.meteor || c.homing || c.ride || c.grab || c.haul || c.out || c.wreck || this.auto) return false; const hw = TRK.W / 2, s = TRK.wrap(c.s);
+    for (const W of WAYS) { const g = W.door; if (!g || W.rim || c.steer * g.q < .3 || c.d * g.q < hw - 1.5 || lapGap(s, g.a) < 0 || lapGap(g.b, s) < -10) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z), top = W.r0 ? W.r0 - 4 : W.n * .55, u = Math.min(f.u + clamp(c.v * .5, 22, 70), top); if (Math.abs(f.x) > W.wide(f.u) + 5 || u < f.u + 14) continue; this.leapTo(c, { W, u, x: 0 }); return true; } return false;
+  },
+  wants(c, W) { return c.steer * W.door.q > .3 && (W.apart === 'again' ? !!c.laneOk : (c.laneOk || c.outT > .12)); }, // beside a pit lane you have to mean it: steer for it again, or keep holding where the two part
   turnIn(c) { // off the road and on to a way: you drive there, nobody pulls you in
-    if (c.wall || c.homing || c.haul || c.v < 1 || this.auto || c.out) return; const hw = TRK.W / 2, s = TRK.wrap(c.s); for (const W of WAYS) { const g = W.door; if (!g || lapGap(s, g.a) < 0 || lapGap(g.b, s) < 0 || c.d * g.q < (W.rim ? W.rim(s) - 1.6 : hw - 1.5) || !(c.steer * g.q > .15 || c.psi * g.q > .04)) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z); if (Math.abs(f.x) > W.wide(f.u) + .4 || f.u > W.in) continue; this.onTo(c, W, f.u, f.x); return true; }
+    if (c.wall || c.homing || c.haul || c.v < 1 || this.auto || c.out) return; const hw = TRK.W / 2, s = TRK.wrap(c.s); for (const W of WAYS) { const g = W.door; if (!g || lapGap(s, g.a) < 0 || lapGap(g.b, s) < 0 || c.d * g.q < (W.rim ? W.rim(s) - (W.apart === 'again' ? 4.8 : W.apart ? 3 : 1.6) : hw - 1.5) || !(W.apart ? this.wants(c, W) : c.steer * g.q > .15 || c.psi * g.q > .04)) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z); if (Math.abs(f.x) > W.wide(f.u) + (W.apart === 'again' ? 2 : .4) || f.u > W.in) continue; this.onTo(c, W, f.u, f.x); return true; }
   },
   onTo(c, W, u, x, from) { // from = the heading you arrive with, if that is not along the road
     const a = from ?? TRK.head(c.s) - c.psi, p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), base = TRK.long ? 0 : Math.round((c.s - W.get(W.S, u)) / TRK.LEN) * TRK.LEN; if (this.cd != null && this.P === c) this.cd += x - c.d; c.way = { W, u, x, base, off: c.h, t: 0, over: 0 }; c.psi = clamp(turnBy(W.head(u) - a), -.6, .6); c.air = 0; c.vh = 0; c.exit = null; c.onr = null; c.breeze = 0; c.over = 0; c.updraft = 0; c.wall = null; this.follow(c);
