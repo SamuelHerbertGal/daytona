@@ -29,12 +29,12 @@ const printTex = (w, h, draw) => canvasTex(w, h, c => { c.textAlign = 'center'; 
 
 // ---- fans in the stands ----
 const FANS = TRACK === 'oval' ? [
-  { sheet: 1, s: 112, w: 36, h: 3.2, hold: 8, row: 24, lines: ['LESS RACING, MORE CRASHING'] },
-  { s: 18, row: 10, w: 5.2, h: 2.3, two: 1, lines: ['GO LEFT!'], seed: 8, bg: '#f3efe2', ink: '#1a3f9a' },
-  { s: 214, row: 9, w: 5.6, h: 3.4, lines: ['THE GUY', 'BEHIND ME', "CAN'T SEE"], seed: 21, bg: '#d9ae70' },
+  { sheet: 1, s: 112, w: 30.4, h: 2.7, hold: 7, row: 24, lines: ['LESS RACING, MORE CRASHING'] },
+  { s: 18, row: 10, w: 4.2, h: 1.86, two: 1, lines: ['GO LEFT!'], seed: 8, bg: '#f3efe2', ink: '#1a3f9a' },
+  { s: 214, row: 9, w: 4.5, h: 2.73, lines: ['THE GUY', 'BEHIND ME', "CAN'T SEE"], seed: 21, bg: '#d9ae70' },
 ] : TRACK === 'eight' ? [
-  { s: 262, row: 7, w: 6, h: 3, two: 1, lines: ['MY OTHER SEAT', 'IS SAFER'], seed: 13, bg: '#f3efe2', ink: '#1a3f9a' },
-  { s: 22, row: 5, w: 4.2, h: 3.2, lines: ['HI', 'MOM'], seed: 4, bg: '#f3efe2', ink: '#b3161c' },
+  { s: 262, row: 7, w: 4.8, h: 2.4, two: 1, lines: ['MY OTHER SEAT', 'IS SAFER'], seed: 13, bg: '#f3efe2', ink: '#1a3f9a' },
+  { s: 22, row: 5, w: 3.4, h: 2.6, lines: ['HI', 'MOM'], seed: 4, bg: '#f3efe2', ink: '#b3161c' },
 ] : [];
 const UP = [.07, .39]; // two people in the crowd picture who have both arms up and bounce along with everybody else
 const hop = (ph, t, x) => Math.max(0, Math.sin(t * (5 + ph * 5) + ph * 40)) * x; // how far off the seat they are: the same sum as in addCrowd
@@ -74,7 +74,7 @@ Object.assign(Game, {
   },
   waveSigns(t, x) { // a sign goes up and down with the hands that hold it. With two people, it tips towards the one who is down
     for (const m of this.cards || []) { const f = m.userData.fan, a = hop(UP[0], t, x), b = f.two ? hop(UP[1], t, x) : a, q = Math.sin(t * 1.7 + f.seed); m.position.y = f.y + (a + b) / 2; m.rotation.z = f.z + (f.two ? Math.atan2(a - b, f.half * 2) : q * .045) + q * .012; }
-    const s = this.sheet; if (!s) return; const p = s.geometry.attributes.position, o = this.sheetP; for (let i = 0; i < p.count; i++) { const X = o[i * 3], k = .5 - o[i * 3 + 1] / 3.2; /* the top is held, the bottom hangs loose */ p.setZ(i, o[i * 3 + 2] + k * (.16 + .13 * Math.sin(X * .9 - t * 2.6) + .07 * Math.sin(X * 2.1 - t * 4.3))); p.setY(i, o[i * 3 + 1] + (1 - k * .5) * .05 * Math.sin(X * .7 + t * 3.1)); } p.needsUpdate = true;
+    const s = this.sheet; if (!s) return; const p = s.geometry.attributes.position, o = this.sheetP; for (let i = 0; i < p.count; i++) { const X = o[i * 3], k = .5 - o[i * 3 + 1] / FANS[0].h; /* the top is held, the bottom hangs loose */ p.setZ(i, o[i * 3 + 2] + k * (.16 + .13 * Math.sin(X * .9 - t * 2.6) + .07 * Math.sin(X * 2.1 - t * 4.3))); p.setY(i, o[i * 3 + 1] + (1 - k * .5) * .05 * Math.sin(X * .7 + t * 3.1)); } p.needsUpdate = true;
   },
   jokes_oval(Y) { // a small trophy shop outside the first turn
     const s = 640, d = TRK.W / 2 + 28, w = 17, h = 3.4, y = 12.4, m = this.panel(s, d, y, w, h, printTex(1280, 256, (c, t) => { c.fillStyle = '#7a1410'; c.fillRect(0, 0, 1280, 256); c.strokeStyle = '#ffd21f'; c.lineWidth = 10; c.strokeRect(14, 14, 1252, 228); t('2ND PLACE TROPHIES', 640, 84, 128, 1180, '#ffe9c0'); t('HALF OFF', 640, 190, 104, 900, '#ffd21f', 'italic 900'); }), -Y * .62, { abs: 1, lit: .8 });
