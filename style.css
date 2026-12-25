@@ -21,6 +21,7 @@ main { flex: 1; display: flex; flex-direction: column }
 .hero { flex: 1; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr); min-height: 440px }
 .hero figure { margin: 0; position: relative; overflow: hidden; clip-path: polygon(0 0, 100% 0, calc(100% - 70px) 100%, 0 100%) }
 .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.hero img[src*="/fly/"] { object-position: 78% 50% }
 .pane { padding: clamp(16px, 2vw, 40px) clamp(20px, 3vw, 44px); padding-left: 12px; display: flex; flex-direction: column; justify-content: center; gap: 16px; align-items: flex-start }
 .pane p { margin: 0; max-width: 46ch; font-size: 17px }
 .chips { display: flex; flex-wrap: wrap; gap: 8px } .chips.shop { padding: 14px clamp(20px, 3vw, 44px) } .chips button { background: #ffffff24; color: #fff } .chips button:hover { background: #ffffff3d } .chips button[aria-pressed=true] { background: #fff; color: var(--ink) }

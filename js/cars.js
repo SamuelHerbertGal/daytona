@@ -287,14 +287,17 @@ function wheelGeometry(S) {
 }
 
 // ---- bolt-on parts ----
-function carTrim(id, S, C) {
+function carTrim(id, S, C, skin) {
+  // how far out the body reaches: skinAt(0, y, z) is its half width there, skinAt(1, x, z) the height of its top
+  const skinAt = (ax, a, z) => { const P = skin.attributes.position.array, I = skin.index ? skin.index.array : null, n = I ? I.length : P.length / 3, o = 1 - ax; let best = 0; for (let k = 0; k < n; k += 3) { const i = (I ? I[k] : k) * 3, j = (I ? I[k + 1] : k + 1) * 3, m = (I ? I[k + 2] : k + 2) * 3, z0 = P[i + 2] - z, z1 = P[j + 2] - z, z2 = P[m + 2] - z; if ((z0 > 0 && z1 > 0 && z2 > 0) || (z0 < 0 && z1 < 0 && z2 < 0)) continue; const a0 = P[i + o] - a, a1 = P[j + o] - a, a2 = P[m + o] - a, w0 = a1 * z2 - a2 * z1, w1 = a2 * z0 - a0 * z2, w2 = a0 * z1 - a1 * z0, w = w0 + w1 + w2; if (!w || w0 * w < 0 || w1 * w < 0 || w2 * w < 0) continue; best = Math.max(best, (w0 * P[i + ax] + w1 * P[j + ax] + w2 * P[m + ax]) / w); } return best; };
   const g = new Geo(), L = S.L, H = L / 2, Z = t => H - t * L, BK = { color: 0x0b0c0d, rough: .5 }, CF = { color: 0x0e0f11, rough: .22 }, top = Math.max(...S.h.map(q => q[1]));
   // flat panel that follows the car's outline in plan; from/to are 0..1 along the length
   const plan = (from, to, k, y, th, o) => { const s = new THREE.Shape(), P = []; for (let i = 0; i <= 28; i++) { const t = lerp(from, to, .5 - .5 * Math.cos(Math.PI * i / 28)), z = Z(t), q = z > 0 ? 0 : 1, e = Math.max(0, Math.abs(z) - (H - S.end[q])) / S.end[q]; P.push([C.w(t) * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, e), S.n)), 1 / S.n) * k, z * (k > .92 ? .997 : .985)]); } P.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); P.reverse().forEach(p => s.lineTo(-p[0], p[1])); g.add(new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: false }), { m: new THREE.Matrix4().makeTranslation(0, y + th, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ...o }); };
   plan(.06, .88, .9, C.yb(.5) + .01, .02, { color: 0x050505, rough: .9 }); // floor
   for (const t of [S.zf, S.zr]) for (const s of [1, -1]) { // wheel wells
     const lo = S.block ? -.12 : .25, a = new THREE.CylinderGeometry(S.arch + .015, S.arch + .015, C.w(t) - .5, 28, 1, true, -lo, Math.PI + 2 * lo); const I = a.index.array; for (let k = 0; k < I.length; k += 3) { const q = I[k]; I[k] = I[k + 1]; I[k + 1] = q; }
-    g.add(a, { m: new THREE.Matrix4().makeTranslation(s * (.44 + (C.w(t) - .5) / 2), S.r, Z(t)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)), color: 0x040404, rough: 1 });
+    g.add(a, { m: new THREE.Matrix4().makeTranslation(s * (.44 + (C.w(t) - .5) / 2), S.r, Z(t)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)), color: 0x040404, rough: 1 });
+    for (let k = g.p.length - a.attributes.position.count * 3; k < g.p.length; k += 3) if (Math.abs(g.p[k]) > .46) g.p[k] = s * Math.max(.44, Math.min(Math.abs(g.p[k]), skinAt(0, g.p[k + 1], g.p[k + 2]) - .012)); // the lining ends at the skin, it never pokes out
     g.add(new THREE.CircleGeometry(S.arch + .01, 24, -lo, Math.PI + 2 * lo), { m: new THREE.Matrix4().makeTranslation(s * .45, S.r, Z(t)).multiply(new THREE.Matrix4().makeRotationY(s * Math.PI / 2)), color: 0x030303, rough: 1 });
     if (S.block) { // chunky bolt-on flares
       const o = S.arch + .1, i = S.arch - .01, sh = new THREE.Shape(); sh.absarc(0, 0, o, -.12, Math.PI + .12, false); sh.absarc(0, 0, i, Math.PI + .1, -.1, true); const d = id === 'jeep' ? .3 : .09, x = id === 'jeep' ? .66 : C.w(t) - .05;
@@ -325,7 +328,7 @@ function carTrim(id, S, C) {
   if (id === 'ram') {
     g.box(1.62, .02, L * .3, { at: [0, 1.372, Z(.835)], color: 0x0a0b0c, rough: .85 }); for (const s of [1, -1]) { g.rbox(.09, .05, L * .32, .02, { at: [s * .87, 1.385, Z(.83)], ...BK }); g.box(.16, .07, 2.2, { at: [s * .97, .53, Z(.47)], ...BK }); g.box(.1, .07, .02, { at: [s * .6, .7, H + .02], color: 0xffffff, rough: .2, glow: 1 }); g.cyl(.06, .06, .22, 16, { at: [s * .62, .54, -H - .02], rot: [1.57, 0, 0], color: 0x222222, rough: .3, metal: .8 }); }
     g.rbox(1.78, .2, .16, .05, { at: [0, .66, -H - .05], color: 0x141517, rough: .5 }); g.box(.34, .11, .01, { at: [0, .68, -H - .135], color: 0xe9ebe6, rough: .4 }); g.rbox(.8, .07, .5, .03, { at: [0, 1.36, Z(.13)], ...BK }); g.box(.62, .035, .02, { at: [0, 1.375, Z(.085)], color: 0x000000, rough: 1 });
-    for (const x of [-.12, 0, .12, -.4, .4]) g.box(.05, .025, .02, { at: [x, top + .01, Z(.41)], color: 0xffa020, rough: .3, glow: 1 });
+    for (const x of [-.12, 0, .12, -.4, .4]) g.box(.05, .025, .02, { at: [x, skinAt(1, x, Z(.41)) + .008, Z(.41)], color: 0xffa020, rough: .3, glow: 1 });
   }
   return g.build();
 }
@@ -334,7 +337,7 @@ const _models = {};
 function carModel(id) {
   if (_models[id]) return _models[id];
   const S = SHAPES[id], as = S.base || id, { g, C } = bodyGeometry(S), kit = KITS[id] && new Geo(); if (kit) KITS[id](kit, S); S.num = lerp(C.yb(.5), C.ys(.5), .55);
-  return _models[id] = { S, C, body: g, atlas: carAtlas(as, S, C), wheel: wheelGeometry(S), trim: carTrim(as, S, C), kit: kit && kit.build() };
+  return _models[id] = { S, C, body: g, atlas: carAtlas(as, S, C), wheel: wheelGeometry(S), trim: carTrim(as, S, C, g), kit: kit && kit.build() };
 }
 let _vm, _blob; const vmat = () => _vm || (_vm = makeVMat());
 function numberTex(n, bg = '#fff', fg = '#111') { return canvasTex(256, 256, c => { c.fillStyle = bg; c.beginPath(); c.arc(128, 128, 120, 0, TAU); c.fill(); c.fillStyle = fg; c.font = 'italic 900 170px "Saira Condensed",Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, 120, 138); }); }
