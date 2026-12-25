@@ -156,7 +156,7 @@ function grassMaterial() {
   return m;
 }
 
-const SPONSORS = [['VOLT COLA', '#d8231c', '#fff'], ['GULFSTAR OIL', '#0c3b8f', '#ffd21f'], ['SUNCOAST TIRES', '#111', '#ffd21f'], ['PALMETTO BANK', '#f4f4f0', '#0b5a3c'], ['THUNDER 500', '#ffd21f', '#111'], ['BIG MIKE\'S BBQ', '#7a1410', '#ffe9c0'], ['ATLANTIC AIR', '#eaf1f7', '#0c3b8f'], ['ROCKET FUEL', '#ff6a13', '#111']];
+const SPONSORS = [['VOLT COLA', '#d8231c', '#fff'], ['BAYSTAR OIL', '#0c3b8f', '#ffd21f'], ['SUNCOAST TIRES', '#111', '#ffd21f'], ['PELICAN BANK', '#f4f4f0', '#0b5a3c'], ['THUNDER 500', '#ffd21f', '#111'], ['BIG MIKE\'S BBQ', '#7a1410', '#ffe9c0'], ['ATLANTIC AIR', '#eaf1f7', '#0c3b8f'], ['ROCKET FUEL', '#ff6a13', '#111']];
 function sponsorTex() { return canvasTex(2048, 1024, (c, w, h) => { SPONSORS.forEach(([t, b, f], i) => { const x = i % 2 * w / 2, y = (i >> 1) * h / 4; c.fillStyle = b; c.fillRect(x, y, w / 2, h / 4); c.fillStyle = f; c.font = 'italic 900 150px "Saira Condensed",Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; const k = Math.min(1, 940 / c.measureText(t).width); c.save(); c.translate(x + w / 4, y + h / 8 + 8); c.scale(k, 1); c.fillText(t, 0, 0); c.restore(); c.fillRect(x, y + h / 4 - 14, w / 2, 8); }); }); }
 
 function treeTex() { // four painted trees: two oaks, pine, palm
