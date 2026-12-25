@@ -166,7 +166,7 @@ Object.assign(Game, {
     const G = c.G; c.wpos.set(S.x, S.y - c.h, S.z); G.position.set(S.x, S.y, S.z); G.up.set(0, 1, 0); G.lookAt(S.x + Math.cos(S.hd) * 10, S.y, S.z - Math.sin(S.hd) * 10); G.rotateZ(c.steer * (.3 + .5 * (S.bank || 0))); if (dt > 0) { const w = this.hv = this.hv || new THREE.Vector3(); c.vel.set(S.x - (S.px ?? S.x), 0, S.z - (S.pz ?? S.z)).divideScalar(dt); if (c.vel.length() > 300) c.vel.set(0, 0, 0); S.px = S.x; S.pz = S.z; } m.position.copy(G.position); m.quaternion.copy(G.quaternion); m.rotateX(.08); this.marker(S.to, dt);
   },
   view(dt) {
-    sceneBase.view.call(this, dt); const S = this.P.heli; if (this.spot && this.players.some(p => p.heli?.s0 != null)) this.spot.visible = this.spot.material.opacity > .01; if (S?.s0 == null || this.P.out) return; const C = this.camera, g = this.P.G.position, k = 1, x = Math.cos(S.hd), z = -Math.sin(S.hd); C.position.lerp(this.v[0].set(g.x - x * 15, g.y + 8, g.z - z * 15), k); const q = C.quaternion.clone(); C.up.set(0, 1, 0); C.lookAt(this.v[1].set(g.x + x * 22, g.y - 7, g.z + z * 22)); C.quaternion.slerpQuaternions(q, C.quaternion.clone(), k);
+    sceneBase.view.call(this, dt); const S = this.P.heli; if (this.spot && this.players.some(p => p.heli?.s0 != null)) this.spot.visible = this.spot.material.opacity > .01; if (S?.s0 == null || this.P.out) return; const C = this.camera, g = this.P.G.position, k = 1, e = this.peek() ? -1 : 1, x = Math.cos(S.hd) * e, z = -Math.sin(S.hd) * e; C.position.lerp(this.v[0].set(g.x - x * 15, g.y + 8, g.z - z * 15), k); const q = C.quaternion.clone(); C.up.set(0, 1, 0); C.lookAt(this.v[1].set(g.x + x * 22, g.y - 7, g.z + z * 22)); C.quaternion.slerpQuaternions(q, C.quaternion.clone(), k);
   },
 
   // ---- geese ----

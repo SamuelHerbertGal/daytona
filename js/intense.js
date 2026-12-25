@@ -91,15 +91,14 @@ Object.assign(Game, {
   },
 });
 
-// ---- cheat codes: type one anywhere in the menu ----
+// ---- cheat codes: type one anywhere in the menu. Nothing on screen mentions them ----
 if (['highway', 'pass'].includes(Save.race?.track) && !Save.race.long) Save.race = null; // a race saved when these two roads were still loops
 const CODES = { OPENROAD: ['highway'], BIGCITY: ['city'], MUDPIE: ['dirt'], EVEREST: ['pass'], ALLROADS: ROADLIST.map(r => r.id) };
 let typed = ''; const tryCode = t => { const k = Object.keys(CODES).find(k => t.endsWith(k)); if (!k) return false; typed = ''; Save.roads = { ...Save.roads }; for (const r of CODES[k]) Save.roads[r] = 1; Save.opt.track = CODES[k][0]; save(); UI.tab = 'race'; UI.render(); UI.toast(CODES[k].length > 1 ? 'All four roads are open!' : `New road open: ${TRACKS[CODES[k][0]]}`); Snd.start(); Snd.play('go'); return true; };
 addEventListener('keydown', e => { if (Game.state === 'menu' && e.key?.length === 1) { typed = (typed + e.key.toUpperCase()).slice(-12); tryCode(typed); } });
-addEventListener('input', e => { if (e.target.id === 'code') tryCode(e.target.value.toUpperCase().trim()); });
 
 // ---- menus, second display, second set of keys ----
-const SPARE = /^(Key[BEFGHJKLNVZ]|Digit[1-8]|ShiftRight)$/, baseLaunch = UI.launch, baseResults = UI.results;
+const SPARE = /^(Key[FGHJLNZ]|Digit[1-8]|ShiftRight)$/, baseLaunch = UI.launch, baseResults = UI.results;
 Object.assign(UI, {
   booted() { let go; try { go = JSON.parse(sessionStorage.getItem('thunder-go')); sessionStorage.removeItem('thunder-go'); } catch (e) { } this.render(); if (go) { if (go.play) this.launch(Save.opt.time, null, 1); else if (go.old && Save.race) this.launch(Save.race.tod, Save.race); else if (!go.old) this.launch(Save.opt.time); } },
   launch(time, old, play) {
@@ -108,9 +107,9 @@ Object.assign(UI, {
     Game.mode = mode; baseLaunch.call(this, time, old);
   },
   more(a, v) { const O = Save.opt; if (a === 'mode') O.mode = v; else if (a === 'track') O.track = v; else if (a === 'car2') O.car2 = v; else if (a === 'newseason') { Save.season = newSeason(); O.mode = 'season'; if (Save.race?.mode === 'season') Save.race = null; } else return false; return true; },
-  keyList2() { const W = !Save.opt.gas, row = (n, K) => `<div class="keys two"><b>Player ${n}</b>${K.map(([k, t]) => `<span><kbd>${k}</kbd> ${t}</span>`).join('')}</div>`, arms = Object.keys(Save.weapons).length > 1; return row(1, [[W ? 'W A S D' : 'A S D', 'drive'], ['Left Shift', 'nitro'], ['Space', 'fire'], ['R', 'fire back'], ['X', 'special'], ...(arms ? [['Q', 'switch weapon']] : [])]) + row(2, [['Arrows', 'drive'], ['/', 'nitro'], ['Enter', 'fire'], ['.', 'fire back'], ['\\', 'special'], ...(arms ? [[',', 'switch weapon']] : [])]); },
+  keyList2() { const W = !Save.opt.gas, row = (n, K) => `<div class="keys two"><b>Player ${n}</b>${K.map(([k, t]) => `<span><kbd>${k}</kbd> ${t}</span>`).join('')}</div>`, arms = Object.keys(Save.weapons).length > 1; return row(1, [[W ? 'W A S D' : 'A S D', 'drive'], ['Left Shift', 'nitro'], ['Space', 'fire'], ['R', 'mirror'], ['X', 'special'], ...(arms ? [['Q E', 'switch weapon']] : [])]) + row(2, [['Arrows', 'drive'], ['/', 'nitro'], ['Enter', 'fire'], ["'", 'mirror'], ['\\', 'special'], ...(arms ? [[', .', 'switch weapon']] : [])]); },
   keys2(e, down) {
-    const p = Game.players[1]; if (!p) return false; const k = { ArrowUp: 'gas', ArrowDown: 'brk', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'fire', Numpad0: 'fire', Slash: 'nitro', NumpadDecimal: 'nitro', Period: 'rear' }[e.code], once = { Backslash: () => Game.useSpecial(), Comma: () => { if (p.arms.length) Game.setWeapon((p.wi + 1) % p.arms.length); } }[e.code]; if (!k && !once) return SPARE.test(e.code) || (e.code === 'KeyW' && !!Save.opt.gas); /* with two at the keyboard, player 1's spare keys are off, so nobody presses the other one's by mistake */ e.preventDefault();
+    const p = Game.players[1]; if (!p) return false; const k = { ArrowUp: 'gas', ArrowDown: 'brk', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'fire', Numpad0: 'fire', Slash: 'nitro', NumpadDecimal: 'nitro', Quote: 'back' }[e.code], swap = n => () => { if (p.arms.length) Game.setWeapon((p.wi + p.arms.length + n) % p.arms.length); }, once = { Backslash: () => Game.useSpecial(), Comma: swap(-1), Period: swap(1), Semicolon: () => { Game.cam = (Game.cam + 1) % 2; } }[e.code]; if (!k && !once) return SPARE.test(e.code); /* with two at the keyboard, player 1's spare keys are off, so nobody presses the other one's by mistake */ e.preventDefault();
     Game.as(p, () => { if (k) Game.keys[k] = down; else if (down && !e.repeat) once(); }); return true;
   },
   splitHud(on) {

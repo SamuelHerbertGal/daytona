@@ -55,7 +55,7 @@ main { flex: 1; display: flex; flex-direction: column }
 #feed { position: absolute; right: 26px; top: 158px; margin: 0; padding: 0; list-style: none; text-align: right } #feed li { font: 700 20px/1.1 var(--head); margin-bottom: 7px; animation: feed .18s ease-out } #feed b { font: italic 900 30px/1 var(--head); color: var(--sun); margin-right: 9px } @keyframes feed { 0% { transform: translateX(40px); opacity: 0 } }
 #spc { position: absolute; left: 26px; bottom: 114px; display: flex; gap: 6px } #spc b { background: #7a1fc4; padding: 10px 14px; font: italic 900 24px/1 var(--head) } #spc kbd { font: 900 20px/1 var(--head); background: #fff; color: var(--ink); text-shadow: none } #board em { color: var(--sun); font-style: normal } #board .me em { color: inherit }
 .slip { margin: 0 0 14px; max-width: 560px; font-size: 16px } .slip div { padding: 3px 0 } .slip dd { font-variant-numeric: tabular-nums } .more li { margin-bottom: 4px } .pane .btns { margin-top: 0 }
-#pads [data-t=rear] { right: 196px; bottom: 112px } #pads [data-t=special] { right: 196px; bottom: 24px; background: #7a1fc4cc } .touch #dash { right: 300px } .touch #spc { bottom: 118px }
+#pads [data-t=special] { right: 196px; bottom: 24px; background: #7a1fc4cc } .touch #dash { right: 300px } .touch #spc { bottom: 118px }
 @media (max-width: 900px) { #earn { top: 78px } #earn b { font-size: 28px } #feed { top: 96px; right: 10px } #feed li { font-size: 15px } #feed b { font-size: 20px } }
 @media (prefers-reduced-motion: reduce) { #feed li { animation: none } }
 
@@ -79,7 +79,7 @@ body.intense #over { background: linear-gradient(90deg, #1c0408e6, #1c040833) } 
 nav button { flex: none } .secrets ol button { background: #ffffff1f; color: #fff; min-height: 36px } .secrets ol button:hover { background: #fff; color: var(--ink) }
 .picks { display: flex; flex-wrap: wrap; gap: 12px } .picks label { display: grid; gap: 5px; font-size: 14px } .picks select { font: 600 17px/1 Saira, sans-serif; color: #fff; background: #ffffff24; border: 0; border-radius: 4px; padding: 12px 14px; min-height: 44px; min-width: 150px; cursor: pointer } .picks select:hover { background: #ffffff3d } .picks option { color: #10131c; background: #fff }
 .pane .note { font-size: 15px; opacity: .85 } .pane .btns { margin-top: 0 } .keys.two { gap: 8px 14px; align-items: center } .vers { font-size: 14px !important; display: flex; flex-wrap: wrap; gap: 6px 18px; opacity: .8 } .vers a, .link { color: #fff; background: none; border: 0; padding: 0; min-height: 0; font: inherit; text-decoration: underline; cursor: pointer } .link:hover { background: none; color: var(--sun) } #pkeys { margin-top: 18px } summary { cursor: pointer }
-.touch #pads [data-t=drift], .touch #pads [data-t=rear] { display: none } .touch .keys { display: none }
+.touch #pads [data-t=drift] { display: none } .touch .keys { display: none }
 .vers a { margin-left: 0; font-weight: 500 } .picks { gap: 10px } .picks select { font-size: 16px; padding: 12px 8px; min-width: 0 }
 .more p:has(button) { display: flex; flex-wrap: wrap; gap: 8px } .more .keys { margin: 12px 0 }
 .ver { display: flex; gap: 12px; font-size: 14px; margin-left: auto } .ver a { color: #fff; opacity: .75 } .ver b { color: var(--sun) } .ver + #money { margin-left: 0 }

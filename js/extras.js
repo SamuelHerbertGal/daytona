@@ -374,7 +374,7 @@ Object.assign(Game, {
   // ---- game controllers: written into the same fields the touch buttons use ----
   pads() {
     const L = [...(navigator.getGamepads?.() || [])].filter(Boolean); if (!L.length) return; const i = this.players.indexOf(this.P), g = this.players.length > 1 && L.length === 1 ? (i ? L[0] : null) : L[i]; if (!g) return; const b = n => g.buttons[n]?.pressed || g.buttons[n]?.value > .3, T = this.touch, x = g.axes[0] || 0, was = this.P.padWas || {}, now = { sp: b(1) || b(3), w: b(5), st: b(9) };
-    T.on = 1; T.steer = b(14) ? -1 : b(15) ? 1 : Math.abs(x) > .15 ? x : 0; T.drift = b(4); T.brk = b(6); T.nitro = b(7); T.fire = b(0); T.rear = b(2); if (now.sp && !was.sp) this.useSpecial(); if (now.w && !was.w && this.P.arms.length) this.setWeapon((this.P.wi + 1) % this.P.arms.length); this.P.padWas = now; if (now.st && !was.st) UI.pause(true);
+    T.on = 1; T.steer = b(14) ? -1 : b(15) ? 1 : Math.abs(x) > .15 ? x : 0; T.drift = b(4); T.brk = b(6); T.nitro = b(7); T.fire = b(0); T.back = b(2); if (now.sp && !was.sp) this.useSpecial(); if (now.w && !was.w && this.P.arms.length) this.setWeapon((this.P.wi + 1) % this.P.arms.length); this.P.padWas = now; if (now.st && !was.st) UI.pause(true);
   },
 
   // ---- saving a race part-way ----
