@@ -10,12 +10,16 @@ Check every change against this list.
 4. **Things look natural and belong where they are.** Hay on the dirt road, rock in the mountains, a tow truck in the city. If something stops the car, you can see it: no invisible walls.
 5. **Variety.** No two jumps alike, and not the same events together every time.
 6. **Consistent, realistic graphics.** If one effect looks good, they all should.
-7. **Reward exploration and cleverness.** Hidden things to find, and tricks that combine weather, weapons and drifting. Unlocks are hard but reachable.
-8. **Fun never costs you the race.** A cool jump or a drift should not mean last place, a crawl or a random accident.
+7. **Reward exploration and cleverness.** Hidden things to find, and tricks that combine weather, weapons and drifting. Unlocks are hard but reachable, and a challenge is never a chore.
+8. **Fun never costs you the race.** A cool jump or a drift should not mean last place, a crawl or a random accident. You are never punished for something you did not do, like being hit from behind.
 9. **Simple, comfortable controls.** Few keys, no clashes between two players, and you can steer, drift and shoot at the same time.
+10. **Humor is quiet and short.** This is a race, and nobody has time to read. Jokes are few, belong where they are, and do not depend on dated references.
+11. **Everything happens for a visible reason.** A message, joke or event only comes when the player can see what it is about, and it never covers up a warning.
 
 ## Working on the game
 
 - Fix the whole category, not only the example. Look for everywhere else the same problem happens.
 - Test many situations by simulation before calling it done, and say plainly what was not tested.
-- The Training version stays as it is.
+- Cars, brands and names are invented parodies, never real ones.
+- New jokes are agreed with the owner before they are built.
+- The Training version stays as it is, and its link stays hidden until the owner asks for it.
