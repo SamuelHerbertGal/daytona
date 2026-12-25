@@ -2,7 +2,7 @@
 // and windows, lights, grilles and shut lines are drawn on and projected from five sides.
 // Curves run from 0 (nose) to 1 (tail); heights and half-widths are metres.
 const CARS = [
-  { id: 'maxima', pic: 'minima', name: "Missin' Minima", price: 0, top: 84, acc: 1.0, grip: 1.0, hp: 100, blurb: 'Your trusty starter sedan.', paint: 0x0b0c10, colors: [0x0b0c10, 0x9aa3ad, 0x7a1418, 0x1d3d73] },
+  { id: 'maxima', pic: 'minima', name: "Mishap Minima", price: 0, top: 84, acc: 1.0, grip: 1.0, hp: 100, blurb: 'Your trusty starter sedan.', paint: 0x0b0c10, colors: [0x0b0c10, 0x9aa3ad, 0x7a1418, 0x1d3d73] },
   { id: 'jeep', pic: 'mangler', name: "Heap Mangler", price: 9000, top: 85.5, acc: 1.06, grip: .98, hp: 145, blurb: 'Tall, tough and hard to wreck.', paint: 0x6fd016, colors: [0x6fd016, 0xe8e8e4, 0xc22a18, 0x2c3b2c] },
   { id: 'ram', pic: 'goat', name: "Goat 1500 T-Wrex", price: 18000, top: 87.5, acc: 1.14, grip: .99, hp: 165, blurb: '700 hp and a very hard head.', paint: 0xf0c400, colors: [0xf0c400, 0xa01218, 0x23262b, 0xe6e6e6] },
   { id: 'maserati', pic: 'mozzarati', name: "Mozzarati Speciale", price: 34000, top: 91.5, acc: 1.25, grip: 1.1, hp: 105, blurb: 'Italian, fast, and a little cheesy.', paint: 0x0a2fb0, colors: [0x0a2fb0, 0xeceff2, 0xd67a10, 0x3c4046] },
