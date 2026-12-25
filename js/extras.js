@@ -258,7 +258,7 @@ Object.assign(Game, {
 
   // ---- pit lane: slower, but four seconds in it makes the car good as new, and the police give up ----
   pit(c, dt) {
-    const inLane = c.me && !c.air && (ROAD ? this.inLane(c) : foldS(c.s) < PIT.half && c.d < PIT.wall), lim = ROAD ? RD.pit.lim : 62; if (!c.me) return; if (inLane && !c.inPit) { c.pitS = 0; const lost = this.stars > 0 && c === this.offender; if (lost) this.dropCops(); UI.msg(lost ? 'Pit stop! You lost the police' : 'Pit stop: full service'); Snd.play('pick'); } c.inPit = inLane; if (ROAD && !c.air && this.pullIn(c)) c.d = damp(c.d, laneC(c.s), 1.2, dt); // a guiding hand, only for as long as you steer that way
+    const inLane = c.me && !c.air && (ROAD ? this.inLane(c) : foldS(c.s) < PIT.half && c.d < PIT.wall), lim = ROAD ? RD.pit.lim : 62; if (!c.me) return; if (inLane && !c.inPit) { c.pitS = 0; const lost = this.stars > 0 && c === this.offender; const five = this.stars >= 5; if (lost) this.dropCops(); UI.msg(lost ? 'New paint. Never saw you.' : 'Pit stop: full service'); if (lost && five) setTimeout(() => { if (this.state === 'race') this.as(c, () => this.secret('wrong')); }, 1500); Snd.play('pick'); } c.inPit = inLane; if (ROAD && !c.air && this.pullIn(c)) c.d = damp(c.d, laneC(c.s), 1.2, dt); // a guiding hand, only for as long as you steer that way
     if (inLane && c.v > lim && !(c.rkt > 0)) c.v = Math.max(lim, c.v - 32 * dt); // the speed limiter works inside the lane and nowhere else
     if (!inLane) return; const was = c.pitS || 0; c.pitS = was + dt;
     if (c.pitS >= 4) { this.goodAsNew(c); if (was < 4) { UI.msg('Good as new!', 1); Snd.play('go'); } return; } c.hp = Math.min(c.hpMax, c.hp + c.hpMax * .25 * dt); c.nitro = Math.min(1, c.nitro + .25 * dt);

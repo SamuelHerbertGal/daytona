@@ -173,6 +173,7 @@ Object.assign(Game, {
   },
   roadSigns(sign) {
     const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; for (const o of RD.twin ? [0, RD.twin] : [0]) sign(LANE.at[0] + o - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['SHORT CUT', '170 MPH'], dirt: ['BARN JUMP', '145 MPH'], pass: ['CLIFF', '155 MPH OR ELSE'] }[TRACK]; for (const r of RD.ramps) if (r.leap) sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
+    if (TRACK === 'city') sign(330, -12.8, 5.2, ['WELCOME TO NICE CITY', 'PLEASE BE NICE'], '#0b5a3c', '#ffffff', 4.2, 1);
     if (RD.wrong) { sign(400, -5.5, 12, ['NO U-TURNS', 'WE MEAN IT'], '#0b5a3c', '#ffffff', 6.6); for (const o of [0, RD.twin]) sign(LANE.at[0] + o - 260, 4, 14, ['REST STOP', 'NEXT RIGHT'], '#0b5a3c', '#ffffff', 6.8); }
   },
   roadCombo(id, P, at, near) { // what these places do to a special

@@ -75,6 +75,7 @@ const SECRETS = [
   ['sound', 'Walking on sound', 40000, 'Break the sound barrier where there is no road.', 'Hit 300 mph on or over the lake.'],
   ['thor', 'Thunder god', 40000, 'Lightning is stronger in the hands of a giant.', 'Land while charged with lightning and Juggernaut at once.'],
   ['sunday', 'Sunday driver', 5000, 'Everyone is in such a hurry.', 'Drive under 25 mph for six seconds.'],
+  ['wrong', 'Wrong game', 40000, 'Five stars and a fresh coat of paint. Are you sure this is the game you meant to start?', 'Get the police after you at five stars, then lose them by driving into the pit lane or a rest stop.'],
   ['parked', 'Parking ticket', 10000, 'The best parking spot at the speedway is painted black and white.', 'Stop on the start and finish line for three seconds.'],
   // Tricks that need no special (see skills.js)
   ['flip', 'Head over heels', 20000, 'There are two ways to spin a flying car. Nobody said to pick one.', 'In the air, hold S to backflip, and hold S with left or right to roll. Land one of each in the same jump.'],
