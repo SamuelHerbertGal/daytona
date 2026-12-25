@@ -19,7 +19,7 @@ function eightTrack() {
   const basis = (s, d, m = new THREE.Matrix4()) => { pos(s + 1.4, d, 0, a[0]).sub(pos(s - 1.4, d, 0, a[1])).normalize(); pos(s, d + .8, 0, a[2]).sub(pos(s, d - .8, 0, a[3])).normalize(); const up = a[1].crossVectors(a[2], a[0]).normalize(); a[2].crossVectors(a[0], up); return m.makeBasis(a[2], up, a[3].copy(a[0]).negate()); };
   const cross = [LEN - FROM, H - FROM]; // where the two straights meet, once per pass
   const ramps = cross.map((c, i) => ({ s: wrap(c - 78), d: -8, w: 6, len: 16, hgt: 2.6, ...(i ? { look: 'tyres' } : { look: 'carrier', back: 4, box: 1 }), hoop: { x: 78, h: 7.2, r: 3.8 } }));
-  ramps.push({ s: 560, d: -8.4, w: 5.4, len: 15, hgt: 2.3, lean: .13, look: 'plates' }, { s: 1590, d: 8.2, w: 6, len: 19, hgt: 2.5, bow: .1, back: 12, look: 'earth' }); // one more on each big curve
+  ramps.push({ s: 138, d: 7.4, w: 5.8, len: 15, hgt: 2.3, lean: -.05, look: 'plates', roofs: 1 }, { s: 1452, d: -7.4, w: 6, len: 19, hgt: 2.5, bow: .1, back: 12, look: 'earth' }); // one more on each big curve, just before the stands
   return { both: 1, laps: 5, par: 188, cross, ramps, LEN, W, APRON: 0, wrap, pos, basis, k: s => at(K, s), bank: s => at(BK, s), head: s => at(HD, s), X, Z, N, L, H };
 }
 
