@@ -39,10 +39,10 @@ Object.assign(Game, {
       if (c.slid && c.airB && c.h > 1.2 && c.from && !c.from.jump && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0)) { c.fs = (c.fs || 0) + (c.driftWay || 1) * 7 * dt; } else c.fs = damp(c.fs || 0, Math.round((c.fs || 0) / TAU) * TAU, 5.5, dt); // S held since the slide: a flat spin
       if (c.mis > 0 && (inp.flip || inp.roll)) this.loose(c); this.tumbling(c, dt, inp.flip && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0));
     }
-    if (!(c.mis > 0)) return skillBase.fly.call(this, c, dt, inp); const tr = c.tr; skillBase.fly.call(this, c, dt, inp); c.tr = damp(tr, 0, 8, dt); c.vh = damp(c.vh, 1.2, 3, dt); c.v = damp(c.v, 122, 1.6, dt); c.d += c.steer * 8 * dt;
+    if (!(c.mis > 0)) return skillBase.fly.call(this, c, dt, inp); const tr = c.tr; skillBase.fly.call(this, c, dt, inp); c.tr = damp(tr, 0, 8, dt); c.vh = damp(c.vh, 1.2, 3, dt); c.v = damp(c.v, inp.nitro ? 155 : 122, 1.6, dt); c.d += c.steer * 8 * dt;
   },
   liftStep(c, dt, inp) {
-    const L = c.lift; if (!L.at || L.fall) return skillBase.liftStep.call(this, c, dt, inp); this.tumbling(c, dt, inp?.flip); const end = L.k + L.v * dt / (L.p.D * 1.1) >= 1, n = Math.round((c.fl || 0) / TAU), rolls = Math.round(L.tr / TAU), hp = c.hp; if (end && offTurn(c.fl || 0) > 1.1) L.tr = 1.6;
+    const L = c.lift; if (!L.at || L.fall) return skillBase.liftStep.call(this, c, dt, inp); L.v0 = L.v0 ?? L.v; if (inp?.nitro) L.v = Math.min(L.v0 * 1.3, L.v + 24 * dt); this.tumbling(c, dt, inp?.flip); const end = L.k + L.v * dt / (L.p.D * 1.1) >= 1, n = Math.round((c.fl || 0) / TAU), rolls = Math.round(L.tr / TAU), hp = c.hp; if (end && offTurn(c.fl || 0) > 1.1) L.tr = 1.6;
     if (L.eagle) { const keep = [this.leapt, this.leaps]; this.leapt = new Set(); this.leaps = 1; try { skillBase.liftStep.call(this, c, dt, inp); } finally { [this.leapt, this.leaps] = keep; } /* not one of the two cliff jumps */ for (let i = 0; i < 4; i++) { const p = c.lift ? L.at.clone() : c.wpos.clone(); p.x += (Math.random() - .5) * 3; p.y += .6 + Math.random(); p.z += (Math.random() - .5) * 3; this.fx.p(1, p, { x: c.vel.x * .85, y: c.vel.y * .85, z: c.vel.z * .85 }, .4, 2, .5, i % 2 ? [4, 1.4, .2] : [4, 2.6, .5], .8); } if (!c.lift && !c.wreck) { this.slam(c, 2); c.rkt = 0; c.v = Math.min(c.v, 88); c.inv = 1.8; } }
     else skillBase.liftStep.call(this, c, dt, inp); if (!c.lift) { c.fl = 0; if (!L.miss && !c.wreck && c.hp === hp) { this.flipped(n, rolls); this.spun(rolls); if (c.charged > 0) this.discharge(c); } }
   },

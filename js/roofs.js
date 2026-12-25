@@ -2,7 +2,7 @@
 // Also more scenery that answers to weapons. Loaded last, on every track.
 const roofBase = {}; for (const k of ['terrain', 'bounds', 'onRoad', 'raceReady', 'extraStep', 'intenseStep', 'buildStunts', 'fire', 'heliStep', 'grabbing', 'fly', 'updShots', 'place', 'view', 'where', 'combo']) roofBase[k] = Game[k];
 const sceneRock = Game.rockfall; // from scenery.js
-const PADS = TRK.pads = TRK.pads || [], TRAIN = TRACK === 'highway' ? { a: 11400, b: 14600, d: 21, L: 15, n: 14, h: 3.5 } : null; // every surface up there. s, flat = from and how long; d, w = where and how wide; hgt = how high above the road
+const PADS = TRK.pads = TRK.pads || [], TRAIN = TRACK === 'highway' ? { a: 11840, b: 14600, wait: 235, d: 21, L: 15, n: 14, h: 3.5 } : null; // every surface up there. s, flat = from and how long; d, w = where and how wide; hgt = how high above the road
 const pad = (s, len, d, w, hgt, o = {}) => { const p = { s, len: .001, flat: len, d, w, hgt, roof: 1, perch: 1, ...o }; PADS.push(p); return p; };
 const GALLERY = TRACK === 'pass' ? { a: 2082, b: 2226, h: 7.4 } : null; if (GALLERY) pad(GALLERY.a, GALLERY.b - GALLERY.a, 0, TRK.W + .6, GALLERY.h, { over: 1 });
 const SPILL = 26; // seconds that the water stays on the road
@@ -101,7 +101,7 @@ Object.assign(Game, {
   },
 
   // ---- getting on and off: the car turns, and the camera follows, smoothly ----
-  rideOf(c) { return c.space ? 'space' : c.heli ? 'heli' : c.lift ? 'lift' : c.ride ? 'ride' : 'road'; },
+  rideOf(c) { return c.space ? 'space' : c.heli ? 'heli' : c.lift ? 'lift' : c.ride ? 'ride' : c.way ? 'way' : 'road'; },
   place(c, dt) {
     const G = c.G, V = c.turn = c.turn || { m: 'road', t: 9, q0: new THREE.Quaternion(), was: new THREE.Quaternion(), h0: new THREE.Vector3() }, H = this.heliM, hx = c.me && H ? (this.hp0 = this.hp0 || new THREE.Vector3()).copy(H.position) : null; this.upright(c, dt); roofBase.place.call(this, c, dt); TRK.level = 0; if (!c.me) return;
     const m = this.rideOf(c); if (m !== V.m) { if (m !== 'ride' && V.m !== 'ride') { V.t = 0; V.q0.copy(V.was); if (m === 'heli' && hx) { V.ht = 0; V.h0.subVectors(hx, G.position); if (V.h0.length() > 60) V.h0.set(0, 9, 0); } } V.m = m; }
@@ -123,7 +123,7 @@ Object.assign(Game, {
   // ---- the freight train ----
   trainStep(dt) {
     const T = TRAIN, p = trainPad; if (!T) return; const P = this.players.filter(q => !q.out && q.s > T.a - 1500 && q.s < T.b).sort((a, b) => b.s - a.s)[0], on = this.players.some(q => q.onr === p);
-    if (!p.v) { if (P && !p.done && P.s < T.b - 1500) { p.s = T.a; p.v = .01; p.go = 0; } } /* it waits outside the tunnel, and pulls away when you get near */ else if (!p.go) { if (!P || P.s > T.a - 420) { p.go = 1; Snd.tone(311, 311, 1.1, .2, 'sawtooth'); Snd.tone(392, 392, 1.1, .16, 'sawtooth'); } } else { const want = P && !on ? clamp(P.v + ((P.s - p.s) - p.flat * .25) * .16, 24, 78) : on ? p.v : 55; p.v = damp(p.v, want, .9, dt); p.s += p.v * dt; for (const q of this.players) { if (q.onr === p && !q.air && q.s > T.b - 25) { q.onr = null; q.air = 1; q.airT = 0; q.vh = 10; q.psi = -.1; q.from = null; q.hopT = .9; } if (q.hopT > 0 && q.air) { q.hopT -= dt; q.d = Math.max(TRK.W / 2 - 3, q.d - 17 * dt); } } /* mind the tunnel: over the side */ if (p.s > T.b + 75) { p.done = 1; p.v = 0; p.s = -1e6; } }
+    if (!p.v) { if (P && !p.done && P.s < T.b - 1500) { p.s = T.a; p.v = .01; p.go = 0; } } /* it waits outside the tunnel, and pulls away when you get near */ else if (!p.go) { if (!P || P.s > T.a - T.wait) { p.go = 1; Snd.tone(311, 311, 1.1, .2, 'sawtooth'); Snd.tone(392, 392, 1.1, .16, 'sawtooth'); } } else { const want = P && !on ? clamp(P.v + ((P.s - p.s) - p.flat * .25) * .16, 24, 78) : on ? p.v : 55; p.v = damp(p.v, want, .9, dt); p.s += p.v * dt; for (const q of this.players) { if (q.onr === p && !q.air && q.s > T.b - 25) { q.onr = null; q.air = 1; q.airT = 0; q.vh = 10; q.psi = -.1; q.from = null; q.hopT = .9; } if (q.hopT > 0 && q.air) { q.hopT -= dt; q.d = Math.max(TRK.W / 2 - 3, q.d - 17 * dt); } } /* mind the tunnel: over the side */ if (p.s > T.b + 75) { p.done = 1; p.v = 0; p.s = -1e6; } }
     const M = this.wagons; if (M) M.forEach((m, i) => { const s = p.s + (i + .5) * T.L; m.visible = p.v > 0 && s < T.b + 64; if (!m.visible) return; TRK.pos(s, T.d, 0, m.position); m.quaternion.setFromRotationMatrix(TRK.basis(s, T.d, this.M)); });
     if (p.v && this.players.some(q => Math.abs(q.s - p.s - p.flat / 2) < 300)) { const e = TRK.pos(p.s + p.flat - 9, T.d, 4.6, this.v[0]); if (Math.random() < .4) this.fx.smoke(e, { x: 0, y: 5, z: 0 }, 1.6, .25, .4, 1.8); }
   },

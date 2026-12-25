@@ -136,7 +136,7 @@ Object.assign(Game, {
   radioStep(dt) { // what the police say to each other. Each line once per chase, only when they can see what they are talking about, and never on top of another message
     const P = this.offender || this.P, R = this.radio; if (!this.stars || !P) { this.radio = {}; return; } if (P.wreck || P.out || P.inPit) return;
     const see = m => this.cars.some(c => c.cop && !c.park && !c.wreck && Math.abs(this.gap(c, P)) < m), say = (k, t) => { if (R[k] || this.time - (UI.saidAt ?? -9) < 2.6) return; R[k] = 1; this.as(P, () => { UI.msg(`Police radio: "${t}"`); Snd.noise(3000, 2200, .14, .16, 'bandpass'); }); };
-    if (P.space) { if (P.space.t > 1.2) say('space', 'Not our problem.'); return; } if (P.id === 'ufo' && P.air && P.h > 4 && see(110)) say('ufo', 'What are we chasing?" "It\'s a... balloon?');
+    if (P.space) { if (P.space.t > 1.2) say('space', 'Hot pursuit.'); return; } if (P.id === 'ufo' && P.air && P.h > 4 && see(110)) say('ufo', 'What are we chasing?" "It\'s a... balloon?');
     if (TRACK === 'oval') { const turn = TRK.k(P.s) > 1 / 420; R.turn = turn ? R.was === false || R.turn > 0 ? (R.turn || 0) + dt : 0 : 0; /* counts from the start of the turn, not when a chase begins halfway round */ R.was = turn; if (R.turn > 0 && R.turn < 4 && !P.air && !P.lift && !P.heli && !P.ride && !P.roof && see(110)) { if (!R.left) { say('left', 'Turning left.'); if (R.left) R.leftS = P.s; } else if (P.s - R.leftS > 700) say('still', 'Still left.'); } }
   },
   intenseStep(dt) {

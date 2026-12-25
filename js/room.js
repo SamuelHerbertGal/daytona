@@ -24,7 +24,7 @@ Object.assign(Game, {
     const v = c.v, hw = TRK.W / 2, s = TRK.wrap(c.s), q = Math.abs(c.steer) > .3 ? Math.sign(c.steer) : 0; c.turnT = q && q === c.turnQ ? (c.turnT || 0) + dt : 0; c.turnQ = q; let E = c.exit; if (E && (v < 50 || s < E.a || s > E.end || q === -E.q)) E = c.exit = null;
     if (!E && q && v > 60) E = c.exit = EXITS.find(e => e.q === q && s > e.a && s < e.b && (e.on ? e.on(c) : c.d * q > hw - (c.turnT > .35 ? 99 : 7)) && (e.f(s) - c.d) * q > -e.w) || null; if (!E) { c.exitT = Math.max(0, (c.exitT || 0) - dt * 2); return null; }
     const f = E.f(s), far = Math.min(s + v * .3, E.end), x = (E.f(far) - c.d) * E.q, out = c.d * E.q > hw + .3; const inside = out && (f - c.d) * E.q < E.w; if (!q && !inside) { c.exit = null; c.exitT = Math.max(0, (c.exitT || 0) - dt * 2); return null; } // let go before you are off the road, and you stay on it
-    c.exitT = (c.exitT || 0) + dt; const slope = Math.atan((E.f(s + 6) - E.f(s - 6)) / 12), k = clamp(x / 5, 0, 1); return { lat: q ? clamp((v - 55) * .5, 0, 48) * smooth(-.05, .22, c.exitT) * k : 0, aim: inside ? slope + (f - c.d) * .02 : 0, grip: 1 + clamp((v - 50) / 60, 0, 1.6), hold: k };
+    c.exitT = (c.exitT || 0) + dt; const slope = Math.atan((E.f(s + 6) - E.f(s - 6)) / 12), k = clamp(x / 5, 0, 1); return { lat: q ? clamp((v - 55) * .5, 0, 48) * smooth(-.05, .22, c.exitT) * k : 0, aim: inside ? slope + (f - c.d) * .02 : 0, grip: 1 + clamp((v - 50) / 60, 0, 1.6) + (E.way ? Math.abs(TRK.k(s)) * v * v / 25 : 0) /* a door inside a bend */, hold: k };
   },
   wallTop(c, q) { // how high the barrier on this side really is, from the road
     if (TRACK === 'oval') return q > 0 ? 6.8 : 1.2; if (TRACK === 'eight') return Math.abs(TRK.k(c.s)) > .001 && wallSide(c.s) === q ? 6.6 : 1.3; return RD.fence === 6 ? 1.5 : 1.3;
@@ -47,7 +47,7 @@ Object.assign(Game, {
   },
   // ---- cutting a corner through the air: in a long flight, steer into the bend and the car leaves the road behind. Already pointed at a later piece of road? Then it simply flies there ----
   shortcut(c, q = 0, aim = null) { // is there a later piece of road that this flight can reach? The best one, or nothing
-    const v = c.v, wing = c.flock ? 24 : c.wing > 0 ? 12 : c.mis > 0 ? 14 : 0 /* geese and missiles carry you further */, LIFT = Math.max(0, c.vh, c.upV || 0) + 12 + wing, steep = TRACK === 'city' ? [9, 12, 15] : [9], from = TRK.pos(c.s, c.d, c.h, new THREE.Vector3()), a0 = TRK.head(c.s) - c.psi, V = new THREE.Vector3(), end = Math.min((Math.floor(c.s / TRK.LAP) + 1) * TRK.LAP - 40, TRK.long ? TRK.LEN - 150 : 1e9); let best = null; // a finish line or a stage line is always crossed on the road
+    const v = c.v, wing = c.flock ? 24 : c.wing > 0 ? 12 : c.mis > 0 || c.rkt > 0 ? 14 : 0 /* geese, missiles and rockets carry you further */, LIFT = Math.max(0, c.vh, c.upV || 0) + 12 + wing, steep = TRACK === 'city' ? [9, 12, 15] : [9], from = TRK.pos(c.s, c.d, c.h, new THREE.Vector3()), a0 = TRK.head(c.s) - c.psi, V = new THREE.Vector3(), end = Math.min((Math.floor(c.s / TRK.LAP) + 1) * TRK.LAP - 40, TRK.long ? TRK.LEN - 150 : 1e9); let best = null; // a finish line or a stage line is always crossed on the road
     for (let x = 100; x < 1500 && c.s + x < end; x += 10) {
       const s = c.s + x, w = TRK.wrap(s); TRK.pos(s, 0, 0, V); const D = Math.hypot(V.x - from.x, V.z - from.z), gain = x - D; if (gain < 45 || D < 70 || D > v * (c.flock ? 8 : 6) || (best && gain <= best.gain)) continue;
       const T = D * 1.16 / v, up = G => (V.y - from.y) / T + G * T / 2; if (up(9) > LIFT || T < .9 || T > (c.flock ? 9 : wing ? 7 : 5.4)) continue; // too far for this jump
@@ -74,7 +74,7 @@ Object.assign(Game, {
     c.lift = { r: { s: c.s, d: c.d, leap: { s: B.p.s1, name: 'Cut the corner', pay: Math.min(2000, Math.round(B.gain * 5 / 50) * 50) } }, p: B.p, miss: false, base: 0, k: 0, tr: c.tr, v: c.v, at: B.p.at(0), dir: new THREE.Vector3(), cut: 1, held: q, way: q }; c.air = 0; c.from = null; c.vh = 0; c.inT = 0; c.breeze = 0; c.drift = 0; c.over = 0; if (steer) Save.told.cut = 3; Snd.noise(300, 1500, 1.5, .45, 'bandpass'); return true;
   },
   backOut(c, dt, inp) { // changed your mind early on: let go, then steer back to the road you left, and the flight follows it again
-    const L = c.lift, q = inp.hold || inp.roll || Math.abs(inp.steer) < .45 ? 0 : Math.sign(inp.steer); if (L.held && q !== L.held) L.held = 0; if (!q) L.back = 0; if (!q || L.held || L.k > .4) return false;
+    const L = c.lift, q = inp.hold || inp.roll || Math.abs(inp.steer) < .45 ? 0 : Math.sign(inp.steer); if (L.held && q !== L.held) L.held = 0; if (!q) L.back = 0; if (!q || L.held || L.k > .4 || L.veered) return false;
     const P = this.cutV = this.cutV || new THREE.Vector3(), n = s => { TRK.pos(s, 0, 0, P); return Math.hypot(P.x - L.at.x, P.z - L.at.z); }; let s = L.r.s, m = n(s); for (let x = 4; x < 260; x += 4) { const e = n(L.r.s + x); if (e < m) { m = e; s = L.r.s + x; } }
     const h = TRK.head(s); TRK.pos(s, 0, 0, P); const d = (L.at.x - P.x) * Math.sin(h) + (L.at.z - P.z) * Math.cos(h), to = Math.abs(d) > 2 ? -Math.sign(d) : -Math.sign(TRK.k(s + 40)) || q; if (Math.abs(d) > 22 || (Math.abs(d) > TRK.W / 2 - 2 && RD.open && [0, 40, 80, 120, 160].some(x => openEdge(s + x, Math.sign(d)))) /* not above a cliff */ || q !== (L.way ? -L.way : to)) { L.back = 0; return false; }
     L.back = (L.back || 0) + dt; if (L.back < .35) return false; const a = Math.atan2(-L.dir.z, L.dir.x) || 0, up = L.dir.y * L.v; c.lift = null; c.s = s; c.d = d; c.h = Math.max(.5, L.at.y - TRK.pos(s, d, 0, P).y); c.vh = Math.min(up, 8); c.psi = clamp(Math.atan2(Math.sin(h - a), Math.cos(h - a)), -.3, .3); c.air = 1; c.airT = Math.max(c.airT || 0, .3); c.from = null; c.noCut = 1; c.hands = 1; return true;
@@ -83,8 +83,24 @@ Object.assign(Game, {
     for (const o of this.cars) { if (!o.civ || o.wreck) continue; const g = lapGap(o.s, s); if (g > (o.opp ? -40 : -60 - 22 * T) && g < 90 + (o.opp && !o.across ? 24 * T + 40 : 40) && !this.players.some(p => p !== c && Math.abs(lapGap(p.s, o.s)) < 260)) o.gone = 1; }
     this.trT = Math.max(this.trT || 0, T); for (const x of this.lights || []) { const g = lapGap(x.s, s); if (g > -30 && g < 150) x.t = Math.max(x.t, T + 2.5); }
   },
+  onward(c, q) { // in the middle of a long flight: a later piece of road, on the side you steer to, that you can still reach
+    const L = c.lift, v = L.v, from = L.at, a0 = Math.atan2(-L.dir.z, L.dir.x), vy = clamp(L.dir.y * v, -60, 40), kick = L.eagle || c.rkt > 0 || c.mis > 0 ? 26 : 13, turn = q => Math.atan2(Math.sin(q), Math.cos(q)), V = new THREE.Vector3(), end = L.eagle ? TRK.LEN - 500 : Math.min((Math.floor(c.s / TRK.LAP) + 1) * TRK.LAP - 40, TRK.long ? TRK.LEN - 150 : 1e9), now = L.base + L.p.s1; TRK.pos(now, 0, 0, V); const was = Math.atan2(-(V.z - from.z), V.x - from.x); let best = null;
+    for (let s = now + 60; s < Math.min(end, c.s + 3200); s += 10) {
+      TRK.pos(s, 0, 0, V); const D = Math.hypot(V.x - from.x, V.z - from.z); if (D < 110 || D > v * 5.2 || D * 1.16 > (1 - L.k) * L.p.D * 1.1 + s - now) continue; /* only if it is quicker than landing first and driving there */ const T = D * 1.16 / v; if (T < 1) continue; const chord = Math.atan2(-(V.z - from.z), V.x - from.x);
+      if (turn(was - chord) * q < .03 || Math.abs(turn(a0 - chord)) > 1.15 || Math.abs(turn(TRK.head(s) - chord)) > 1.25) continue; if (skyPit(TRK.wrap(s)) || skyPit(TRK.wrap(s + 60)) || [0, 30, 60, 90].some(x => Math.abs(TRK.k(s + x)) > (L.eagle ? 1 / 110 : 1 / 75)) || RAMPS.some(r => { const g = lapGap(r.s, s); return g > -r.len - 30 && g < 70; })) continue;
+      const dy = V.y - from.y, G = clamp(2 * (vy - dy / T) / T, 3, 34), up = dy / T + G * T / 2; if (up - vy > kick) continue; const p = this.blend(L, this.arc(from.clone(), a0, V.clone(), TRK.head(s), D, T, up, G)); if (this.clearWay(p)) best = Object.assign(p, { s0: c.s, s1: s, d1: 0 });
+    } return best;
+  },
+  blend(L, n) { // out of the old path and into the new one without a jerk
+    const o = L.p, k0 = L.k, r = n.D / o.D, at = n.at, e = Math.min(.5, .85 * (1 - k0) / r), a = new THREE.Vector3(); return { D: n.D, at(u, out = new THREE.Vector3()) { at(u, out); return u < e ? out.lerp(o.at(k0 + u * r, a), 1 - smooth(0, e, u)) : out; } };
+  },
+  veer(c, dt, inp) { // the flight goes where you steer
+    const L = c.lift; if (!ROAD || !c.me || !L.at || L.fall || L.miss || c.reel > 0) return; const q = inp.hold || inp.roll || Math.abs(inp.steer) < .45 ? 0 : Math.sign(inp.steer); L.vt = q && q === L.vq ? (L.vt || 0) + dt : 0; L.vq = q; L.vw = (L.vw || 0) - dt; if (L.eagle && L.k > .15 && !L.hint && !(Save.told.veer > 1)) { L.hint = 1; if (this.onward(c, 1) || this.onward(c, -1)) { Save.told.veer = (Save.told.veer || 0) + 1; UI.msg('Steer to land further on'); } }
+    if (L.vt < .25 || L.vw > 0 || (L.veered || 0) >= (L.eagle || c.rkt > 0 ? 2 : 1) || L.k < .1 || L.k > .85 || (L.cut && L.k < .4 && !L.veered && q === (L.way ? -L.way : q))) return; /* early in a short cut, steering back means you changed your mind */ L.vw = .15; const p = this.onward(c, q); if (!p) return;
+    L.p = p; L.k = 0; L.base = 0; L.r = { ...L.r, s: c.s, d: c.d }; L.veered = (L.veered || 0) + 1; L.vw = .9; this.makeRoom(c, p.s1, p.D * 1.1 / L.v); Snd.noise(300, 1300, .9, .35, 'bandpass');
+  },
   liftStep(c, dt, inp) { // a shortcut is not one of the famous leaps
-    if (!c.lift.cut) return roomBase.liftStep.call(this, c, dt, inp); if (inp && this.backOut(c, dt, inp)) return; const keep = [this.leapt, this.leaps, Save.leapt]; this.leapt = new Set(); this.leaps = 1; Save.leapt = {}; try { roomBase.liftStep.call(this, c, dt, inp); } finally { [this.leapt, this.leaps, Save.leapt] = keep; } if (!c.lift && !c.wreck) c.inv = Math.max(c.inv, 1.4);
+    if (inp) this.veer(c, dt, inp); if (!c.lift.cut) return roomBase.liftStep.call(this, c, dt, inp); if (inp && this.backOut(c, dt, inp)) return; const keep = [this.leapt, this.leaps, Save.leapt]; this.leapt = new Set(); this.leaps = 1; Save.leapt = {}; try { roomBase.liftStep.call(this, c, dt, inp); } finally { [this.leapt, this.leaps, Save.leapt] = keep; } if (!c.lift && !c.wreck) c.inv = Math.max(c.inv, 1.4);
   },
   upBank(c, x, L, dt) { // x = 0 at the foot of the bank, 1 at the top
     c.psi = damp(c.psi, Math.max(c.psi, .05 + x * .3), x * 9, dt); c.v = Math.max(Math.min(c.v, 9), c.v - (4 + x * 16) * clamp(-c.psi * 3, .1, 1) * dt); if (c.d < L) { c.d = damp(c.d, L, 12, dt); if (c.v > 0) c.psi = Math.max(c.psi, 0); }
