@@ -30,11 +30,11 @@ const printTex = (w, h, draw) => canvasTex(w, h, c => { c.textAlign = 'center'; 
 // ---- fans in the stands ----
 const FANS = TRACK === 'oval' ? [
   { sheet: 1, s: 112, w: 36, h: 3.2, hold: 8, row: 24, lines: ['LESS RACING, MORE CRASHING'] },
-  { s: 18, row: 10, w: 3.6, h: 1.6, lines: ['GO LEFT!'], seed: 8, bg: '#f3efe2', ink: '#1a3f9a' },
-  { s: 214, row: 9, w: 4.2, h: 2.5, lines: ['THE GUY', 'BEHIND ME', "CAN'T SEE"], seed: 21 },
+  { s: 18, row: 10, w: 5.2, h: 2.3, two: 1, lines: ['GO LEFT!'], seed: 8, bg: '#f3efe2', ink: '#1a3f9a' },
+  { s: 214, row: 9, w: 5.6, h: 3.4, lines: ['THE GUY', 'BEHIND ME', "CAN'T SEE"], seed: 21, bg: '#d9ae70' },
 ] : TRACK === 'eight' ? [
-  { s: 262, row: 5, w: 3.8, h: 2, lines: ['MY OTHER SEAT', 'IS SAFER'], seed: 13 },
-  { s: 22, row: 5, w: 3, h: 2.3, lines: ['HI', 'MOM'], seed: 4, bg: '#f3efe2', ink: '#b3161c' },
+  { s: 262, row: 7, w: 6, h: 3, two: 1, lines: ['MY OTHER SEAT', 'IS SAFER'], seed: 13, bg: '#f3efe2', ink: '#1a3f9a' },
+  { s: 22, row: 5, w: 4.2, h: 3.2, lines: ['HI', 'MOM'], seed: 4, bg: '#f3efe2', ink: '#b3161c' },
 ] : [];
 const UP = [.03, .43, .845]; // people in the crowd picture who have both arms up and stay in their seats
 const RAIL = [.16, .57, .71]; // and people who keep their hands down
@@ -44,16 +44,17 @@ if (typeof addCrowd === 'function') {
       const near = people.filter(p => Math.abs(p[0] - f.s) < 6 && (TRACK !== 'eight' || p[1] > 0)), D = [...new Set(near.map(p => p[1].toFixed(2)))].map(Number).sort((a, b) => Math.abs(a) - Math.abs(b)); if (!D.length) continue; const d = D[f.row], y = near.find(p => Math.abs(p[1] - d) < .02)[2], at = (r, e) => people.filter(p => Math.abs(p[1] - D[r]) < .02 && Math.abs(p[0] - f.s) < e);
       const drop = (r, e) => { for (const p of at(r, e)) people.splice(people.indexOf(p), 1); }, r0 = D.indexOf(d);
       if (f.sheet) { drop(r0, f.w / 2 + .5); for (let i = 0; i < f.hold; i++) people.push([f.s + (i / (f.hold - 1) - .5) * (f.w - 1), d - .32, y + .6, RAIL[i % 3]]); /* up on the rail, with their hands on the edge of the sheet */ }
-      else { drop(r0, .95); people.push([f.s, d, y, UP[f.seed % 3]]); if (f.seed === 21) { drop(r0 + 1, 1.9); people.push([f.s + 1.42, D[r0 + 1], near.find(p => Math.abs(p[1] - D[r0 + 1]) < .02)[2], .845]); } } // and the one behind, leaning out to see something
+      else { const e = f.two ? [-f.w * .3, f.w * .3] : [0]; drop(r0, f.w * .3 + .6); e.forEach((x, i) => people.push([f.s + x, d, y, UP[(f.seed + i) % 3]])); if (f.seed === 21) { drop(r0 + 1, f.w / 2 + .6); people.push([f.s - f.w / 2 + .02, D[r0 + 1], near.find(p => Math.abs(p[1] - D[r0 + 1]) < .02)[2], .845]); } } // and the one behind, leaning out to see something
       J.push({ ...f, d, y });
     } crowdBase(G, people, upd);
   };
 }
 
-const CIVIL = 31.3; // 70 mph in metres per second
+const CIVIL = 62.6; // 140 mph in metres per second
+{ const m = UI.msg; UI.msg = function (...a) { UI.saidAt = Game.time; return m.apply(this, a); }; }
 const JV = new THREE.Vector3();
 Object.assign(Game, {
-  jokeM(map, o = {}) { const m = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85, side: o.two ? THREE.DoubleSide : THREE.FrontSide, alphaTest: o.cut ? .5 : 0 }); m.userData.lit = o.lit ?? .22; (this.jokeL = this.jokeL || []).push(m); return m; },
+  jokeM(map, o = {}) { const m = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85, side: o.two ? THREE.DoubleSide : THREE.FrontSide, alphaTest: o.cut ? .5 : 0 }); m.userData.lit = o.lit ?? .22; m.userData.day = o.day || 0; (this.jokeL = this.jokeL || []).push(m); return m; },
   panel(s, d, y, w, h, map, yaw, o = {}) { // yaw: 0 looks back at the cars that are coming, a quarter turn looks across the road
     const m = new THREE.Mesh(o.geo || new THREE.PlaneGeometry(w, h), this.jokeM(map, o)); TRK.pos(s, d, 0, JV); m.position.set(JV.x, o.abs ? y : JV.y + y, JV.z); m.rotation.order = 'YXZ'; m.rotation.set(o.back || 0, TRK.head(s) - Math.PI / 2 + yaw, o.roll || 0); m.receiveShadow = true; m.castShadow = !!o.cast; this.scene.add(m); return m;
   },
@@ -66,7 +67,7 @@ Object.assign(Game, {
       if (f.sheet) { // hangs over the rail of the balcony, a little slack between the hands that hold it
         const g = new THREE.PlaneGeometry(f.w, f.h, 48, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), t = (p.getY(i) / f.h + .5), n = f.hold - 1, a = Math.abs(Math.sin((x / (f.w - 1) + .5) * n * Math.PI)); p.setY(i, p.getY(i) - a * .16 * t - .1 * a * (1 - t)); p.setZ(i, .1 * Math.sin(x * 2.3) * (1 - t) + .06 * Math.sin(x * 5.1 + 1)); } g.computeVertexNormals();
         this.sheet = this.panel(f.s, f.d - 1.3, f.y + 1.2 - f.h / 2, f.w, f.h, cardTex(2700, 240, f.lines, { sheet: 1, bg: '#fffdf6', ink: ['#1b2f7a', '#b3161c'], fat: .18, seed: 9, top: .14 }), -Y, { geo: g, abs: 1, two: 1, cut: 1, cast: 1 });
-      } else { const a = f.w / f.h, m = this.panel(f.s, f.d - Math.sign(f.d) * .1, f.y + .93 + f.h / 2, f.w, f.h, cardTex(a > 1 ? 768 : 512, Math.round((a > 1 ? 768 : 512) / a), f.lines, { seed: f.seed, ink: f.ink, bg: f.bg, fold: .3 + f.seed % 5 * .1 }), -Y * .85, { abs: 1, cut: 1, roll: (f.seed % 2 ? 1 : -1) * .05, back: -.08 }), b = new THREE.Mesh(m.geometry, new THREE.MeshStandardMaterial({ color: 0xa8834f, roughness: .9, side: THREE.BackSide, map: m.material.map, alphaTest: .5 })); b.material.map = null; m.add(b); }
+      } else { const a = f.w / f.h, m = this.panel(f.s, f.d - Math.sign(f.d) * .1, f.y + .93 + f.h / 2, f.w, f.h, cardTex(a > 1 ? 768 : 512, Math.round((a > 1 ? 768 : 512) / a), f.lines, { seed: f.seed, ink: f.ink, bg: f.bg, fat: .2, fold: .3 + f.seed % 5 * .1 }), -Y * .85, { abs: 1, cut: 1, day: .16, roll: (f.seed % 2 ? 1 : -1) * .05, back: -.08 }), b = new THREE.Mesh(m.geometry, new THREE.MeshStandardMaterial({ color: 0xa8834f, roughness: .9, side: THREE.BackSide, map: m.material.map, alphaTest: .5 })); b.material.map = null; m.add(b); }
     }
     this['jokes_' + TRACK]?.(Y, hw);
   },
@@ -119,7 +120,7 @@ Object.assign(Game, {
     }
   },
   raceReady(old) {
-    jokeBase.raceReady.call(this, old); this.radio = {}; this.radioT = 0; this.goodT = 0; for (const c of this.players) { c.tame = !old || !!old.tame; c.v0 = undefined; c.shovedT = 0; } for (const m of this.jokeL || []) m.emissiveIntensity = (this.T.lamps || 0) * m.userData.lit;
+    jokeBase.raceReady.call(this, old); this.radio = {}; UI.saidAt = -9; for (const c of this.players) { c.tame = !old || !!old.tame; c.v0 = undefined; c.shovedT = 0; } for (const m of this.jokeL || []) m.emissiveIntensity = Math.max(m.userData.day, (this.T.lamps || 0) * m.userData.lit);
     if (this.washM) this.washM.visible = !this.T.wet && !this.T.snow; const q = this.tally; if (q) { q.y0 = q.y0 ?? q.m.position.y; q.n = 412; q.bent = 0; q.flip = 0; q.m.rotation.z = 0; q.m.position.y = q.y0; for (const c of this.cars) c.tallyX = null; this.tallyDraw(); }
   },
   wreck(c, by, kind) { jokeBase.wreck.call(this, c, by, kind); const q = this.tally; if (q?.n && Math.abs(lapGap(c.s, q.s)) < 45) this.tallyZero(); }, // a crash right under the sign counts too
@@ -127,10 +128,11 @@ Object.assign(Game, {
   washStep() { // everybody who drives through comes out dirtier
     const b = this.wash; if (!this.washM.visible) return; for (const c of this.cars) { const on = !c.air && !c.wreck && !c.lift && c.v > 8 && Math.abs(lapGap(c.s, b.s)) < b.l && Math.abs(c.d - b.d) < b.w + c.wid * .35; if (on && !c.washed && this.players.some(p => Math.abs(this.gap(c, p)) < 130)) { if (c.me) { c.mud = Math.min(1, (c.mud || 0) + .45); this.as(c, () => Snd.noise(900, 260, .4, .4, 'bandpass')); } for (let i = 0; i < 22; i++) { const q = i % 2 ? 1 : -1; this.fx.p(0, c.G.localToWorld(this.v[0].set(q * c.wid * .45, .2, c.len * .25)), { x: c.vel.x * .6 + (Math.random() - .5) * 9, y: 2 + Math.random() * 5, z: c.vel.z * .6 + (Math.random() - .5) * 9 }, .8, .16 + Math.random() * .3, .5, [.1, .066, .035], .95, 15); } } c.washed = on; }
   },
-  radioStep(dt) { // what the police say to each other. Each line once per chase
-    const P = this.offender || this.P, R = this.radio, say = (k, t) => { if (R[k] || this.radioT > 0) return; R[k] = 1; this.radioT = 5; this.as(P, () => { UI.msg(`Police radio: "${t}"`); Snd.noise(3000, 2200, .14, .16, 'bandpass'); }); }; this.radioT -= dt; if (!this.stars || !P || P.out) { if (!this.stars) { this.radio = {}; this.chaseT = 0; } return; } this.chaseT = (this.chaseT || 0) + dt; if (P.wreck) return;
-    if (P.space) { say('space', 'Not our problem.'); return; } if (this.chaseT < 3.5) return; if (P.id === 'ufo') say('ufo', "It's a... balloon?");
-    if (TRACK === 'oval' && !P.air && !P.lift && !P.heli) { const turn = TRK.k(P.s) > 1 / 420; if (turn && !R.in) { R.in = 1; if (!R.left) say('left', 'Turning left.'); else say('still', 'Still left.'); } else if (!turn) R.in = 0; }
+  radioStep(dt) { // what the police say to each other. Each line once per chase, only when they can see what they are talking about, and never on top of another message
+    const P = this.offender || this.P, R = this.radio; if (!this.stars || !P) { this.radio = {}; return; } if (P.wreck || P.out || P.inPit) return;
+    const see = m => this.cars.some(c => c.cop && !c.park && !c.wreck && Math.abs(this.gap(c, P)) < m), say = (k, t) => { if (R[k] || this.time - (UI.saidAt ?? -9) < 2.6) return; R[k] = 1; this.as(P, () => { UI.msg(`Police radio: "${t}"`); Snd.noise(3000, 2200, .14, .16, 'bandpass'); }); };
+    if (P.space) { if (P.space.t > 1.2) say('space', 'Not our problem.'); return; } if (P.id === 'ufo' && P.air && P.h > 4 && see(110)) say('ufo', 'What are we chasing?" "It\'s a... balloon?');
+    if (TRACK === 'oval') { const turn = TRK.k(P.s) > 1 / 420; R.turn = turn ? R.was === false || R.turn > 0 ? (R.turn || 0) + dt : 0 : 0; /* counts from the start of the turn, not when a chase begins halfway round */ R.was = turn; if (R.turn > 0 && R.turn < 4 && !P.air && !P.lift && !P.heli && !P.ride && !P.roof && see(110)) { if (!R.left) { say('left', 'Turning left.'); if (R.left) R.leftS = P.s; } else if (P.s - R.leftS > 700) say('still', 'Still left.'); } }
   },
   intenseStep(dt) {
     jokeBase.intenseStep.call(this, dt); this.radioStep(dt); if (this.tally) this.tallyStep(dt); if (this.wash) this.washStep();

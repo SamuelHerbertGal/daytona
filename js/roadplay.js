@@ -169,7 +169,7 @@ Object.assign(Game, {
   weaken(q, by, c) { const was = q.t > 0; roadBase.weaken.call(this, q, by, c); if (!was && q.t > 0) this.as(c, () => this.broken(q, c)); },
   broken(q, c) {
     if (q.k === 'hay') { this.hay++; if (this.hay === 3) { this.secret('hay'); this.giveSpecial(); } } if (q.k === 'hydrant') this.jets.push({ s: q.s, d: q.d - 2.2, lap: c.lap });
-    if (q.k === 'vault') { this.robbed = 1; if (this.stars) this.secret('inside'); this.offender = c; this.calm = 0; this.heat = Math.max(this.heat + 2, 4); this.copT = 1; setTimeout(() => { if (this.state === 'race') UI.msg('The alarm is ringing. Win with the police on your tail!', 1); }, 2100); }
+    if (q.k === 'vault') { this.robbed = 1; if (this.stars) this.secret('inside'); this.offender = c; this.calm = 0; this.heat = Math.max(this.heat + 2, 4); this.copT = 1; setTimeout(() => { if (this.state === 'race' && this.stars) UI.msg('The alarm is ringing. Win with the police on your tail!', 1); }, 2100); }
   },
   roadSigns(sign) {
     const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; for (const o of RD.twin ? [0, RD.twin] : [0]) sign(LANE.at[0] + o - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['SHORT CUT', '170 MPH'], dirt: ['BARN JUMP', '145 MPH'], pass: ['CLIFF', '155 MPH OR ELSE'] }[TRACK]; for (const r of RD.ramps) if (r.leap) sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
