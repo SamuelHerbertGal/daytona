@@ -36,7 +36,8 @@ const FANS = TRACK === 'oval' ? [
   { s: 262, row: 7, w: 6, h: 3, two: 1, lines: ['MY OTHER SEAT', 'IS SAFER'], seed: 13, bg: '#f3efe2', ink: '#1a3f9a' },
   { s: 22, row: 5, w: 4.2, h: 3.2, lines: ['HI', 'MOM'], seed: 4, bg: '#f3efe2', ink: '#b3161c' },
 ] : [];
-const UP = [.03, .43, .845]; // people in the crowd picture who have both arms up and stay in their seats
+const UP = [.07, .39]; // two people in the crowd picture who have both arms up and bounce along with everybody else
+const hop = (ph, t, x) => Math.max(0, Math.sin(t * (5 + ph * 5) + ph * 40)) * x; // how far off the seat they are: the same sum as in addCrowd
 const RAIL = [.16, .57, .71]; // and people who keep their hands down
 if (typeof addCrowd === 'function') {
   const crowdBase = addCrowd; window.addCrowd = addCrowd = function (G, people, upd) { // the sign holders are ordinary people from the crowd
@@ -44,9 +45,9 @@ if (typeof addCrowd === 'function') {
       const near = people.filter(p => Math.abs(p[0] - f.s) < 6 && (TRACK !== 'eight' || p[1] > 0)), D = [...new Set(near.map(p => p[1].toFixed(2)))].map(Number).sort((a, b) => Math.abs(a) - Math.abs(b)); if (!D.length) continue; const d = D[f.row], y = near.find(p => Math.abs(p[1] - d) < .02)[2], at = (r, e) => people.filter(p => Math.abs(p[1] - D[r]) < .02 && Math.abs(p[0] - f.s) < e);
       const drop = (r, e) => { for (const p of at(r, e)) people.splice(people.indexOf(p), 1); }, r0 = D.indexOf(d);
       if (f.sheet) { drop(r0, f.w / 2 + .5); for (let i = 0; i < f.hold; i++) people.push([f.s + (i / (f.hold - 1) - .5) * (f.w - 1), d - .32, y + .6, RAIL[i % 3]]); /* up on the rail, with their hands on the edge of the sheet */ }
-      else { const e = f.two ? [-f.w * .3, f.w * .3] : [0]; drop(r0, f.w * .3 + .6); e.forEach((x, i) => people.push([f.s + x, d, y, UP[(f.seed + i) % 3]])); if (f.seed === 21) { drop(r0 + 1, f.w / 2 + .6); people.push([f.s - f.w / 2 + .02, D[r0 + 1], near.find(p => Math.abs(p[1] - D[r0 + 1]) < .02)[2], .845]); } } // and the one behind, leaning out to see something
+      else { const e = f.two ? [-f.w * .3, f.w * .3] : [0]; drop(r0, f.w * .3 + .6); e.forEach((x, i) => people.push([f.s + x, d, y, UP[i]])); if (f.seed === 21) { drop(r0 + 1, f.w / 2 + .6); people.push([f.s - f.w / 2 + .02, D[r0 + 1], near.find(p => Math.abs(p[1] - D[r0 + 1]) < .02)[2], .78]); } } // and the one behind, leaning out to see something
       J.push({ ...f, d, y });
-    } crowdBase(G, people, upd);
+    } crowdBase(G, people, upd); if (FANS.length) upd.push((dt, t) => Game.waveSigns(t, G.userData.excite.value));
   };
 }
 
@@ -66,10 +67,14 @@ Object.assign(Game, {
     for (const f of this.fanCards || []) {
       if (f.sheet) { // hangs over the rail of the balcony, a little slack between the hands that hold it
         const g = new THREE.PlaneGeometry(f.w, f.h, 48, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), t = (p.getY(i) / f.h + .5), n = f.hold - 1, a = Math.abs(Math.sin((x / (f.w - 1) + .5) * n * Math.PI)); p.setY(i, p.getY(i) - a * .16 * t - .1 * a * (1 - t)); p.setZ(i, .1 * Math.sin(x * 2.3) * (1 - t) + .06 * Math.sin(x * 5.1 + 1)); } g.computeVertexNormals();
-        this.sheet = this.panel(f.s, f.d - 1.3, f.y + 1.2 - f.h / 2, f.w, f.h, cardTex(2700, 240, f.lines, { sheet: 1, bg: '#fffdf6', ink: ['#1b2f7a', '#b3161c'], fat: .18, seed: 9, top: .14 }), -Y, { geo: g, abs: 1, two: 1, cut: 1, cast: 1 });
-      } else { const a = f.w / f.h, m = this.panel(f.s, f.d - Math.sign(f.d) * .1, f.y + .93 + f.h / 2, f.w, f.h, cardTex(a > 1 ? 768 : 512, Math.round((a > 1 ? 768 : 512) / a), f.lines, { seed: f.seed, ink: f.ink, bg: f.bg, fat: .2, fold: .3 + f.seed % 5 * .1 }), -Y * .85, { abs: 1, cut: 1, day: .16, roll: (f.seed % 2 ? 1 : -1) * .05, back: -.08 }), b = new THREE.Mesh(m.geometry, new THREE.MeshStandardMaterial({ color: 0xa8834f, roughness: .9, side: THREE.BackSide, map: m.material.map, alphaTest: .5 })); b.material.map = null; m.add(b); }
+        this.sheetP = Float32Array.from(p.array); this.sheet = this.panel(f.s, f.d - 1.3, f.y + 1.2 - f.h / 2, f.w, f.h, cardTex(2700, 240, f.lines, { sheet: 1, bg: '#fffdf6', ink: ['#1b2f7a', '#b3161c'], fat: .18, seed: 9, top: .14 }), -Y, { geo: g, abs: 1, two: 1, cut: 1, cast: 1 });
+      } else { const a = f.w / f.h, m = this.panel(f.s, f.d - Math.sign(f.d) * .1, f.y + .93 + f.h / 2, f.w, f.h, cardTex(a > 1 ? 768 : 512, Math.round((a > 1 ? 768 : 512) / a), f.lines, { seed: f.seed, ink: f.ink, bg: f.bg, fat: .2, fold: .3 + f.seed % 5 * .1 }), -Y * .85, { abs: 1, cut: 1, day: .16, roll: (f.seed % 2 ? 1 : -1) * .05, back: -.08 }), b = new THREE.Mesh(m.geometry, new THREE.MeshStandardMaterial({ color: 0xa8834f, roughness: .9, side: THREE.BackSide, map: m.material.map, alphaTest: .5 })); b.material.map = null; m.add(b); m.userData.fan = { y: m.position.y, z: m.rotation.z, two: f.two, half: f.w * .3, seed: f.seed }; (this.cards = this.cards || []).push(m); }
     }
     this['jokes_' + TRACK]?.(Y, hw);
+  },
+  waveSigns(t, x) { // a sign goes up and down with the hands that hold it. With two people, it tips towards the one who is down
+    for (const m of this.cards || []) { const f = m.userData.fan, a = hop(UP[0], t, x), b = f.two ? hop(UP[1], t, x) : a, q = Math.sin(t * 1.7 + f.seed); m.position.y = f.y + (a + b) / 2; m.rotation.z = f.z + (f.two ? Math.atan2(a - b, f.half * 2) : q * .045) + q * .012; }
+    const s = this.sheet; if (!s) return; const p = s.geometry.attributes.position, o = this.sheetP; for (let i = 0; i < p.count; i++) { const X = o[i * 3], k = .5 - o[i * 3 + 1] / 3.2; /* the top is held, the bottom hangs loose */ p.setZ(i, o[i * 3 + 2] + k * (.16 + .13 * Math.sin(X * .9 - t * 2.6) + .07 * Math.sin(X * 2.1 - t * 4.3))); p.setY(i, o[i * 3 + 1] + (1 - k * .5) * .05 * Math.sin(X * .7 + t * 3.1)); } p.needsUpdate = true;
   },
   jokes_oval(Y) { // a small trophy shop outside the first turn
     const s = 640, d = TRK.W / 2 + 28, w = 17, h = 3.4, y = 12.4, m = this.panel(s, d, y, w, h, printTex(1280, 256, (c, t) => { c.fillStyle = '#7a1410'; c.fillRect(0, 0, 1280, 256); c.strokeStyle = '#ffd21f'; c.lineWidth = 10; c.strokeRect(14, 14, 1252, 228); t('2ND PLACE TROPHIES', 640, 84, 128, 1180, '#ffe9c0'); t('HALF OFF', 640, 190, 104, 900, '#ffd21f', 'italic 900'); }), -Y * .62, { abs: 1, lit: .8 });
