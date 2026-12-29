@@ -21,12 +21,12 @@ const TRK = TRACK === 'eight' ? eightTrack() : ROAD ? roadTrack() : (() => {
   const wrap = s => ((s % LEN) + LEN) % LEN;
   const at = (A, s) => { s = wrap(s) / DS; const i = s | 0; return lerp(A[i], A[Math.min(N, i + 1)], s - i); };
   // World position. Pivot is the inside edge of the racing surface, so the banking rises toward the wall.
-  const pos = (s, d, up = 0, out = new THREE.Vector3()) => {
+  const pos = (s, d, up = 0, out = new THREE.Vector3(), soft) => { // soft: see leanAt in util.js
     const hd = at(HD, s), b = at(BK, s), c = Math.cos(b), n = Math.sin(b); let e = d + W / 2, off, y;
-    if (e >= 0) { off = -W / 2 + Math.min(e, W + 1) * c + Math.max(0, e - W - 1); y = Math.min(e, W + 1) * n; if (e > W + 1) y = Math.max(-.5, y - (e - W - 1) * .33 + .2); }
+    if (e >= 0) { off = -W / 2 + Math.min(e, W + 1) * c + Math.max(0, e - W - 1); y = Math.min(e, W + 1) * n; if (e > W + 1) y = Math.max(-.5, y - (e - W - 1) * .33 + .2 * (soft ? smooth(0, 2.5, e - W - 1) : 1)); }
     else { off = d; y = e > -APRON ? e * .035 * (b / deg / 31) : -APRON * .035 * (b / deg / 31); }
     const nx = Math.sin(hd), nz = Math.cos(hd); // right-hand normal
-    out.set(at(X, s) + nx * off, y, at(Z, s) + nz * off); if (up) { const k = e >= 0 && e <= W + 1 ? 1 : 0; out.y += up * (k ? c : 1); if (k) { out.x -= nx * n * up; out.z -= nz * n * up; } }
+    out.set(at(X, s) + nx * off, y, at(Z, s) + nz * off); if (up) { const k = leanAt(e, W + 1, soft); out.y += up * lerp(1, c, k); if (k) { out.x -= nx * n * up * k; out.z -= nz * n * up * k; } }
     return out;
   };
   const a = [0, 1, 2, 3].map(() => new THREE.Vector3());

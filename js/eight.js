@@ -10,10 +10,10 @@ function eightTrack() {
   for (let i = 0; i <= N; i++) { const u = i * DS + FROM; X[i] = x; Z[i] = -y; HD[i] = h; K[i] = ku(u); BK[i] = 21 * Math.PI / 180 * smooth(0, 1, Math.abs(K[i]) * R) * Math.sign(K[i]); h += ku(u + DS / 2) * DS; x += Math.cos(h) * DS; y += Math.sin(h) * DS; }
   const ex = X[N] - X[0], ez = Z[N] - Z[0]; for (let i = 0; i <= N; i++) { X[i] -= ex * i / N; Z[i] -= ez * i / N; } HD[N] = HD[0];
   const wrap = s => ((s % LEN) + LEN) % LEN, at = (Q, s) => { s = wrap(s) / DS; const i = Math.min(N - 1, s | 0); return lerp(Q[i], Q[i + 1], s - i); };
-  const pos = (s, d, up = 0, out = new THREE.Vector3()) => {
+  const pos = (s, d, up = 0, out = new THREE.Vector3(), soft) => { // soft: see leanAt in util.js
     const hd = at(HD, s), b = at(BK, s), sg = b < 0 ? -1 : 1, c = Math.cos(b), n = Math.sin(Math.abs(b)), e = d * sg + W / 2; let off, yy = 0;
-    if (e >= 0) { off = (-W / 2 + Math.min(e, W + 1) * c + Math.max(0, e - W - 1)) * sg; yy = Math.min(e, W + 1) * n; if (e > W + 1) yy = Math.max(-.5, yy - (e - W - 1) * .33 + .2 * Math.min(1, n * 9)); } else off = d;
-    const nx = Math.sin(hd), nz = Math.cos(hd); out.set(at(X, s) + nx * off, yy, at(Z, s) + nz * off); if (up) { const on = e >= 0 && e <= W + 1; out.y += up * (on ? c : 1); if (on) { out.x -= nx * n * sg * up; out.z -= nz * n * sg * up; } } return out;
+    if (e >= 0) { off = (-W / 2 + Math.min(e, W + 1) * c + Math.max(0, e - W - 1)) * sg; yy = Math.min(e, W + 1) * n; if (e > W + 1) yy = Math.max(-.5, yy - (e - W - 1) * .33 + .2 * Math.min(1, n * 9) * (soft ? smooth(0, 2.5, e - W - 1) : 1)); } else off = d;
+    const nx = Math.sin(hd), nz = Math.cos(hd); out.set(at(X, s) + nx * off, yy, at(Z, s) + nz * off); if (up) { const k = leanAt(e, W + 1, soft); out.y += up * lerp(1, c, k); if (k) { out.x -= nx * n * sg * up * k; out.z -= nz * n * sg * up * k; } } return out;
   };
   const a = [0, 1, 2, 3].map(() => new THREE.Vector3());
   const basis = (s, d, m = new THREE.Matrix4()) => { pos(s + 1.4, d, 0, a[0]).sub(pos(s - 1.4, d, 0, a[1])).normalize(); pos(s, d + .8, 0, a[2]).sub(pos(s, d - .8, 0, a[3])).normalize(); const up = a[1].crossVectors(a[2], a[0]).normalize(); a[2].crossVectors(a[0], up); return m.makeBasis(a[2], up, a[3].copy(a[0]).negate()); };

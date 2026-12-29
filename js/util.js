@@ -6,6 +6,8 @@ const TRACK = (t => t === 'eight' || ROADLIST.some(r => r.id === t) ? t : 'oval'
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// How much 'up' leans along with a banked road, e metres from its lower edge, on a road w wide. Scenery stands straight as soon as it is beside the road (that places it, so keep it). The camera passes that edge while you drive or fly, so for the camera (soft) the lean fades away over a few metres.
+const leanAt = (e, w, soft) => soft ? smooth(-8, 0, e) * smooth(w + 8, w, e) : e >= 0 && e <= w ? 1 : 0;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
