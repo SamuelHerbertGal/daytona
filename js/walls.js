@@ -70,7 +70,7 @@ Object.assign(Game, {
     return clamp(t, -6, 6);
   },
   view(dt) {
-    const P = this.P, C = this.camera.position, psi = P.psi; P.cut = Math.abs(P.cut || 0) < .002 || P.way || P.lift ? 0 : clamp(damp(P.cut, 0, 9, dt), -.4, .4); P.psi += P.cut; try { wallBase.view.call(this, dt); } finally { P.psi = psi; } if (P.out || this.orbit || this.cam === 1 && !this.peek()) { P.camJ = 0; return; } const t = this.camOver(P, C); P.camJ = dt > 0 ? damp(P.camJ || 0, t, 11, dt) : P.camJ || 0; if (Math.abs(P.camJ) < .002) { P.camJ = 0; return; }
+    const P = this.P, C = this.camera.position, psi = P.psi; P.camTurn = Math.abs(P.camTurn || 0) < .002 || P.way || P.lift ? 0 : clamp(damp(P.camTurn, 0, 9, dt), -.4, .4); P.psi += P.camTurn; try { wallBase.view.call(this, dt); } finally { P.psi = psi; } if (P.out || this.orbit || this.cam === 1 && !this.peek()) { P.camJ = 0; return; } const t = this.camOver(P, C); P.camJ = dt > 0 ? damp(P.camJ || 0, t, 11, dt) : P.camJ || 0; if (Math.abs(P.camJ) < .002) { P.camJ = 0; return; }
     const h = TRK.head(P.s); C.x += Math.sin(h) * P.camJ; C.z += Math.cos(h) * P.camJ;
   },
 });
