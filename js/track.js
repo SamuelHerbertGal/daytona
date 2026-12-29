@@ -76,6 +76,13 @@ function trackStrip(s0, s1, step, cols, uvf) { // ribbon following the track; co
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 
+function wallEnds(g, ends) { // closes the ends of a wall, so that it is solid and not a folded sheet. ends = list of [s, outline], outline = list of [d, up] from one foot over the top to the other
+  const P = [...g.attributes.position.array], N = [...g.attributes.normal.array], U = g.attributes.uv && [...g.attributes.uv.array], I = [...g.index.array], n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (const [s, L] of ends) { const a = L[0], z = L[L.length - 1], v = [[(a[0] + z[0]) / 2, Math.min(a[1], z[1])], ...L].map(q => TRK.pos(s, q[0], q[1], new THREE.Vector3())); n.subVectors(v[2], v[1]).cross(e.subVectors(v[3], v[1])).normalize();
+    for (const k of [1, -1]) { const b = P.length / 3; for (const p of v) { P.push(p.x, p.y, p.z); N.push(n.x * k, n.y * k, n.z * k); if (U) U.push(0, s); } for (let i = 1; i < v.length - 1; i++) { const c = e.subVectors(v[i], v[0]).cross(new THREE.Vector3().subVectors(v[i + 1], v[0])).dot(n) * k > 0; I.push(b, b + (c ? i : i + 1), b + (c ? i + 1 : i)); } } } // seen from both sides
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (U) o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); o.setIndex(I); return o;
+}
+
 const TIMES = {
   day: { name: 'Afternoon', sun: [.45, .62, .5], sunC: 0xfff0d8, sunI: 3.3, top: [.10, .27, .62], hor: [.60, .74, .88], glow: [1.0, .85, .6], fog: 0xa9bfd2, env: .95, cloud: [1.0, .99, .97], shade: [.50, .57, .68], expo: 1.0, cover: .5, lamps: 0 },
   sunset: { name: 'Sunset', sun: [-.72, .2, .52], sunC: 0xffa45c, sunI: 3.5, top: [.10, .17, .42], hor: [1.0, .52, .26], glow: [1.7, .72, .22], fog: 0xc98f70, env: .9, cloud: [1.25, .68, .42], shade: [.30, .23, .36], expo: 1.08, cover: .56, lamps: .55 },
@@ -211,7 +218,7 @@ function buildWorld(scene, Q) {
   const conc = new THREE.MeshStandardMaterial({ color: 0xd9dad6, roughness: .7 }), ads = sponsorTex();
   const adM = new THREE.MeshStandardMaterial({ map: ads, roughness: .5 });
   const GAP = [3050, 3240], gapless = [[0, GAP[0]], [GAP[1], 4000]], shut = s => s < GAP[0] || s > GAP[1]; // the way out to the service ramp
-  for (const [a, b] of gapless) add(trackStrip(a, b, 4, [[out - .45, 0], [out - .45, 1.15], [out, 1.15], [out + .02, -1]]), conc, { cast: false });
+  for (const [a, b] of gapless) { const L = [[out - .45, 0], [out - .45, 1.15], [out, 1.15], [out + .02, -1]]; add(wallEnds(trackStrip(a, b, 4, L), [[a ? a : b, L]]), conc, { cast: false }); }
   const adG = (s0, d, h0, h1, len, i, flip) => { const k = i % 8, u0 = k % 2 * .5, v0 = 1 - (k >> 1) * .25; return trackStrip(s0, s0 + len, len / 3, [[d, h0], [d, h1]], (s, _, j) => { let t = (s - s0) / len; if (flip) t = 1 - t; return [u0 + t * .5, j ? v0 : v0 - .25]; }); };
   const merge = L => BufferGeometryUtils.mergeGeometries(L);
   { const L = []; for (let i = 0, s = 20; s < 3980; s += 26, i++) if (shut(s) && shut(s + 8.6)) L.push(adG(s, out - .47, .14, 1.05, 8.6, i, true)); const m = merge(L); add(m, new THREE.MeshStandardMaterial({ map: ads, roughness: .5, side: THREE.DoubleSide })); }
