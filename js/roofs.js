@@ -112,7 +112,7 @@ Object.assign(Game, {
     }
     if (c.misM) { c.misS = c.misM.visible ? Math.min(1, (c.misS || 0) + dt * 3) : 0; c.misM.position.y = -.28 - .9 * (1 - smooth(0, 1, c.misS)); c.misM.scale.setScalar(Math.max(.05, smooth(0, .7, c.misS))); } // it slides out from under the floor
   },
-  upright(c, dt) { if (TRACK !== 'eight' || !c.me) return; c.lvl = damp(c.lvl || 0, (c.onr?.perch || (c.air && Math.abs(c.d) > 14 && this.nearPad(c))) && !c.wreck ? 1 : 0, 6, dt); TRK.level = c.lvl > .005 ? c.lvl : 0; }, // on a level roof the car and the camera stand level
+  upright(c, dt) { if (TRACK !== 'eight' || !c.me) return; c.lvl = damp(c.lvl || 0, (c.onr?.perch || (c.air && Math.abs(c.d) > 14 && this.nearPad(c))) && !c.wreck || c.pad ? 1 : 0, 6, dt); TRK.level = c.lvl > .005 ? c.lvl : 0; }, // on a level roof the car and the camera stand level
   view(dt) {
     TRK.level = this.P.lvl || 0; roofBase.view.call(this, dt); TRK.level = 0; const P = this.P, C = this.camera, g = P.G.position, m = this.rideOf(P), V = P.eye = P.eye || { m, t: 9, p: new THREE.Vector3(), q: new THREE.Quaternion(), p0: new THREE.Vector3(), q0: new THREE.Quaternion() };
     if (m !== V.m) { if (V.p.length() < 60) { V.t = 0; V.p0.copy(V.p); V.q0.copy(V.q); } V.m = m; }

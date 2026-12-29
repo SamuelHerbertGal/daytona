@@ -67,7 +67,7 @@ Object.assign(Game, {
   hitBars(c, dt) { if (!c.way) wayBase.hitBars.call(this, c, dt); },
   bounds(c) { if (c.way) return; if (c.me && !c.air && !(c.inv > 0) && Math.abs(c.steer) > .3 && WAYS.some(W => W.door && W.door.q === Math.sign(c.steer) && c.d * W.door.q > 0 && lapGap(c.s, W.door.a) > -30 && lapGap(c.s, W.door.b) < 14)) { c.inv = .01; wayBase.bounds.call(this, c); if (c.inv === .01) c.inv = 0; return; } /* turning off a moment too early or too late only brushes the fence */ if (c.me && c.air && !c.wreck && (this.aside(c) || this.nearWay(c))) return; return wayBase.bounds.call(this, c); },
   terrain(c, dt) {
-    if (c.way) return c.air || c.wreck ? this.offWay(c) : this.wayStep(c, dt); if (!c.me || !WAYS.length || c.wreck) return wayBase.terrain.call(this, c, dt); if (!c.air && !c.onr && !c.exitWay && this.turnIn(c)) return; if ((c.air && this.flyIn(c)) || this.offEdge(c)) return; if (!c.air && c.h < 1) this.guard(c, dt); const y0 = c.air ? c.h : 0; wayBase.terrain.call(this, c, dt); if (y0 && !c.lift && !c.wreck) this.touchWay(c, y0);
+    if (c.wreck) return; /* a wreck looks after itself: see tumble */ if (c.way) return c.air ? this.offWay(c) : this.wayStep(c, dt); if (!c.me || !WAYS.length || c.wreck) return wayBase.terrain.call(this, c, dt); if (!c.air && !c.onr && !c.exitWay && this.turnIn(c)) return; if ((c.air && this.flyIn(c)) || this.offEdge(c)) return; if (!c.air && c.h < 1) this.guard(c, dt); const y0 = c.air ? c.h : 0; wayBase.terrain.call(this, c, dt); if (y0 && !c.lift && !c.wreck) this.touchWay(c, y0);
   },
   guard(c, dt) { // open ground beside a cutting: its wall is something you can lean on
     for (const W of WAYS) { if (!W.guard || Math.abs(c.d) < W.rim(c.s) || Math.hypot(c.wpos.x - W.mid.x, c.wpos.z - W.mid.z) > W.mid.r + 12) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z), e = W.wide(f.u) + .9 + c.wid / 2; if (f.u < W.in || f.u > W.r0 + 1 || Math.abs(f.x) > e) continue; const q = Math.sign(f.x) || 1, h = turnBy(TRK.head(c.s) - c.psi - W.head(f.u)); c.d += q * Math.min(e - Math.abs(f.x), 30 * dt); if (-h * q < 0) c.psi = damp(c.psi, turnBy(TRK.head(c.s) - W.head(f.u)), 10, dt); if (c.v > 12 && Math.random() < .4) { this.fx.sparks(c.wpos.clone().setY(c.wpos.y + .5), c.vel, 3, 5); if (Math.random() < .25) Snd.play('scrape'); } }
@@ -126,8 +126,21 @@ Object.assign(Game, {
     if (to) { this.onTo(c, to.W, to.u, to.x || 0, Math.atan2(-L.dir.z, L.dir.x)); c.way.flew = 1; to.W.landed?.(c, this); return; } c.inv = Math.max(c.inv, 1); if (ROAD) c.v = Math.min(c.v, Math.max(30, this.cornerV(c, 14))); if (W) this.wayDone(c, W);
   },
   mover(c, dt, inp) { if (c.way) this.offWay(c); return wayBase.mover.call(this, c, dt, inp); },
-  wreck(c, by, kind) { c.way = null; if (c.lift?.own) c.lift = null; return wayBase.wreck.call(this, c, by, kind); },
-  raceReady(old) { wayBase.raceReady.call(this, old); for (const c of this.players) { c.way = null; c.wayOnce = new Set(); } for (const W of WAYS) W.ready?.(this); },
+  // ---- a crash up there or down there: the wreck stays on the floor it was driving on, and you drive on from there ----
+  wreck(c, by, kind) { const p = c.onr; if (c.lift?.own) c.lift = null; wayBase.wreck.call(this, c, by, kind); if (!(c.wreck > 0)) return; if (kind === 'lake') c.way = null; if (c.way) c.way.over = 0; c.pad = !c.way && p?.perch ? p : null; },
+  crashAt(c) { return (this.cv = this.cv || new THREE.Vector3()).copy(c.wpos).setY(c.wpos.y + c.h); }, // where smoke and sparks belong: wpos is on the ground, also when the car is above or below it
+  floorAt(c, up = 1) { let y = 0; for (const r of this.ramps || RAMPS) { if (r.perch || r.top || r.roof || r.haul) continue; const x = lapGap(c.s, r.s); if (x < 0 || x > r.len + (r.flat || 0) + (r.back || 0) || Math.abs(c.d - r.d) > r.w / 2) continue; const h = rampH(r, x, c.d); if (h < c.h + up) y = Math.max(y, h); } return y; }, // a jump under a wreck carries it
+  stopIn(c, room, dt, v0 = 0) { const v = c.v - v0; if (v > 0 && v / .75 > room) c.v = v0 + Math.max(0, v - v * v / (2 * Math.max(.05, room)) * dt); }, // brakes evenly, so that it lies still before the edge
+  padNext(c, p) { const s = p.s + p.len + p.flat + 1.5; return p.train ? null : PADS.find(q => { const x = lapGap(s, q.s); return q !== p && !q.train && x >= 0 && x < q.flat && Math.abs(c.d - q.d) < q.w / 2 - 1 && Math.abs((q.Y ?? q.hgt) - (p.Y ?? p.hgt)) < .6; }); },
+  tumble(c, dt) {
+    const w = c.way; if (w) {
+      const W = w.W, e = Math.max(0, W.wide(w.u) - c.wid / 2 - .4); if (W.end !== 'road') this.stopIn(c, W.n - 4 - w.u, dt); w.u += c.v * dt; { const q = Math.sign(W.D[W.n] || 0), lim = TRK.W / 2 - c.wid / 2 + .3, to = W.end === 'road' && w.u > W.n - 45 && c.d * q > lim ? w.x - q * (c.d * q - lim) : w.x; w.x = damp(w.x, clamp(to, -e, e), 5, dt); } /* on the way out it slides over to the road */ w.t = 0; const top = W.roofAt ? W.roofAt(w.u) : W.ceil; if (top) { const m = Math.max(0, top - Math.max(c.top, c.wid) - .3); if (c.wy > m) { c.wy = m; c.jump = -Math.abs(c.jump) * .3; } } /* it bounces off the ceiling */
+      if (w.u >= W.n) { if (W.end === 'road') this.backOn(c); else w.u = W.n - .1; } if (c.way) this.follow(c); return;
+    }
+    let p = c.pad, v0 = p.v || 0; c.v += v0 * (1 - Math.exp(-.75 * dt)); let room = p.flat - 3 - lapGap(c.s, p.s), q = p; for (let i = 0; i < 6 && (q = this.padNext(c, q)); i++) room += q.flat; this.stopIn(c, room, dt, v0); c.s += c.v * dt; if (lapGap(c.s, p.s) > p.flat && (q = this.padNext(c, p))) p = c.pad = q; this.tune(c); const e = Math.max(0, p.w / 2 - 1.4); c.d = damp(c.d, clamp(c.d, p.d - e, p.d + e), 5, dt); c.h = p.hgt;
+  },
+  upAgain(c) { const w = c.way, p = c.pad; c.pad = null; if (!w) { c.onr = p; c.h = p.hgt; c.v = Math.max(c.v, (p.v || 0) + 12); return; } const W = w.W, e = Math.max(0, W.wide(w.u) - c.wid / 2 - .3); w.x = clamp(w.x, -e, e); w.t = 0; c.v = 58; if (ROAD) this.along(c, () => { c.v = Math.min(48, this.cornerV(c, 9) * .9); }); this.follow(c); },
+  raceReady(old) { wayBase.raceReady.call(this, old); for (const c of this.players) { c.way = c.pad = null; c.wayOnce = new Set(); } for (const W of WAYS) W.ready?.(this); },
 
   useSpecial() { const P = this.P, w = P?.way; if (w && ['wings', 'space'].includes(P.sp) && w.W.roofAt && w.W.roofAt(w.u) < 20) { UI.msg('Not under a roof', 1); return; } wayBase.useSpecial.call(this); },
   extraStep(dt) { wayBase.extraStep.call(this, dt); for (const t of Build.flow || []) t.value = this.time; },
