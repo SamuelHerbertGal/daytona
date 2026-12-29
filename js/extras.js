@@ -176,7 +176,7 @@ Object.assign(Game, {
     c.charged = 0; this.flash = 1; const a = c.wpos.clone().setY(c.wpos.y + 1); this.fx.boom(a, c.vel, .6); this.fx.rings[this.fx.ri].s = 4; Snd.noise(6000, 200, .8, .9, 'bandpass'); let n = 0; for (const o of [...this.cars]) { if (o === c || o.wreck || o.haul || Math.abs(this.gap(o, c)) > 60) continue; this.bolt(a, o.wpos.clone().setY(o.wpos.y + 1)); this.hurt(o, 999, c, 0, 'zap'); if (o.wreck > 0 && !o.civ) n++; } if (n >= 2) this.feat('zap'); else UI.msg(n ? 'Zap! One down. Two at once is the trick' : 'Zap! Nobody close enough');
   },
   freeze(o) { if (o.haul || o.wreck) return; o.frozen = 5; for (let i = 0; i < 14; i++) this.fx.p(0, o.wpos, { x: o.vel.x + (Math.random() - .5) * 8, y: 2 + Math.random() * 6, z: o.vel.z + (Math.random() - .5) * 8 }, .9, .6, 2.6, [.92, .96, 1], .8, 8); },
-  arc(o, w, c) { // plasma jumps between wet cars
+  plasmaHop(o, w, c) { // plasma jumps between wet cars
     if (!this.T.wet) return; this.cars.filter(q => q !== o && q !== c && !q.wreck && !q.haul && Math.abs(this.gap(q, o)) < 40).sort((a, b) => Math.abs(this.gap(a, o)) - Math.abs(this.gap(b, o))).slice(0, 2).forEach(q => { this.bolt(o.wpos.clone().setY(o.wpos.y + 1), q.wpos.clone().setY(q.wpos.y + 1)); this.hurt(q, w.dmg * .7, c, 0, 'zap'); });
   },
   funnel(s, d) {
