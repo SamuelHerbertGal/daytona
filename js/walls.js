@@ -27,9 +27,10 @@ Object.assign(Game, {
     if (b < 90) { const X = b + e; set('R', Math.abs(X - hw) < .05 ? face(1) : X > hw ? .36 : .12, X); } if (a > -90) { const X = a - e; set('L', Math.abs(X + hw) < .05 ? face(0) : X < -hw ? .36 : .12, X); } if (c.walls && c.s - c.walls.s > .1 || c.walls && c.s < c.walls.s) c.walls.s = c.s;
   },
   bounds(c) {
-    if (c.walls) { c.walls.L = -1e9; c.walls.R = 1e9; } const psi = c.psi, d = c.d, least = c.air ? .04 : .1, fly = c.me && !c.wreck && (c.air || c.backIn); wallBase.bounds.call(this, c); const m = c.d - d, far = Math.abs(m); c.backIn = 0;
+    if (c.walls) { c.walls.L = -1e9; c.walls.R = 1e9; } const psi = c.psi, d = c.d, least = c.air || c.flewIn ? .04 : .1, fly = c.me && !c.wreck && (c.air || c.backIn); wallBase.bounds.call(this, c); const m = c.d - d, far = Math.abs(m); c.backIn = 0; c.flewIn = c.air; /* still counts in the step in which it lands */
     if (far > .3 && c.sw * m > 0) c.sw -= Math.sign(m) * Math.min(Math.abs(c.sw), far); // the car is already drawn that far over
     if (fly && far > .4) { c.d = d + Math.sign(m) * Math.max(.4, far * .15); c.backIn = 1; } // flew out over a turn-off and did not make it: you glide back to the road, not in one jump
+    c.inward = c.me && far > .3 && Math.abs(c.d) > TRK.W / 2 - c.wid / 2 + .5; // still on its way back, also over the pavement
     if (c.swingPsi == null && Math.abs(c.psi - psi) > least) c.swingPsi = psi; // a wall hit in mid-air, or while landing, turns the car round at one stroke. A car on the ground already lines up with the wall just before
   },
   swung(c, dt, f) { // draws the car, or the view, at the angle it is still swinging away from after such a hit
@@ -66,7 +67,7 @@ Object.assign(Game, {
   placeAt(c, dt) {
     const j = this.beside(c), j0 = c.sj || 0, dj = c.way ? 0 : clamp(c.d - (c.djX ?? c.d), -1.5, 1.5), give = Math.max(.2, dt * 12); c.djX = c.d; /* never at one stroke, except as fast as the car itself slides at the jump */
     c.sj = !dt ? j : Math.abs(j) < Math.abs(j0) && j * j0 >= 0 ? j0 + clamp(damp(j0, j, 10, dt) - j0, -give, give) : j0 + clamp(j - j0, -give - Math.max(0, dj), give + Math.max(0, -dj)); if (Math.abs(c.sj) < .002) c.sj = 0;
-    const t = this.overlap(c) - c.sj, was = c.sw || 0, w = c.way, x0 = w ? w.x : c.d, step = Math.max(20, c.v) * dt + clamp((c.skX - x0) * Math.sign(t) || 0, 0, 1.5) /* as fast as the car slides at the wall */; c.skX = x0; c.sw = t && t * was >= 0 && Math.abs(t) >= Math.abs(was) ? dt ? was + clamp(t - was, -step, step) : t : damp(was, t, 10, dt); if (Math.abs(c.sw) < .002) c.sw = 0; c.sk = c.sj + c.sw; /* the jumps, and what the walls add to that */ if (!c.sk || c.lift || c.space || c.heli) return wallBase.place.call(this, c, dt);
+    const t = this.overlap(c) - c.sj, was = c.sw || 0, w = c.way, x0 = w ? w.x : c.d, step = c.inward && !w ? 6 * dt /* the glide back to the road does the work */ : Math.max(20, c.v) * dt + clamp((c.skX - x0) * Math.sign(t) || 0, 0, 1.5) /* as fast as the car slides at the wall */; c.skX = x0; c.sw = t && t * was >= 0 && Math.abs(t) >= Math.abs(was) ? dt ? was + clamp(t - was, -step, step) : t : damp(was, t, 10, dt); if (Math.abs(c.sw) < .002) c.sw = 0; c.sk = c.sj + c.sw; /* the jumps, and what the walls add to that */ if (!c.sk || c.lift || c.space || c.heli) return wallBase.place.call(this, c, dt);
     const o = w || c, k = w ? 'x' : 'd', x = o[k]; o[k] = x + c.sk; try { wallBase.place.call(this, c, dt); } finally { o[k] = x; }
   },
   camOver(c, C) { // how far to move the camera over: along with the car that is led past a jump, and out of the jump itself as long as the camera is still beside it
