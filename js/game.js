@@ -214,6 +214,10 @@ const Game = {
     const u = c.mat.userData.u; u.uDmg.value = damp(u.uDmg.value, c.wreck ? 1 : (1 - c.hp / c.hpMax) * .8, 4, dt || 1); u.uBrake.value = c.brk ? 3 : this.T.lamps ? 1 : .55; u.uHead.value = this.T.lamps ? 2.4 : 1.1; g.visible = !(c.inv > 0 && Math.sin(c.inv * 26) > .55);
   },
   peek() { return !!(this.keys.back || this.touch.back); }, // looking in the mirror: the camera turns around, and so does your aim
+  film(dt) { // aim the camera, and keep it out of cars: a crash is always seen from behind, and a car that rolls or drives over the camera is left out of the picture
+    const P = this.P, cam = this.cam, C = this.camera.position, was = P.hid || [], p = this.v[0]; if (P.wreck > 0) this.cam = 0; try { this.view(dt); } finally { this.cam = cam; }
+    return P.hid = this.cars.filter(c => { if (c === P || !c.G.visible || c.G.position.distanceToSquared(C) > 400) return false; c.chassis.updateWorldMatrix(true, false); c.chassis.worldToLocal(p.copy(C)); const m = was.includes(c) ? .9 : .6; /* no flicker at the edge */ if (Math.abs(p.x) > c.wid / 2 + m || Math.abs(p.z) > c.len / 2 + m || p.y < -m || p.y > c.top + m) return false; c.G.visible = false; return true; });
+  },
   view(dt) {
     const P = this.P, C = this.camera, a = this.v, big = (P.S.block ? 1 : 0) + ((P.big || 1) - 1) * .9, back = this.peek() && !P.out; TRK.basis(P.s, P.d, this.M); const up = a[0].setFromMatrixColumn(this.M, 1); let pos = a[1], look = a[2], fov;
     this.cd = this.cd == null || !this.camPos ? P.d : damp(this.cd, P.d, 5.5, dt); const v = P.v / 90;
@@ -239,7 +243,7 @@ const Game = {
     for (const q of this.picks) if (q.m.visible) { TRK.pos(q.s, q.d, 1.15 + (q.h || 0) + Math.sin(now / 400 + q.s) * .12, q.m.position); TRK.basis(q.s, q.d, this.M); q.m.quaternion.setFromRotationMatrix(this.M); q.m.rotateY(now / 700); }
     if (dt) { const v = P.v / 95, gears = 6, gv = clamp(P.v / P.st.top, 0, .999) * gears, rpm = P.v < -1 ? .3 - P.v * .02 : P.v < 1 ? .1 : .35 + .65 * Math.pow(gv % 1 * .55 + .45 * (Math.floor(gv) / gears), .9); let near = null, nd = 1e9; for (const o of this.cars) if (o !== P) { const q = o.wpos.distanceTo(P.wpos); if (q < nd) { nd = q; near = o; } } const m = TRK.wrap(P.s), hm = Math.abs(Math.min(m, TRK.LEN - m)); Snd.drive(rpm, P.thr, clamp(v, 0, 1.2), smooth(900, 350, hm), P.drift ? .9 : clamp((P.slip || 0) * 3, 0, 1), clamp(1 - nd / 45, 0, 1), near ? clamp((near.d - P.d) / 5, -1, 1) : 0, near ? near.v / 90 : 0); }
     this.r.info.reset(); const n = this.views, w = innerWidth, h = innerHeight / n; // one pass per player
-    this.each(p => { const i = this.players.indexOf(p); if (n > 1) { this.r.setViewport(0, (n - 1 - i) * h, w, h); this.r.setScissor(0, (n - 1 - i) * h, w, h); this.r.setScissorTest(true); } this.view(dt); this.weatherView(dt); this.camera.updateMatrixWorld(); UI.tick(this, now); this.comp.render(dt); });
+    this.each(p => { const i = this.players.indexOf(p); if (n > 1) { this.r.setViewport(0, (n - 1 - i) * h, w, h); this.r.setScissor(0, (n - 1 - i) * h, w, h); this.r.setScissorTest(true); } const hid = this.film(dt); this.weatherView(dt); this.camera.updateMatrixWorld(); UI.tick(this, now); this.comp.render(dt); for (const c of hid) c.G.visible = true; });
     if (n > 1) { this.r.setScissorTest(false); this.r.setViewport(0, 0, w, innerHeight); }
   },
   stop() { this.state = 'menu'; this.hauler = null; if (this.trail) this.trail.visible = false; this.stopped?.(); Snd.quiet(); UI.hud(false); this.clearRace(); },
