@@ -1,4 +1,5 @@
 // Photo credits (Wikimedia Commons)
+const CREDITNOTE = 'All car photos are from Wikimedia Commons, cropped to fit.';
 const CREDITS = [
  {
   "k": "maxima",
