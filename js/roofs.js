@@ -105,7 +105,7 @@ Object.assign(Game, {
   place(c, dt) {
     const G = c.G, V = c.turn = c.turn || { m: 'road', t: 9, q0: new THREE.Quaternion(), was: new THREE.Quaternion(), h0: new THREE.Vector3() }, H = this.heliM, hx = c.me && H ? (this.hp0 = this.hp0 || new THREE.Vector3()).copy(H.position) : null; this.upright(c, dt); roofBase.place.call(this, c, dt); TRK.level = 0; if (!c.me) return;
     const m = this.rideOf(c); if (m !== V.m) { if (m !== 'ride' && V.m !== 'ride') { V.t = 0; V.q0.copy(V.was); if (m === 'heli' && hx) { V.ht = 0; V.h0.subVectors(hx, G.position); if (V.h0.length() > 60) V.h0.set(0, 9, 0); } } V.m = m; }
-    if (V.t < .8 && !c.wreck) { V.t += dt; const e = smooth(0, .8, V.t); (this.q9 = this.q9 || new THREE.Quaternion()).copy(G.quaternion); G.quaternion.slerpQuaternions(V.q0, this.q9, e); } V.was.copy(G.quaternion);
+    if (c.wreck) V.t = 9; /* a crash ends it: it must not play on from an old place afterwards */ if (V.t < .8) { V.t += dt; const e = smooth(0, .8, V.t); (this.q9 = this.q9 || new THREE.Quaternion()).copy(G.quaternion); G.quaternion.slerpQuaternions(V.q0, this.q9, e); } V.was.copy(G.quaternion);
     if (m === 'heli' && H && V.ht < 2) { // it comes down beside you, lower than the car, slides in underneath, and only then lifts you up. If you landed on it yourself, it is already there
       V.ht += dt; const t = V.ht, a = c.heli?.hd ?? TRK.head(c.s), up = V.h0.y > 3, w = up ? 9 * smooth(0, .8, t) * smooth(1.65, .9, t) : 0, y = up ? lerp(V.h0.y, -3.4, smooth(.1, .95, t)) + 3.4 * smooth(1.45, 1.95, t) : V.h0.y * smooth(.5, 0, t), k = smooth(.9, 0, t);
       H.position.set(G.position.x + V.h0.x * k + Math.sin(a) * w, G.position.y + y, G.position.z + V.h0.z * k + Math.cos(a) * w); H.rotateZ(up ? -.2 * smooth(0, .4, t) * smooth(1.6, .9, t) : 0); if (up && t < 1.7) this.fx.rope(this.v[0].copy(G.position).setY(G.position.y + 1.4), this.v[1].copy(H.position).setY(H.position.y - .5), .04, 1 + this.players.indexOf(c)); if (up && t >= 1.95 && t - dt < 1.95) { this.shake = Math.max(this.shake, .35); Snd.play('crash', .3); }
@@ -116,7 +116,7 @@ Object.assign(Game, {
   view(dt) {
     TRK.level = this.P.lvl || 0; roofBase.view.call(this, dt); TRK.level = 0; const P = this.P, C = this.camera, g = P.G.position, m = this.rideOf(P), V = P.eye = P.eye || { m, t: 9, p: new THREE.Vector3(), q: new THREE.Quaternion(), p0: new THREE.Vector3(), q0: new THREE.Quaternion() };
     if (m !== V.m) { if (V.p.length() < 60) { V.t = 0; V.p0.copy(V.p); V.q0.copy(V.q); } V.m = m; }
-    if (V.t < 1.1 && !P.out && !P.wreck) { V.t += dt; const e = smooth(0, 1.1, V.t), a = this.v[0].copy(C.position).sub(g); C.position.lerpVectors(V.p0, a, e).add(g); (this.q8 = this.q8 || new THREE.Quaternion()).copy(C.quaternion); C.quaternion.slerpQuaternions(V.q0, this.q8, e); }
+    if (P.wreck) V.t = 9; if (V.t < 1.1 && !P.out) { V.t += dt; const e = smooth(0, 1.1, V.t), a = this.v[0].copy(C.position).sub(g); C.position.lerpVectors(V.p0, a, e).add(g); (this.q8 = this.q8 || new THREE.Quaternion()).copy(C.quaternion); C.quaternion.slerpQuaternions(V.q0, this.q8, e); }
     V.p.copy(C.position).sub(g); V.q.copy(C.quaternion);
   },
 
