@@ -15,11 +15,16 @@ Check every change against this list.
 9. **Simple, comfortable controls.** Few keys, no clashes between two players, and you can steer, drift and shoot at the same time.
 10. **Humor is quiet and short.** This is a race, and nobody has time to read. Jokes are few, belong where they are, and do not depend on dated references.
 11. **Everything happens for a visible reason.** A message, joke or event only comes when the player can see what it is about, and it never covers up a warning.
+12. **No invisible fences.** If a place near the road looks like you can drive onto it, you can, at any sensible speed and from any side, also when you are thrown there. Every fork in the road can really be taken. Block a place only for a good, visible reason, such as nothing being there.
+13. **The side of the road is a road too.** If you end up beside the track you can keep driving there for a good part of the race, and it looks and feels like the place: a slanted slope in the Himalayas, bumpy rooftops in the city, dusty, muddy, pitted paths on the dirt road, dunes beside the highway.
+14. **Short cuts take skill.** The car goes where its own path takes it. The game never steers you to the best spot, and beating a track quickly means aiming well.
+15. **Words are few and natural.** Signs say what a real sign there would say, never "short cut" or a required speed. Unlock hints hint, they do not explain.
 
 ## Working on the game
 
 - Fix the whole category, not only the example. Look for everywhere else the same problem happens.
 - Test many situations by simulation before calling it done, and say plainly what was not tested.
-- Cars, brands and names are invented parodies, never real ones.
+- The version on GitHub has the real cars: real names and the real photos, with photo credits. The itch version has invented parody cars and pictures. Everything else is the same in both.
+- Changing one thing must not change others: compare with the published version before calling it done.
 - New jokes are agreed with the owner before they are built.
 - The Training version stays as it is, and its link stays hidden until the owner asks for it.
