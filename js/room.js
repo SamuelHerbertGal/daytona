@@ -37,7 +37,7 @@ Object.assign(Game, {
     const lim = TRK.W / 2 - c.wid / 2 + .42, s = TRK.wrap(c.s), hm = foldS(s); let a = -lim, b = lim;
     if (ROAD) { const t = besideC(c); if (t?.barn && s > t.barn - 8 && s < t.barn + BARN.len + 2) return roomBase.bounds.call(this, c); if (RD.open && (openEdge(c.s, 1) || openEdge(c.s, -1) || c.over > 0)) return roomBase.bounds.call(this, c); [a, b] = this.limits(c, lim); }
     else if (TRACK === 'oval') { if (c.d > lim && hm < 560) return roomBase.bounds.call(this, c); a = hm < PIT.half ? -63.5 : BANK.lim(s); }
-    const q = c.d > b ? 1 : c.d < a ? -1 : 0; if (!q) { c.breeze = Math.max(0, (c.breeze || 0) - dt * 2); if (hm < PIT.half && TRACK === 'oval') return roomBase.bounds.call(this, c); return; }
+    if (c.h < 1.3) this.hold(c, a, b); const q = c.d > b ? 1 : c.d < a ? -1 : 0; if (!q) { c.breeze = Math.max(0, (c.breeze || 0) - dt * 2); if (hm < PIT.half && TRACK === 'oval') return roomBase.bounds.call(this, c); return; }
     const x = (c.d - (q > 0 ? b : a)) * q, top = this.wallTop(c, q), high = c.h - top; if (high < 0 && !c.breeze) return roomBase.bounds.call(this, c);
     // a breeze from the side: just strong enough to bring you home before you are down to the height of the wall
     const g = this.gravity(c), t = c.wing > 0 && !c.dive ? Math.max(.1, high / 2.5) : (c.vh + Math.sqrt(Math.max(0, c.vh * c.vh + 2 * g * Math.max(0, high)))) / g, need = high < 0 ? 22 : x / Math.max(.06, t - .25), over = Math.max(0, x / EDGE - .55);

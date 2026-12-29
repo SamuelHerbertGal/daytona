@@ -1,0 +1,53 @@
+// Walls are solid. The driving code treats a car as a strip as wide as the car, that always points along the road. But a car turned
+// sideways is much wider than that, so its nose or tail would stick through the wall. Here every car keeps clear of the wall you see
+// with its real outline, at any angle: it is moved over by as much as sticks out. Loaded last.
+const wallBase = {}; for (const k of ['bounds', 'place']) wallBase[k] = Game[k];
+const FACE = { oval: [.48, .48], eight: [.4, .4], highway: [.12, .28], city: [.1, .1], dirt: [.18, .18], pass: [.6, .4] }[TRACK], BACK = { oval: 1.1, eight: 1.05, highway: .75, city: .7, dirt: 1.35, pass: 1.4 }[TRACK]; // how far beyond the edge of the road the wall really stands, on the left and on the right, and where its back is
+const inZone = (s, q) => ROAD && (q > 0 && (inPitZone(s) || inSpur(s)) || !!trailIn(s, q)); // no fence right beside the road here
+const HULLS = {}, KERB = /flyover|carpark|scaffold/, SIDES = { garage: .08, rope: 0, garden: .15 } /* detours with their sides closer in than the others */, SOFT = /earth|sand|dune|heave|snow|bank|mud|scree/; // jumps with a low wall along both edges, and jumps of loose earth
+const UNDER = TRACK === 'city' && WAYS.find(W => W.id === 'under');
+
+Object.assign(Game, {
+  tightBy(c, r) { // between this jump and the wall there is no room for a car: there it drives up the jump with two wheels beside it
+    const q = Math.sign(r.d), hw = TRK.W / 2, gap = hw - Math.abs(r.d) - r.w / 2; return (c.d - r.d) * q > 0 && Math.abs(c.d) < hw + .5 && gap > 0 && gap < 2 && !r.roof && !r.top && !r.perch && !r.haul && !r.trail && !(TRACK === 'oval' && q < 0) && !(ROAD && (inZone(TRK.wrap(c.s), q) || openEdge(c.s, q)));
+  },
+  hull(c) { // the outline of a car seen from above, up to the height of a wall: [sideways, forward]
+    const id = c.kind || c.id || c.name; if (HULLS[id]) return HULLS[id]; const P = [], m = new THREE.Matrix4(), v = new THREE.Vector3(), up = (o, M) => { for (const k of o.children) { if (!k.visible || k === c.mark || k === c.mount || k.material === _blob || k.material?.transparent) continue; k.updateMatrix(); const N = k === c.body ? M.clone() : M.clone().multiply(k.matrix), A = k.isMesh && k.geometry.attributes.position; if (A) for (let i = 0; i < A.count; i++) { v.fromBufferAttribute(A, i).applyMatrix4(N); if (v.y < 1.15) P.push([v.x, v.z]); } up(k, N); } };
+    up(c.G, m); P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = L => { const H = []; for (const p of L) { while (H.length > 1 && (H.at(-1)[0] - H.at(-2)[0]) * (p[1] - H.at(-2)[1]) - (H.at(-1)[1] - H.at(-2)[1]) * (p[0] - H.at(-2)[0]) <= 1e-4) H.pop(); H.push(p); } return H; }, H = [...half(P), ...half(P.reverse())]; /* models face +z, with +x on their left */ return HULLS[id] = H.map(p => [-p[0], p[1]]);
+  },
+  reach(c, q, m = 0) { // how far the car sticks out to the side q, and how far ahead of its middle that corner is. m = how much the wall itself slants
+    const a = (c.psi || 0) + (c.slide || 0) + (c.wreck > 0 ? -(c.wr || 0) * .6 : (c.nose || 0) + (c.yawA || 0)), k = this.onWay ? 0 : TRK.k(c.s), z = c.big || 1, C = Math.cos(a), S = Math.sin(a), R = this.reachR = this.reachR || [0, 0]; R[0] = 0; R[1] = 0;
+    for (const p of this.hull(c)) { const f = (p[1] * C - p[0] * S) * z, x = ((p[1] * S + p[0] * C) * z + k * f * f / 2 - m * f) * q; if (x > R[0]) { R[0] = x; R[1] = f; } } if (c.wreck > 0) R[0] = Math.max(R[0], (c.top || 1.2) * z); return R;
+  },
+  hold(c, a, b) { // a and b: how far the middle of the car may go to each side. Remembers where the walls stand that belong to that
+    const hw = TRK.W / 2, e = c.wid / 2 - .42, set = (k, v, X) => { const w = c.walls = c.walls || { L: -1e9, R: 1e9, l: .3, r: .3, mL: 0, mR: 0, xL: 0, xR: 0, s: 0 }, n = k === 'L' ? 'l' : 'r', go = c.s - w.s, m = (X - w['x' + k]) / go; w[n] = damp(w[n], v, 8, 1 / 60); w[k] = X + (k === 'L' ? -w.l : w.r); if (go > .1) { w['m' + k] = go < 9 && Math.abs(m) < 1 ? m : 0; w['x' + k] = X; } };
+    if (TRACK === 'oval') { if (b === PIT.wall - 1.3) set('R', 1.1, b); else set('R', FACE[1], b + e); if (a === PIT.wall + 1.4) set('L', 1.1, a); c.walls.s = c.s; return; } // the banks of the infield are no walls
+    if (ROAD && c.d > -14 && inPitZone(c.s)) { const D = inDoor(c.s), z = pitS(TRK.wrap(c.s)), [p, q] = LANE.cut, far = Math.max(9, c.v * .2), end = D ? z > D[1] - far || z < D[0] + 4 : z < p && z > p - far || z > q && z < q + 4, w = D ? 1.65 : .8, mid = D ? (hw + laneC(c.s) - LANE.w / 2) / 2 : hw + w / 2; if (end) { if (c.d <= mid) b = Math.min(b, hw - e); else a = Math.max(a, hw + w + e); } } // the ends of the wall between the road and the pit lane, some with a stack of tyres
+    if (b < 90) { const X = b + e; set('R', Math.abs(X - hw) < .05 ? FACE[1] : X > hw ? .36 : .12, X); } if (a > -90) { const X = a - e; set('L', Math.abs(X + hw) < .05 ? FACE[0] : X < -hw ? .36 : .12, X); } if (c.walls && c.s - c.walls.s > .1 || c.walls && c.s < c.walls.s) c.walls.s = c.s;
+  },
+  bounds(c) { if (c.walls) { c.walls.L = -1e9; c.walls.R = 1e9; } return wallBase.bounds.call(this, c); },
+  overlap(c) { // how far to move the car over, so that nothing of it is inside a wall
+    if (c.lift || c.ride || c.roof || c.space || c.heli || c.wall || c.homing || c.sunk || c.onr?.perch || (c.h > 1.3 && !c.way && !KERB.test(c.onr?.look)) || c.across) return 0; const w = c.way, d = w ? w.x : c.d; let L = -1e9, R = 1e9, l0 = -1e9, r0 = 1e9, mL = 0, mR = 0;
+    if (w) { const W = w.W, i = clamp(Math.round(w.u), 0, W.n), e = W.wide(w.u) + (SIDES[W.id] ?? .42), solid = q => { const k = W.edge(w.u, q); return W.E[i] !== -q && (k === 'wall' || k === 'lip' && !(w.over > .3)); }; if (solid(1)) R = e; if (solid(-1)) L = -e; // over a low edge you can go if you lean on it
+      const q = Math.sign(c.d), o = Math.abs(c.d) - TRK.W / 2 - BACK, s = TRK.wrap(c.s); if (o > -1.6 && o < 4 && Math.abs(c.h) < 1 && !inZone(s, q) && !TRK.openings.some(p => p.q === q && s > p.a - 1 && s < p.b + 1)) { const m = Math.tan(clamp(turnBy(W.head(w.u) - TRK.head(c.s)), -1, 1)); if (q > 0 && d - o > L) { L = d - o; mL = m; } if (q < 0 && d + o < R) { R = d + o; mR = m; } } } // the fence along the road, seen from the other side
+    else if (c.wreck > 0) { const hw = TRK.W / 2; if (Math.abs(d) < hw + .5) { R = hw + FACE[1]; if (TRK.both || ROAD) L = -hw - FACE[0]; } } else if (c.walls && c.h < 1.3) ({ L, R, mL, mR } = c.walls);
+    if (UNDER && !w && d < 0 && Math.abs(d) < TRK.W / 2 + 1 && c.h < 1.3) { // the wall of the city underpass stands a little way into the road at both ends
+      for (const k of [-1.5, 0, 2.2]) { const s = TRK.wrap(c.s + k); if (s < UNDER.s0 || s > UNDER.s1) continue; const p = TRK.pos(c.s + k, -TRK.W / 2, 0, this.wv = this.wv || new THREE.Vector3()), f = UNDER.find(p.x, p.z), e = Math.abs(f.x) - UNDER.wide(f.u) - .85; if (UNDER.E[Math.round(f.u)] === 0 && e < 0) L = Math.max(L, -TRK.W / 2 - e); }
+    }
+    if (!w && !c.wreck && Math.abs(d) < 60) for (const r of this.ramps || RAMPS) { // the side of a jump you drive past is as solid as a wall
+      if (r.roof || r.top || r.perch || r.haul || r.w > 13 || Math.abs(d - r.d) > r.w / 2 + 5) continue; const g = lapGap(c.s, r.s); if (g < 0 || g > r.len + (r.flat || 0) + (r.back || 0)) continue; if (r === c.onr) { if (KERB.test(r.look)) { l0 = r.d - r.w / 2 + .1; r0 = r.d + r.w / 2 - .1; } continue; } /* up there you are between two low walls */
+      const k = smooth(.3, .9, rampH(r, g, d) - c.h); if (k <= 0) continue; const o = (1 - k) * 1.5 - (SOFT.test(r.look) ? .7 : .05); /* loose earth spreads out at the foot */
+      if (d > r.d) l0 = Math.max(l0, r.d + r.w / 2 - o); else r0 = Math.min(r0, r.d - r.w / 2 + o);
+    }
+    if (c.me && !w && !c.wreck && Math.abs(d) > 13) for (const W of WAYS) { // the open cutting in front of a tunnel, seen from the ground beside it
+      if (!W.guard || Math.hypot(c.wpos.x - W.mid.x, c.wpos.z - W.mid.z) > W.mid.r + 12) continue; const f = W.find(TRK.pos(c.s, d, 0, this.wv = this.wv || new THREE.Vector3()).x, this.wv.z); if (f.u < W.in || f.u > W.r0 + 1) continue; const e = Math.abs(f.x) - W.wide(f.u) - .85, m = Math.tan(clamp(turnBy(TRK.head(c.s) - W.head(f.u)), -1, 1));
+      if (e < 0 || e > 5) continue; if (f.x > 0) { if (d - e > L) { L = d - e; mL = m; } } else if (d + e < R) { R = d + e; mR = m; }
+    }
+    const far = 5 * (c.big || 1); if (d + far < Math.min(R, r0) && d - far > Math.max(L, l0) && c.len < 9) return 0; const a = this.reach(c, 1)[0], b = this.reach(c, -1)[0], fit = (x, lo, hi) => lo > hi ? (lo + hi) / 2 : clamp(x, lo, hi);
+    return clamp(fit(fit(0, l0 + b - d, r0 - a - d), L + .04 - d + (mL ? this.reach(c, -1, mL)[0] : b), R - .04 - d - (mR ? this.reach(c, 1, mR)[0] : a)), -3.2, 3.2); // no room for both? Then the wall counts, not the jump
+  },
+  place(c, dt) {
+    const t = this.overlap(c), was = c.sk || 0, w = c.way; c.sk = t && t * was >= 0 && Math.abs(t) >= Math.abs(was) ? dt ? was + clamp(t - was, -20 * dt, 20 * dt) : t : damp(was, t, 10, dt); if (Math.abs(c.sk) < .002) c.sk = 0; if (!c.sk || c.lift || c.space || c.heli) return wallBase.place.call(this, c, dt);
+    const o = w || c, k = w ? 'x' : 'd', x = o[k]; o[k] = x + c.sk; try { wallBase.place.call(this, c, dt); } finally { o[k] = x; }
+  },
+});
