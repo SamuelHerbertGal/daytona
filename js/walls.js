@@ -63,7 +63,15 @@ Object.assign(Game, {
     const far = 5 * (c.big || 1), sj = c.sj || 0; if (d + sj + far < R && d + sj - far > L && c.len < 9) return sj; const a = this.reach(c, 1)[0], b = this.reach(c, -1)[0];
     return clamp(fit(sj, L + .04 - d + (mL ? this.reach(c, -1, mL)[0] : b), R - .04 - d - (mR ? this.reach(c, 1, mR)[0] : a)), -3.2, 3.2); // no room for both? Then the wall counts, not the jump
   },
-  place(c, dt) { this.swung(c, dt, () => this.placeAt(c, dt)); },
+  place(c, dt) { this.swung(c, dt, () => this.placeAt(c, dt)); const w = (c.wreck > 0 || c.civ && !c.air) && !c.way && !c.pad && c.floorR; if (w && Math.abs(c.h - rampH(w, Math.max(0, lapGap(c.s, w.s)), c.d)) < .3) { c.blob.visible = true; this.lay(c, w); } /* a wreck that lies on a jump, or a tractor driving over it */ else if (c.onr && !c.air && !c.way && !c.lift && c.blob.visible) this.lay(c, c.onr); },
+  lay(c, r) { // on a jump or a roof the soft shadow lies flat on what is under the car, also at the foot and over the top, where the car itself does not lie flat
+    const T = this.lays = this.lays || Array.from({ length: 8 }, () => new THREE.Vector3()), [F, B, R, L, M, X, Y, Z] = T, d = c.d + (c.sk || 0), x = lapGap(c.s, r.s), end = r.len + (r.flat || 0) + (r.back || 0), a = c.S.L * .5, w = 1.1;
+    const at = (p, u, v) => { TRK.pos(c.s + u, d + v, 0, p); p.y = r.Y != null ? r.Y + (r.up || 0) * clamp((x + u) / r.flat, 0, 1) : p.y + (c.wy || 0) + this.groundY(c.s + u, d + v) + (x + u < 0 && r.len > 1 ? 0 : rampH(r, Math.max(0, x + u), clamp(d + v, r.d - r.w / 2, r.d + r.w / 2))); return p; };
+    at(M, 0, 0); at(B, -a, 0); if (x + a > end) F.copy(M).multiplyScalar(2).sub(B); /* the end of it: straight on, not down over the edge */ else at(F, a, 0); at(R, 0, w); at(L, 0, -w);
+    const up = Math.max(0, M.y - (F.y + B.y) / 2), G = c.G; X.subVectors(R, L); Y.subVectors(F, B); Z.crossVectors(X, Y).normalize(); if (Z.y < 0) Z.negate();
+    (this.layQ = this.layQ || new THREE.Quaternion()).copy(G.quaternion).invert(); M.set(G.position.x, (F.y + B.y) / 2 + up, G.position.z); Z.applyQuaternion(this.layQ); /* from here on as the car sees it */ M.sub(G.position).applyQuaternion(this.layQ).divideScalar(G.scale.x || 1);
+    c.blob.position.copy(M).addScaledVector(Z, .03); X.set(0, 0, -1).applyAxisAngle(Y.set(0, 1, 0), c.chassis.rotation.y); X.addScaledVector(Z, -X.dot(Z)).normalize(); Y.crossVectors(X, Z); c.blob.quaternion.setFromRotationMatrix((this.layM = this.layM || new THREE.Matrix4()).makeBasis(Y, X, Z));
+  },
   placeAt(c, dt) {
     const j = this.beside(c), j0 = c.sj || 0, dj = c.way ? 0 : clamp(c.d - (c.djX ?? c.d), -1.5, 1.5), give = Math.max(.2, dt * 12); c.djX = c.d; /* never at one stroke, except as fast as the car itself slides at the jump */
     c.sj = !dt ? j : Math.abs(j) < Math.abs(j0) && j * j0 >= 0 ? j0 + clamp(damp(j0, j, 10, dt) - j0, -give, give) : j0 + clamp(j - j0, -give - Math.max(0, dj), give + Math.max(0, -dj)); if (Math.abs(c.sj) < .002) c.sj = 0;

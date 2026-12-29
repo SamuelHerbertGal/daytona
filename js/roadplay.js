@@ -65,7 +65,7 @@ Object.assign(Game, {
       this.rigGeo[kind] = g.build();
     }
     const G = new THREE.Group(), body = new THREE.Group(), m = new THREE.Mesh(this.rigGeo[kind], this.stuntM); m.castShadow = m.receiveShadow = true; body.add(m); const b = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.35, L * 1.12), _blob); b.rotation.x = -Math.PI / 2; b.position.y = .025; b.renderOrder = 1; const chassis = new THREE.Group(); chassis.add(body); G.add(chassis, b); const q = { value: 0 };
-    return { id: kind, G, chassis, body, wheels: [], mat: { color: new THREE.Color(1, 1, 1), userData: { u: { uDmg: q, uBrake: q, uHead: q, uNum: { value: null } } }, dispose() { } }, S: { L, r: .5, block: 1 }, len: L, wid: W, top: H };
+    return { id: kind, G, blob: b, chassis, body, wheels: [], mat: { color: new THREE.Color(1, 1, 1), userData: { u: { uDmg: q, uBrake: q, uHead: q, uNum: { value: null } } }, dispose() { } }, S: { L, r: .5, block: 1 }, len: L, wid: W, top: H };
   },
   civ(kind, s, d, v, opp) { // take one that has already driven past, or build a new one
     this.pool = this.pool || {}; const P = this.pool[kind] = this.pool[kind] || []; let q = P.pop();
@@ -107,7 +107,7 @@ Object.assign(Game, {
     if (c.air) { c.vh -= GRAV * dt; c.h += c.vh * dt; if (c.h <= 0) { c.h = c.vh = c.air = 0; } } const w = c.opp ? -1 : 1; let v = c.pace, t = c.opp ? c.lane : this.dodge(c, c.lane); if (!c.opp) v = Math.min(v, this.cornerV(c, 6) * .85); for (const x of RD.streets && this.lights || []) if (x.red) { const g = lapGap(x.s - 12, c.s) - c.len / 2; if (g > -3 && g < 45) v = Math.min(v, Math.max(0, g * .55 - .5)); } // ordinary drivers stop at a red light
     for (const o of this.cars) { if (o === c || o.wreck || o.air || !!o.opp !== !!c.opp) continue; const g = this.gap(o, c) * w - (o.len + c.len) / 2; if (g > 0 && g < 22 && Math.abs(o.d - c.d) < 2.2) v = Math.min(v, Math.max(0, Math.abs(o.v) - 1 + (g - 8) * .4)); if (o.me && o.id === 'interceptor' && g > -150 && g < 0 && !c.opp) { t = this.dodge(c, c.lane < o.d ? -99 : 99); v *= .7; } }
     const T = this.hauler; if (T && !c.opp && this.gap(c, T) > -60 && this.gap(c, T) < 260 && c.lane > -1) t = c.lane > 5 ? -8.25 : -2.75; c.brk = v < c.v * w - 2 ? 1 : 0; c.v = damp(c.v, v * w, 1.1, dt); const was = c.d; c.d = damp(c.d, t, .8, dt); c.psi = (c.opp ? Math.PI : 0) + clamp((c.d - was) / dt / Math.max(8, Math.abs(c.v)), -.12, .12) * w; c.s += c.v * dt / (1 + TRK.k(c.s) * c.d * .92); c.ax = c.yaw = c.slip = 0;
-    if (!c.air) { c.h = 0; for (const r of RAMPS) if (r.jump && Math.abs(c.d - r.d) < r.w / 2 + .5) { const x = lapGap(c.s, r.s), b = r.back || 6; if (x > 0 && x < r.len + b) c.h = x < r.len ? rampH(r, x, c.d) : rampH(r, r.len, c.d) * (1 - (x - r.len) / b); } }
+    if (!c.air) { c.h = 0; c.floorR = null; for (const r of RAMPS) if (r.jump && Math.abs(c.d - r.d) < r.w / 2 + .5) { const x = lapGap(c.s, r.s), b = r.back || 6; if (x > 0 && x < r.len + b) c.floorR = r, c.h = x < r.len ? rampH(r, x, c.d) : rampH(r, r.len, c.d) * (1 - (x - r.len) / b); } }
   },
   makeWay(me, o) { // traffic you keep pushing pulls over
     o.pushed = this.time - (o.pushAt || 0) < .5 ? (o.pushed || 0) + this.time - o.pushAt : 0; o.pushAt = this.time; if (o.pushed > .8) { o.pushed = 0; const q = o.d > me.d + .2 || (Math.abs(o.d - me.d) <= .2 && o.d < 0) ? 1 : -1; o.lane = clamp(o.d + q * 4, RD.wrong && o.opp ? -36 : 2 - TRK.W / 2, TRK.W / 2 - 2); }
