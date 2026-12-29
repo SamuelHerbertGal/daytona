@@ -1,7 +1,7 @@
 // Walls are solid. The driving code treats a car as a strip as wide as the car, that always points along the road. But a car turned
 // sideways is much wider than that, so its nose or tail would stick through the wall. Here every car keeps clear of the wall you see
 // with its real outline, at any angle: it is moved over by as much as sticks out. Loaded last.
-const wallBase = {}; for (const k of ['bounds', 'place']) wallBase[k] = Game[k];
+const wallBase = {}; for (const k of ['bounds', 'place', 'view']) wallBase[k] = Game[k];
 const FACE = { oval: [.48, .48], eight: [.4, .4], highway: [.12, .28], city: [.1, .1], dirt: [.18, .18], pass: [.6, .4] }[TRACK], BACK = { oval: 1.1, eight: 1.05, highway: .75, city: .7, dirt: 1.35, pass: 1.4 }[TRACK]; // how far beyond the edge of the road the wall really stands, on the left and on the right, and where its back is
 const inZone = (s, q) => ROAD && (q > 0 && (inPitZone(s) || inSpur(s)) || !!trailIn(s, q)); // no fence right beside the road here
 const HULLS = {}, KERB = /flyover|carpark|scaffold/, SIDES = { garage: .08, rope: 0, garden: .15 } /* detours with their sides closer in than the others */, FOOT = (r, h) => r.look === 'dune' ? 2.4 : /sand|snow/.test(r.look) ? 1.4 : /earth|heave|bank|mud|scree/.test(r.look) ? 1.1 : r.look === 'ledge' ? Math.min(2.4, .35 + Math.max(0, h - .7) * .55) : .05; // jumps with a low wall along both edges, and how far a jump spreads out at the foot where it is h high: loose snow and earth, and layers of rock
@@ -58,5 +58,19 @@ Object.assign(Game, {
     c.sj = !dt ? j : Math.abs(j) < Math.abs(j0) && j * j0 >= 0 ? j0 + clamp(damp(j0, j, 10, dt) - j0, -give, give) : j0 + clamp(j - j0, -give - Math.max(0, dj), give + Math.max(0, -dj)); if (Math.abs(c.sj) < .002) c.sj = 0;
     const t = this.overlap(c) - c.sj, was = c.sw || 0, w = c.way, x0 = w ? w.x : c.d, step = Math.max(20, c.v) * dt + clamp((c.skX - x0) * Math.sign(t) || 0, 0, 1.5) /* as fast as the car slides at the wall */; c.skX = x0; c.sw = t && t * was >= 0 && Math.abs(t) >= Math.abs(was) ? dt ? was + clamp(t - was, -step, step) : t : damp(was, t, 10, dt); if (Math.abs(c.sw) < .002) c.sw = 0; c.sk = c.sj + c.sw; /* the jumps, and what the walls add to that */ if (!c.sk || c.lift || c.space || c.heli) return wallBase.place.call(this, c, dt);
     const o = w || c, k = w ? 'x' : 'd', x = o[k]; o[k] = x + c.sk; try { wallBase.place.call(this, c, dt); } finally { o[k] = x; }
+  },
+  camOver(c, C) { // how far to move the camera over: along with the car that is led past a jump, and out of the jump itself as long as the camera is still beside it
+    if (c.way || c.lift || c.ride || c.roof || c.space || c.heli || c.wall || c.homing || c.sunk || c.pad || c.across || c.onr?.perch) { c.jumpBy = null; return 0; }
+    const a = this.v[3], h = TRK.head(c.s); TRK.pos(c.s, 0, 0, a); const back = (C.x - a.x) * Math.cos(h) - (C.z - a.z) * Math.sin(h), s = c.s + back; TRK.pos(s, 0, 0, a); const h1 = TRK.head(s), x = (C.x - a.x) * Math.sin(h1) + (C.z - a.z) * Math.cos(h1), me = c.d + (c.sk || 0), j = c.sj || 0; let t = clamp(c.sk || 0, Math.min(0, j), Math.max(0, j)) /* as far as the car really went: a wall can be in the way */;
+    for (const r of this.ramps || RAMPS) {
+      if (r.roof || r.top || r.perch || r.haul) continue; const g = lapGap(c.s, r.s), e = lapGap(s, r.s), end = r.len + (r.flat || 0) + (r.back || 0) + (r.look === 'ledge' ? 3 : 0) + 1.5, b = c.jumpBy; if (Math.max(g, e) < -3 || Math.min(g, e) > end) { if (b?.r === r) c.jumpBy = null; continue; }
+      if (g > -3 && g < end) { const q = Math.sign(me - r.d) || 1; if (r === c.onr || Math.abs(me - r.d) < r.w / 2 - .3) { if (b?.r === r) c.jumpBy = null; } else if (Math.abs(me - r.d) < r.w / 2 + 9) c.jumpBy = { r, q }; } // on which side of it the car went by. After the jump the camera is still beside it
+      if (c.jumpBy?.r !== r) continue; const q = c.jumpBy.q, y = Math.max(rampH(r, clamp(g, 0, r.len), me), rampH(r, clamp(e, 0, r.len), me)) - Math.max(0, c.h), k = smooth(.5, 1.3, y), out = r.w / 2 + FOOT(r, y + Math.max(0, c.h)) + .9, lim = Math.max(Math.abs(me), TRK.W / 2 - .5) /* not into the wall on the other side */, to = clamp(r.d + q * out, -lim, lim); t += q * Math.max(0, (to - x - t) * q) * k;
+    }
+    return clamp(t, -6, 6);
+  },
+  view(dt) {
+    const P = this.P, C = this.camera.position, psi = P.psi; P.cut = Math.abs(P.cut || 0) < .002 || P.way || P.lift ? 0 : clamp(damp(P.cut, 0, 9, dt), -.4, .4); P.psi += P.cut; try { wallBase.view.call(this, dt); } finally { P.psi = psi; } if (P.out || this.orbit || this.cam === 1 && !this.peek()) { P.camJ = 0; return; } const t = this.camOver(P, C); P.camJ = dt > 0 ? damp(P.camJ || 0, t, 11, dt) : P.camJ || 0; if (Math.abs(P.camJ) < .002) { P.camJ = 0; return; }
+    const h = TRK.head(P.s); C.x += Math.sin(h) * P.camJ; C.z += Math.cos(h) * P.camJ;
   },
 });
