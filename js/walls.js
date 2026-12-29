@@ -20,10 +20,10 @@ Object.assign(Game, {
     for (const p of this.hull(c)) { const f = (p[1] * C - p[0] * S) * z, x = ((p[1] * S + p[0] * C) * z + k * f * f / 2 - m * f) * q; if (x > R[0]) { R[0] = x; R[1] = f; } } if (c.wreck > 0) R[0] = Math.max(R[0], (c.top || 1.2) * z); return R;
   },
   hold(c, a, b) { // a and b: how far the middle of the car may go to each side. Remembers where the walls stand that belong to that
-    const hw = TRK.W / 2, e = c.wid / 2 - .42, set = (k, v, X) => { const w = c.walls = c.walls || { L: -1e9, R: 1e9, l: .3, r: .3, mL: 0, mR: 0, xL: 0, xR: 0, s: 0 }, n = k === 'L' ? 'l' : 'r', go = c.s - w.s, m = (X - w['x' + k]) / go; w[n] = damp(w[n], v, 8, 1 / 60); w[k] = X + (k === 'L' ? -w.l : w.r); if (go > .1) { w['m' + k] = go < 9 && Math.abs(m) < 1 ? m : 0; w['x' + k] = X; } };
-    if (TRACK === 'oval') { if (b === PIT.wall - 1.3) set('R', 1.1, b); else set('R', FACE[1], b + e); if (a === PIT.wall + 1.4) set('L', 1.1, a); c.walls.s = c.s; return; } // the banks of the infield are no walls
+    const hw = TRK.W / 2, e = c.wid / 2 - .42, face = q => GALLERY && c.s > GALLERY.a - 10 && c.s < GALLERY.b + 5 ? .22 : FACE[q] /* the pillars of the snow gallery stand closer to the road */, set = (k, v, X) => { const w = c.walls = c.walls || { L: -1e9, R: 1e9, l: .3, r: .3, mL: 0, mR: 0, xL: 0, xR: 0, s: 0 }, n = k === 'L' ? 'l' : 'r', go = c.s - w.s, m = (X - w['x' + k]) / go; w[n] = damp(w[n], v, 8, 1 / 60); w[k] = X + (k === 'L' ? -w.l : w.r); if (go > .1) { w['m' + k] = go < 9 && Math.abs(m) < 1 ? m : 0; w['x' + k] = X; } };
+    if (TRACK === 'oval') { if (Math.abs(c.d - PIT.wall) < 4 && PIT.door(c.s) && !(PIT.door(c.s - 3) && PIT.door(c.s + Math.max(5, c.v * .15)))) { if (c.d < PIT.wall) b = PIT.wall - 1.3; else a = PIT.wall + 1.4; } /* the ends of the pit wall, beside an opening */ if (b === PIT.wall - 1.3) set('R', 1.1, b); else set('R', FACE[1], b + e); if (a === PIT.wall + 1.4) set('L', 1.1, a); c.walls.s = c.s; return; } // the banks of the infield are no walls
     if (ROAD && c.d > -14 && inPitZone(c.s)) { const D = inDoor(c.s), z = pitS(TRK.wrap(c.s)), [p, q] = LANE.cut, far = Math.max(9, c.v * .2), end = D ? z > D[1] - far || z < D[0] + 4 : z < p && z > p - far || z > q && z < q + 4, w = D ? 1.65 : .8, mid = D ? (hw + laneC(c.s) - LANE.w / 2) / 2 : hw + w / 2; if (end) { if (c.d <= mid) b = Math.min(b, hw - e); else a = Math.max(a, hw + w + e); } } // the ends of the wall between the road and the pit lane, some with a stack of tyres
-    if (b < 90) { const X = b + e; set('R', Math.abs(X - hw) < .05 ? FACE[1] : X > hw ? .36 : .12, X); } if (a > -90) { const X = a - e; set('L', Math.abs(X + hw) < .05 ? FACE[0] : X < -hw ? .36 : .12, X); } if (c.walls && c.s - c.walls.s > .1 || c.walls && c.s < c.walls.s) c.walls.s = c.s;
+    if (b < 90) { const X = b + e; set('R', Math.abs(X - hw) < .05 ? face(1) : X > hw ? .36 : .12, X); } if (a > -90) { const X = a - e; set('L', Math.abs(X + hw) < .05 ? face(0) : X < -hw ? .36 : .12, X); } if (c.walls && c.s - c.walls.s > .1 || c.walls && c.s < c.walls.s) c.walls.s = c.s;
   },
   bounds(c) { if (c.walls) { c.walls.L = -1e9; c.walls.R = 1e9; } return wallBase.bounds.call(this, c); },
   overlap(c) { // how far to move the car over, so that nothing of it is inside a wall
@@ -35,7 +35,7 @@ Object.assign(Game, {
       for (const k of [-1.5, 0, 2.2]) { const s = TRK.wrap(c.s + k); if (s < UNDER.s0 || s > UNDER.s1) continue; const p = TRK.pos(c.s + k, -TRK.W / 2, 0, this.wv = this.wv || new THREE.Vector3()), f = UNDER.find(p.x, p.z), e = Math.abs(f.x) - UNDER.wide(f.u) - .85; if (UNDER.E[Math.round(f.u)] === 0 && e < 0) L = Math.max(L, -TRK.W / 2 - e); }
     }
     if (!w && !c.wreck && Math.abs(d) < 60) for (const r of this.ramps || RAMPS) { // the side of a jump you drive past is as solid as a wall
-      if (r.roof || r.top || r.perch || r.haul || r.w > 13 || Math.abs(d - r.d) > r.w / 2 + 5) continue; const g = lapGap(c.s, r.s); if (g < 0 || g > r.len + (r.flat || 0) + (r.back || 0)) continue; if (r === c.onr) { if (KERB.test(r.look)) { l0 = r.d - r.w / 2 + .1; r0 = r.d + r.w / 2 - .1; } continue; } /* up there you are between two low walls */
+      if (r.roof || r.top || r.perch || r.haul || r.w > 13 || Math.abs(d - r.d) > r.w / 2 + 5) continue; const g = lapGap(c.s, r.s); const n = -c.len / 2 - .5, far = c.v * .07; if (g < 0 && g > n - far && KERB.test(r.look) && (Math.abs(d - r.d) < r.w / 2 || this.tightBy(c, r))) { const o = r.w / 2 - .1 + (1 - smooth(n - far, n, g)) * 1.5; l0 = r.d - o; r0 = r.d + o; } /* the nose is between them before the wheels are */ if (g < 0 || g > r.len + (r.flat || 0) + (r.back || 0)) continue; if (r === c.onr) { if (KERB.test(r.look)) { l0 = r.d - r.w / 2 + .1; r0 = r.d + r.w / 2 - .1; } continue; } /* up there you are between two low walls */
       const k = smooth(.3, .9, rampH(r, g, d) - c.h); if (k <= 0) continue; const o = (1 - k) * 1.5 - (SOFT.test(r.look) ? .7 : .05); /* loose earth spreads out at the foot */
       if (d > r.d) l0 = Math.max(l0, r.d + r.w / 2 - o); else r0 = Math.min(r0, r.d - r.w / 2 + o);
     }
@@ -47,7 +47,7 @@ Object.assign(Game, {
     return clamp(fit(fit(0, l0 + b - d, r0 - a - d), L + .04 - d + (mL ? this.reach(c, -1, mL)[0] : b), R - .04 - d - (mR ? this.reach(c, 1, mR)[0] : a)), -3.2, 3.2); // no room for both? Then the wall counts, not the jump
   },
   place(c, dt) {
-    const t = this.overlap(c), was = c.sk || 0, w = c.way; c.sk = t && t * was >= 0 && Math.abs(t) >= Math.abs(was) ? dt ? was + clamp(t - was, -20 * dt, 20 * dt) : t : damp(was, t, 10, dt); if (Math.abs(c.sk) < .002) c.sk = 0; if (!c.sk || c.lift || c.space || c.heli) return wallBase.place.call(this, c, dt);
+    const t = this.overlap(c), was = c.sk || 0, w = c.way, x0 = w ? w.x : c.d, step = Math.max(20, c.v) * dt + clamp((c.skX - x0) * Math.sign(t) || 0, 0, 1.5) /* as fast as the car slides at the wall */; c.skX = x0; c.sk = t && t * was >= 0 && Math.abs(t) >= Math.abs(was) ? dt ? was + clamp(t - was, -step, step) : t : damp(was, t, 10, dt); if (Math.abs(c.sk) < .002) c.sk = 0; if (!c.sk || c.lift || c.space || c.heli) return wallBase.place.call(this, c, dt);
     const o = w || c, k = w ? 'x' : 'd', x = o[k]; o[k] = x + c.sk; try { wallBase.place.call(this, c, dt); } finally { o[k] = x; }
   },
 });
