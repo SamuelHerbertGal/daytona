@@ -356,7 +356,7 @@ Object.assign(Game, {
   // Rain, snow and dust: soft streaks, flakes and grains in a box around the camera. Each player has a place in it (P.wxO), because most of the weather travels along with the car: only a share of its speed shows, so it falls down instead of flying at you
   buildWeather() {
     const N = 2600, p = new Float32Array(N * 3), r = new Float32Array(N); for (let i = 0; i < N * 3; i++) p[i] = Math.random(); for (let i = 0; i < N; i++) r[i] = Math.random(); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('at', new THREE.InstancedBufferAttribute(p, 3)); g.setAttribute('rnd', new THREE.InstancedBufferAttribute(r, 1));
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { off: { value: new THREE.Vector3() }, cam: { value: new THREE.Vector3() }, tail: { value: new THREE.Vector3() }, col: { value: new THREE.Vector4() }, size: { value: .01 }, sway: { value: 0 }, t: { value: 0 }, asp: { value: 1.8 } },
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { off: { value: new THREE.Vector3() }, cam: { value: new THREE.Vector3() }, tail: { value: new THREE.Vector3() }, col: { value: new THREE.Vector4() }, size: { value: .01 }, gray: { value: 0 }, sway: { value: 0 }, t: { value: 0 }, asp: { value: 1.8 } },
       vertexShader: `attribute vec3 at;attribute float rnd;uniform vec3 off,cam,tail;uniform float size,sway,t,asp;varying float a;varying vec2 k;varying float cap;
         void main(){vec3 b=vec3(44.,26.,44.),q=mod(at*b+off-cam,b)-b*.5;a=smoothstep(1.5,5.,length(q))*smoothstep(1.,.75,length(q/b*2.));
         q+=sway*vec3(sin(t*(.9+rnd)+rnd*40.),.3*sin(t*1.7+rnd*70.),cos(t*(1.2+rnd*.6)+rnd*90.));
@@ -364,12 +364,12 @@ Object.assign(Game, {
         vec4 H=projectionMatrix*h,E=projectionMatrix*e;vec2 A=H.xy/H.w,B=E.xy/E.w,d=(A-B)*vec2(asp,1.);float l=length(d);d=l>1e-5?d/l:vec2(0.,1.);
         float w=size*(.6+.8*rnd)*projectionMatrix[1][1]/H.w,m=max(w,.0014);a*=max(w/m,.45);vec2 n=vec2(-d.y,d.x);
         k=vec2(position.x,position.y*2.-1.);cap=(l*.5+m)/m;vec2 P=mix(B,A,position.y)+((position.y*2.-1.)*d+position.x*n)*m/vec2(asp,1.);gl_Position=vec4(P*H.w,H.z,H.w);}`,
-      fragmentShader: 'uniform vec4 col;varying float a;varying vec2 k;varying float cap;void main(){float y=max(abs(k.y)*cap-(cap-1.),0.);float f=1.-smoothstep(.35,1.,length(vec2(k.x,y)));if(f*a<.01)discard;gl_FragColor=vec4(col.rgb,col.a*a*f);}' });
+      fragmentShader: 'uniform vec4 col;uniform float gray;varying float a;varying vec2 k;varying float cap;void main(){float y=max(abs(k.y)*cap-(cap-1.),0.);float f=1.-smoothstep(.35,1.,length(vec2(k.x,y)));if(f*a<.01)discard;gl_FragColor=vec4(mix(col.rgb,vec3(dot(col.rgb,vec3(.2126,.7152,.0722))*.82),gray),col.a*a*f);}' });
     this.wx = new THREE.Mesh(g, m); this.wx.frustumCulled = false; this.wx.visible = false; this.wxS = new THREE.Scene(); this.wxB = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ colorWrite: false })); this.wxB.matrixAutoUpdate = false; this.wxB.renderOrder = -1; this.wxS.add(this.wx, this.wxB); this.wxV = new THREE.Vector3();
   },
   drawWeather(hid) { // drawn after the speed blur, which would chop thin drops into dashes. The box stands in for your own car: what falls behind it stays hidden
     const P = this.P; if (!this.wx.visible) return; const B = this.wxB, G = P.G; B.visible = G.visible && !hid.includes(P); if (B.visible) { G.updateWorldMatrix(true, false); B.matrix.makeScale(P.wid * .92, (P.top || 1.3) - .35, P.len * .94).setPosition(0, .3 + ((P.top || 1.3) - .35) / 2, 0).premultiply(G.matrixWorld); }
-    const keep = this.r.autoClear; this.r.autoClear = false; this.r.clearDepth(); this.r.render(this.wxS, this.camera); this.r.autoClear = keep;
+    this.wx.material.uniforms.gray.value = this.fin.uniforms.gray.value; /* a crash turns the picture grey */ const keep = this.r.autoClear; this.r.autoClear = false; this.r.clearDepth(); this.r.render(this.wxS, this.camera); this.r.autoClear = keep;
   },
   setWeather(T) {
     ENV.wet.value = T.wet || 0; ENV.snow.value = T.snow || 0; ENV.amt.value = T.amt || 0; ENV.tint.value.set(T.tint || 0xffffff); this.world.trees.color.set(T.tree || 0xffffff); const w = this.world.water; w.color.set(T.ice ? 0xbfd8e4 : 0x16394a); w.roughness = T.ice ? .35 : .08; w.metalness = T.ice ? 0 : .35;
