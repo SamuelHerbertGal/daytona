@@ -26,7 +26,16 @@ Object.assign(Game, {
     if (ROAD && c.d > -14 && inPitZone(c.s)) { const D = inDoor(c.s), z = pitS(TRK.wrap(c.s)), [p, q] = LANE.cut, far = Math.max(9, c.v * .2), end = D ? z > D[1] - far || z < D[0] + 4 : z < p && z > p - far || z > q && z < q + 4, w = D ? 1.65 : .8, mid = D ? (hw + laneC(c.s) - LANE.w / 2) / 2 : hw + w / 2; if (end) { if (c.d <= mid) b = Math.min(b, hw - e); else a = Math.max(a, hw + w + e); } } // the ends of the wall between the road and the pit lane, some with a stack of tyres
     if (b < 90) { const X = b + e; set('R', Math.abs(X - hw) < .05 ? face(1) : X > hw ? .36 : .12, X); } if (a > -90) { const X = a - e; set('L', Math.abs(X + hw) < .05 ? face(0) : X < -hw ? .36 : .12, X); } if (c.walls && c.s - c.walls.s > .1 || c.walls && c.s < c.walls.s) c.walls.s = c.s;
   },
-  bounds(c) { if (c.walls) { c.walls.L = -1e9; c.walls.R = 1e9; } return wallBase.bounds.call(this, c); },
+  bounds(c) {
+    if (c.walls) { c.walls.L = -1e9; c.walls.R = 1e9; } const psi = c.psi, d = c.d, least = c.air ? .04 : .1, fly = c.me && !c.wreck && (c.air || c.backIn); wallBase.bounds.call(this, c); const m = c.d - d, far = Math.abs(m); c.backIn = 0;
+    if (far > .3 && c.sw * m > 0) c.sw -= Math.sign(m) * Math.min(Math.abs(c.sw), far); // the car is already drawn that far over
+    if (fly && far > .4) { c.d = d + Math.sign(m) * Math.max(.4, far * .15); c.backIn = 1; } // flew out over a turn-off and did not make it: you glide back to the road, not in one jump
+    if (c.swingPsi == null && Math.abs(c.psi - psi) > least) c.swingPsi = psi; // a wall hit in mid-air, or while landing, turns the car round at one stroke. A car on the ground already lines up with the wall just before
+  },
+  swung(c, dt, f) { // draws the car, or the view, at the angle it is still swinging away from after such a hit
+    if (c.swingPsi == null) return f(); if (c.wreck > 0 || c.way || c.lift || c.ride || c.roof || c.space || c.heli || c.wall || Math.abs(c.swingPsi - c.psi) < .004) { c.swingPsi = null; return f(); }
+    if (dt) c.swingPsi = damp(c.swingPsi, c.psi, 15, dt); const psi = c.psi; c.psi = c.swingPsi; try { f(); } finally { c.psi = psi; }
+  },
   beside(c) { // the side of a jump is as solid as a wall. How far to move the car over for the jumps near it: a car that will pass beside one is led past it in good time, and one that drives up between two low walls is led in between them
     if (c.way || c.wreck || c.lift || c.ride || c.roof || c.space || c.heli || c.wall || c.homing || c.sunk || c.onr?.perch || c.across || (c.h > 1.3 && !KERB.test(c.onr?.look)) || Math.abs(c.d) > 60) return 0; let lo = 0, hi = 0;
     for (const r of this.ramps || RAMPS) {
@@ -53,7 +62,8 @@ Object.assign(Game, {
     const far = 5 * (c.big || 1), sj = c.sj || 0; if (d + sj + far < R && d + sj - far > L && c.len < 9) return sj; const a = this.reach(c, 1)[0], b = this.reach(c, -1)[0];
     return clamp(fit(sj, L + .04 - d + (mL ? this.reach(c, -1, mL)[0] : b), R - .04 - d - (mR ? this.reach(c, 1, mR)[0] : a)), -3.2, 3.2); // no room for both? Then the wall counts, not the jump
   },
-  place(c, dt) {
+  place(c, dt) { this.swung(c, dt, () => this.placeAt(c, dt)); },
+  placeAt(c, dt) {
     const j = this.beside(c), j0 = c.sj || 0, dj = c.way ? 0 : clamp(c.d - (c.djX ?? c.d), -1.5, 1.5), give = Math.max(.2, dt * 12); c.djX = c.d; /* never at one stroke, except as fast as the car itself slides at the jump */
     c.sj = !dt ? j : Math.abs(j) < Math.abs(j0) && j * j0 >= 0 ? j0 + clamp(damp(j0, j, 10, dt) - j0, -give, give) : j0 + clamp(j - j0, -give - Math.max(0, dj), give + Math.max(0, -dj)); if (Math.abs(c.sj) < .002) c.sj = 0;
     const t = this.overlap(c) - c.sj, was = c.sw || 0, w = c.way, x0 = w ? w.x : c.d, step = Math.max(20, c.v) * dt + clamp((c.skX - x0) * Math.sign(t) || 0, 0, 1.5) /* as fast as the car slides at the wall */; c.skX = x0; c.sw = t && t * was >= 0 && Math.abs(t) >= Math.abs(was) ? dt ? was + clamp(t - was, -step, step) : t : damp(was, t, 10, dt); if (Math.abs(c.sw) < .002) c.sw = 0; c.sk = c.sj + c.sw; /* the jumps, and what the walls add to that */ if (!c.sk || c.lift || c.space || c.heli) return wallBase.place.call(this, c, dt);
@@ -70,7 +80,7 @@ Object.assign(Game, {
     return clamp(t, -6, 6);
   },
   view(dt) {
-    const P = this.P, C = this.camera.position, psi = P.psi; P.camTurn = Math.abs(P.camTurn || 0) < .002 || P.way || P.lift ? 0 : clamp(damp(P.camTurn, 0, 9, dt), -.4, .4); P.psi += P.camTurn; try { wallBase.view.call(this, dt); } finally { P.psi = psi; } if (P.out || this.orbit || this.cam === 1 && !this.peek()) { P.camJ = 0; return; } const t = this.camOver(P, C); P.camJ = dt > 0 ? damp(P.camJ || 0, t, 11, dt) : P.camJ || 0; if (Math.abs(P.camJ) < .002) { P.camJ = 0; return; }
+    const P = this.P, C = this.camera.position, psi = P.psi, seen = P.swingPsi ?? psi; P.camTurn = Math.abs(P.camTurn || 0) < .002 || P.way || P.lift ? 0 : clamp(damp(P.camTurn, 0, 9, dt), -.4, .4); P.psi = seen + P.camTurn; try { wallBase.view.call(this, dt); } finally { P.psi = psi; } if (P.out || this.orbit || this.cam === 1 && !this.peek()) { P.camJ = 0; return; } const t = this.camOver(P, C); P.camJ = dt > 0 ? damp(P.camJ || 0, t, 11, dt) : P.camJ || 0; if (Math.abs(P.camJ) < .002) { P.camJ = 0; return; }
     const h = TRK.head(P.s); C.x += Math.sin(h) * P.camJ; C.z += Math.cos(h) * P.camJ;
   },
 });
