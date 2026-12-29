@@ -44,6 +44,12 @@ const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
 const LEGEND_PAY = 250000, GOLD = 0xffb000;
 const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.MOD) * TRK.MOD; };
 
+// v = how it falls (m/s), share = how much of the car's own speed shows in it, blur = length of the streak in seconds
+const WX = {
+  rain: { v: [1.5, -30, 1], share: .12, blur: .026, size: .011, sway: 0, n: 2600, col: [.80, .85, .92, .42] },
+  snow: { v: [.7, -5.5, .5], share: .035, blur: .008, size: .045, sway: .45, n: 2600, col: [1, 1, 1, .95] },
+  dust: { v: [0, -1.6, 0], share: .07, blur: .012, size: .04, sway: .5, n: 2300, col: [.90, .76, .56, .75] },
+};
 Object.assign(Game, {
   // ---- money ----
   // Actions close together build a chain that multiplies the next payout, up to triple.
@@ -347,14 +353,27 @@ Object.assign(Game, {
   },
 
   // ---- weather ----
+  // Rain, snow and dust: soft streaks, flakes and grains in a box around the camera. Each player has a place in it (P.wxO), because most of the weather travels along with the car: only a share of its speed shows, so it falls down instead of flying at you
   buildWeather() {
-    const N = 1500, p = new Float32Array(N * 6), e = new Float32Array(N * 2); for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) p[i * 6 + k] = p[i * 6 + 3 + k] = Math.random(); e[i * 2 + 1] = 1; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { off: { value: new THREE.Vector3() }, cam: { value: new THREE.Vector3() }, tail: { value: new THREE.Vector3() }, col: { value: new THREE.Vector4() } }, vertexShader: 'attribute float e;uniform vec3 off,cam,tail;varying float a;void main(){vec3 b=vec3(44.,26.,44.);vec3 q=mod(position*b+off-cam,b)-b*.5;a=(1.-e*.8)*smoothstep(1.5,6.,length(q));gl_Position=projectionMatrix*viewMatrix*vec4(cam+q-tail*e,1.);}', fragmentShader: 'uniform vec4 col;varying float a;void main(){gl_FragColor=vec4(col.rgb,col.a*a);}' });
-    this.wx = new THREE.LineSegments(g, m); this.wx.frustumCulled = false; this.wx.visible = false; this.wx.renderOrder = 7; this.scene.add(this.wx); this.wv = new THREE.Vector3(); this.lc = new THREE.Vector3();
+    const N = 2600, p = new Float32Array(N * 3), r = new Float32Array(N); for (let i = 0; i < N * 3; i++) p[i] = Math.random(); for (let i = 0; i < N; i++) r[i] = Math.random(); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('at', new THREE.InstancedBufferAttribute(p, 3)); g.setAttribute('rnd', new THREE.InstancedBufferAttribute(r, 1));
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { off: { value: new THREE.Vector3() }, cam: { value: new THREE.Vector3() }, tail: { value: new THREE.Vector3() }, col: { value: new THREE.Vector4() }, size: { value: .01 }, sway: { value: 0 }, t: { value: 0 }, asp: { value: 1.8 } },
+      vertexShader: `attribute vec3 at;attribute float rnd;uniform vec3 off,cam,tail;uniform float size,sway,t,asp;varying float a;varying vec2 k;varying float cap;
+        void main(){vec3 b=vec3(44.,26.,44.),q=mod(at*b+off-cam,b)-b*.5;a=smoothstep(1.5,5.,length(q))*smoothstep(1.,.75,length(q/b*2.));
+        q+=sway*vec3(sin(t*(.9+rnd)+rnd*40.),.3*sin(t*1.7+rnd*70.),cos(t*(1.2+rnd*.6)+rnd*90.));
+        vec4 h=viewMatrix*vec4(cam+q,1.),e=viewMatrix*vec4(cam+q-tail,1.);if(h.z>-1.||e.z>-1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        vec4 H=projectionMatrix*h,E=projectionMatrix*e;vec2 A=H.xy/H.w,B=E.xy/E.w,d=(A-B)*vec2(asp,1.);float l=length(d);d=l>1e-5?d/l:vec2(0.,1.);
+        float w=size*(.6+.8*rnd)*projectionMatrix[1][1]/H.w,m=max(w,.0014);a*=max(w/m,.45);vec2 n=vec2(-d.y,d.x);
+        k=vec2(position.x,position.y*2.-1.);cap=(l*.5+m)/m;vec2 P=mix(B,A,position.y)+((position.y*2.-1.)*d+position.x*n)*m/vec2(asp,1.);gl_Position=vec4(P*H.w,H.z,H.w);}`,
+      fragmentShader: 'uniform vec4 col;varying float a;varying vec2 k;varying float cap;void main(){float y=max(abs(k.y)*cap-(cap-1.),0.);float f=1.-smoothstep(.35,1.,length(vec2(k.x,y)));if(f*a<.01)discard;gl_FragColor=vec4(col.rgb,col.a*a*f);}' });
+    this.wx = new THREE.Mesh(g, m); this.wx.frustumCulled = false; this.wx.visible = false; this.wxS = new THREE.Scene(); this.wxB = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ colorWrite: false })); this.wxB.matrixAutoUpdate = false; this.wxB.renderOrder = -1; this.wxS.add(this.wx, this.wxB); this.wxV = new THREE.Vector3();
+  },
+  drawWeather(hid) { // drawn after the speed blur, which would chop thin drops into dashes. The box stands in for your own car: what falls behind it stays hidden
+    const P = this.P; if (!this.wx.visible) return; const B = this.wxB, G = P.G; B.visible = G.visible && !hid.includes(P); if (B.visible) { G.updateWorldMatrix(true, false); B.matrix.makeScale(P.wid * .92, (P.top || 1.3) - .35, P.len * .94).setPosition(0, .3 + ((P.top || 1.3) - .35) / 2, 0).premultiply(G.matrixWorld); }
+    const keep = this.r.autoClear; this.r.autoClear = false; this.r.clearDepth(); this.r.render(this.wxS, this.camera); this.r.autoClear = keep;
   },
   setWeather(T) {
     ENV.wet.value = T.wet || 0; ENV.snow.value = T.snow || 0; ENV.amt.value = T.amt || 0; ENV.tint.value.set(T.tint || 0xffffff); this.world.trees.color.set(T.tree || 0xffffff); const w = this.world.water; w.color.set(T.ice ? 0xbfd8e4 : 0x16394a); w.roughness = T.ice ? .35 : .08; w.metalness = T.ice ? 0 : .35;
-    if (this.wx) { this.wx.visible = !!T.wx; const W = { rain: [[2, -34, 3], [.75, .82, .92, .42]], snow: [[3, -5, 2], [1, 1, 1, .85]], dust: [[26, -1, 8], [.86, .66, .42, .5]] }[T.wx]; if (W) { this.wv.set(...W[0]); this.wx.material.uniforms.col.value.set(...W[1]); } } if (this.stuntM) this.stuntM.userData.glow.value = 1 + (T.lamps || 0) * .6; this.boltT = 7 + Math.random() * 9; this.flash = 0; this.gust = this.gustTo = 0; this.gustT = 6;
+    if (this.wx) { this.wx.visible = !!T.wx; const W = WX[T.wx], u = this.wx.material.uniforms; if (W) { this.wx.geometry.instanceCount = W.n; u.col.value.set(...W.col); u.size.value = W.size; u.sway.value = W.sway; } this.players?.forEach(p => { p.wxC = null; }); } if (this.stuntM) this.stuntM.userData.glow.value = 1 + (T.lamps || 0) * .6; this.boltT = 7 + Math.random() * 9; this.flash = 0; this.gust = this.gustTo = 0; this.gustT = 6;
   },
   weatherStep(dt) { // the parts that change the race
     const T = this.T; if (this.state !== 'race') return;
@@ -364,7 +383,11 @@ Object.assign(Game, {
       if (o) { const p = o.wpos.clone(); this.strike(p); this.fx.sparks(p, o.vel, 30, 14); if (o.me) { o.nitro = 1; this.charge(o, 'Struck by lightning! Land a jump to unleash it'); this.hurt(o, 12, null, 0); this.shake = .8; } else { this.hurt(o, 55, null, 0); UI.msg(`Lightning hit ${o.name}!`); } } } }
   },
   weatherView(dt) {
-    const T = this.T, C = this.camera.position; if (T === TIMES.fog) this.scene.fog.density = T.fd * (this.P.ride || this.P.roof ? .2 : 1); this.flash = Math.max(0, (this.flash || 0) - dt * 2.6); this.fin.uniforms.ex.value = T.expo * (1 + this.flash * 1.6); if (!this.wx.visible) return; const u = this.wx.material.uniforms, k = this.lc, d = dt || 1 / 60; if (this.P === this.players[0]) u.off.value.addScaledVector(this.wv, dt); const O = u.off.value; O.x %= 44; O.y %= 26; O.z %= 44; k.subVectors(C, k); if (k.length() > 8) k.set(0, 0, 0); u.tail.value.copy(this.wv).addScaledVector(k, -1 / d).multiplyScalar(T.wx === 'rain' ? .02 : .009); u.cam.value.copy(C); k.copy(C);
+    const T = this.T, C = this.camera.position; if (T === TIMES.fog) this.scene.fog.density = T.fd * (this.P.ride || this.P.roof ? .2 : 1); this.flash = Math.max(0, (this.flash || 0) - dt * 2.6); this.fin.uniforms.ex.value = T.expo * (1 + this.flash * 1.6); const W = WX[T.wx], P = this.P; if (!W || !this.wx.visible) return;
+    const u = this.wx.material.uniforms, slow = (this.rate || 1) * (this.totT > 0 ? .35 : 1), v = this.wxV.set(...W.v), O = P.wxO = P.wxO || new THREE.Vector3(), k = this.wxK = this.wxK || new THREE.Vector3(), R = P.wxR = P.wxR || new THREE.Vector3(); if (T.wind) { const h = TRK.head(P.s), a = 4 + 20 * (this.gust || 0); v.x += Math.cos(h) * a; v.z -= Math.sin(h) * a; } // the dust shows the wind: along the road, faster in a gust
+    k.set(0, 0, 0); if (P.wxC) k.subVectors(C, P.wxC); else P.wxC = new THREE.Vector3(); P.wxC.copy(C); const jump = k.length() > 12; O.add(k); if (dt > 0 && !jump) { O.addScaledVector(v, dt * slow).addScaledVector(k, -W.share); R.copy(v).addScaledVector(k, -W.share / (dt * slow)); }
+    O.x %= 44; O.y %= 26; O.z %= 44; u.off.value.copy(O); u.cam.value.copy(C); u.tail.value.copy(R).multiplyScalar(W.blur); u.t.value += dt * slow / this.views; u.asp.value = this.camera.aspect;
+    const w = P.way?.W, dry = w ? w.roofAt && w.roofAt(P.way.u) < 20 : typeof GALLERY !== 'undefined' && GALLERY && P.s > GALLERY.a && P.s < GALLERY.b && P.h < GALLERY.h - 1; P.wxD = clamp((P.wxD || 0) + (dry ? 5 : -5) * dt, 0, 1); u.col.value.w = W.col[3] * (1 - P.wxD); // no rain under a roof
   },
 
   // ---- once per simulation step ----
