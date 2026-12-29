@@ -24,7 +24,7 @@ Check every change against this list.
 
 - Fix the whole category, not only the example. Look for everywhere else the same problem happens.
 - Test many situations by simulation before calling it done, and say plainly what was not tested.
-- The version on GitHub has the real car names; the versions for itch, Steam and Roblox have invented parody names. Everything else is the same in all of them, also the pictures, which are made in the game. The cars look as close to the real ones as possible.
+- The version on GitHub has the real car names; the versions for itch, Steam and Roblox have invented parody names. The names on the cars follow, in the race and in the pictures, so there are two sets of pictures, both made in the game. Everything else is the same in all of them. The cars look as close to the real ones as possible.
 - Changing one thing must not change others: compare with the published version before calling it done.
 - New jokes are agreed with the owner before they are built.
 - The Training version stays as it is, and its link stays hidden until the owner asks for it.
