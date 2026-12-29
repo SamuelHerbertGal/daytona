@@ -24,7 +24,7 @@ Object.assign(Game, {
     if (front) { // a slow car shoves it aside, a fast one flips it over its roof or off to the free side, away from the jump
       q.s += len - f; const out = Math.sign(q.d - q.r.d) || side; if (first) { const over = v > 22 && Math.random() < .55; q.v[0] = v * (over ? .72 + Math.random() * .12 : 1.05 + Math.random() * .1) + 1; q.v[1] = c.v * Math.sin(c.psi || 0) + (over ? side * Math.random() * 2 : out * (2 + Math.min(8, v * .12) * (.6 + Math.random() * .6))); q.v[2] = over ? 6 + Math.random() * 2.5 : Math.min(3.5, .3 + v * .06); } else { q.v[0] = Math.max(q.v[0], v * 1.02 + .3); q.v[1] = out * Math.max(q.v[1] * out, 4 + v * .08); /* not pushed along for ever */ if (v > 12) q.v[2] = Math.max(q.v[2], 3); } }
     else { q.d += side * (wid - Math.abs(e)); q.v[0] = Math.max(q.v[0], v * .6); q.v[1] = side * (1.5 + v * .05); if (first) q.v[2] = Math.max(q.v[2], Math.min(3, v * .04)); }
-    if (first) { q.w = 3 + Math.random() * 3; if (v > 4) { TRK.pos(q.s, q.d, q.h, _lp); for (let i = 0; i < 3; i++) this.fx.smoke(_lp, { x: c.vel.x * .3, y: .5, z: c.vel.z * .3 }, .5, .6, .3, .6); if (c.me) { Snd.play('knock', Math.min(1, .3 + v / 70)); this.shake = Math.max(this.shake, Math.min(.12, v * .002)); } } }
+    if (first) { q.w = 3 + Math.random() * 3; if (v > 4) { TRK.pos(q.s, q.d, q.h, _lp); for (let i = 0; i < 3; i++) this.fx.smoke(_lp, { x: c.vel.x * .3, y: .5, z: c.vel.z * .3 }, .5, .6, .3, .6); if (c.me) { Snd.play('knock', Math.min(1, .3 + v / 70)); this.jolt(c, Math.min(.12, v * .002)); } } }
   },
   moveLoose(dt) {
     const hw = TRK.W / 2; for (const q of this.looseL) {
