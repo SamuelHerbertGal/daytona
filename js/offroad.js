@@ -3,6 +3,8 @@
 const offBase = {}; for (const k of ['fly', 'bounds', 'terrain', 'place', 'grab', 'buildStunts', 'raceReady', 'wreck', 'extraStep', 'roadAim', 'onRoad', ...(ROAD ? ['limits'] : [])]) offBase[k] = Game[k];
 // the service ramp: from a gap in the outside wall in turn 4 up to the grandstand roof
 const RISE = TRACK !== 'oval' ? null : { s0: 3036, s1: 3452, w: 4.6, d: s => lerp(13.2, ROOF.d, smooth(3232, 3442, s)), y: s => lerp(TRK.pos(3210, 9.9).y, ROOF.y, smooth(3210, 3450, s)) };
+// how much of the ramp you are on: at its foot the banked road comes up to the ramp, so the car first climbs the bank and then levels out
+const onRise = (c, dt = 0) => { const at = TRK.wrap(c.s), to = at > 3238 ? 1 : smooth(8.9, 10.9, c.d), k = c.riseK ?? 1; return c.riseK = k + clamp(to - k, -5 * dt, 5 * dt); };
 const TENT = { d: 77, y: 9 };
 const besideC = c => ROAD && TRAILS.length ? trailIn(TRK.wrap(c.s), Math.sign(c.d)) : null;
 
@@ -24,18 +26,18 @@ Object.assign(Game, {
     if (sd) { const lim = TRK.W / 2 - c.wid / 2 + .42, [a, b] = this.limits(c, lim), to = clamp(c.d, a, b); if (c.h < 1.3) this.hold(c, a, b); if (to !== c.d) { c.d = Math.abs(to - c.d) > 1 ? lerp(c.d, to, .3) : to; const s = TRK.wrap(c.s); c.psi = lerp(c.psi, clamp((trailOut(sd, s + 4) - trailOut(sd, s - 4)) / 8, -.4, .4) * q, .25); c.v *= .9985; if (!c.air && c.v > 15 && Math.random() < .25) { Snd.play('scrape'); this.fx.sparks(TRK.pos(c.s, c.d + Math.sign(to) * .9, .5, new THREE.Vector3()), c.vel, 2, 4); } } return; } // the fences out here only guide you: no crash, no damage
     if (RISE && c.me && !c.air && !c.roof && !c.wreck && c.steer > .35 && c.d > 2) { const at = TRK.wrap(c.s); if (at > 3040 && at < 3230) c.d += 7 * c.steer / 60; } // the gap in the wall draws you in
     if (RISE && c.me && !c.homing && !c.wreck && !this.auto) {
-      const at = TRK.wrap(c.s), lim = TRK.W / 2 - c.wid / 2 + .42; if (!c.air && at > 3052 && at < 3238 && c.d > lim - .05 && c.d < lim + 1.5 && c.steer <= .35) { c.d = Math.min(c.d, lim); c.psi = Math.min(c.psi, 0); return; } /* no wall here, just the lip of the ramp */
-      if (!c.air && at > 3052 && at < 3238 && c.d > lim - .8 && c.steer > .35) { c.roof = 1; c.roofUp = c.edge = c.roofT = c.h = 0; c.drift = c.slide = 0; c.onr = null; if (!this.tips.up) { this.tips.up = 1; UI.msg('Up to the grandstand roof!', 1); } return; }
+      const at = TRK.wrap(c.s), lim = TRK.W / 2 - c.wid / 2 + .42; if (!c.air && at > 3052 && at < 3238 && c.d > lim - .05 && c.d < lim + 1.5 && c.steer <= .35) { c.d = Math.max(Math.min(c.d, lim), c.d - 8 / 60); c.psi = Math.min(c.psi, 0); return; } /* no wall here, just the lip of the ramp */
+      if (!c.air && at > 3052 && at < 3238 && c.d > lim - .8 && c.steer > .35) { c.roof = 1; c.roofUp = c.edge = c.roofT = c.h = c.riseK = 0; c.drift = c.slide = 0; c.onr = null; if (!this.tips.up) { this.tips.up = 1; UI.msg('Up to the grandstand roof!', 1); } return; }
       if (c.air && c.d > lim && foldS(c.s) < 560) { const y = c.h + TRK.pos(c.s, c.d, 0, this.gv).y; if (y > ROOF.y - 1 || (c.vh > 0 && y > 9 && y + c.vh * c.vh / 40 > ROOF.y + 1)) return; if (y > 6) { if (c.d < lim + 14 && foldS(c.s) > 440 && TRK.wrap(c.s) > 2000) { c.d = damp(c.d, lim, 10, 1 / 60); return; } /* turned a little early: you wait beside the track until the stand is there */ c.homing = 1; return; } } /* high enough to reach the roof: go on. Too low: back to the track */
     }
     return offBase.bounds.call(this, c);
   },
   roofing(c, dt, inp) {
     const a0 = TRK.wrap(c.s), was = a0 > RISE.s0 && a0 < ROOF.s0, m0 = was ? RISE.d(a0) : ROOF.d; let x = c.d - m0; const x0 = x; c.v = damp(c.v, inp.brk ? 30 : inp.nitro ? 112 : was ? 88 : 96, inp.brk ? 1.6 : 1.2, dt); c.s += c.v * dt / (1 + TRK.k(c.s) * c.d * .92); c.steer = damp(c.steer, inp.steer, 9, dt); x += c.steer * 9 * dt;
-    const at = TRK.wrap(c.s), up = at > RISE.s0 && at < ROOF.s0, m = up ? RISE.d(at) : ROOF.d, w = up ? RISE.w - c.wid / 2 : 9.2, side = Math.sign(x), out = Math.abs(x) >= w && inp.steer * side > .4; if (up && x > w) x = Math.max(w, Math.min(x, damp(x0, w, 7, dt))); /* the high kerb on the outside of the ramp is solid */ else if (Math.abs(x) > w) x = damp(x, w * side, 7, dt); c.d = m + x;
+    const at = TRK.wrap(c.s), up = at > RISE.s0 && at < ROOF.s0, m = up ? RISE.d(at) : ROOF.d, w = up ? RISE.w - c.wid / 2 : 9.2, side = Math.sign(x), out = Math.abs(x) >= w && inp.steer * side > .4; if (up && x > w) x = Math.max(w, Math.min(x, damp(x0, w, 7, dt))); /* the high kerb on the outside of the ramp is solid */ else if (Math.abs(x) > w && !(side < 0 && at < 3236 && inp.steer < -.4)) x = damp(x, w * side, 7, dt); c.d = m + x;
     /* a low kerb runs along the edge: brushing it does nothing, leaning on it takes you over */ c.edge = out ? (c.edge || 0) + dt : 0; if (out && Math.random() < .5) this.fx.sparks(c.wpos.clone().setY(c.wpos.y + c.h + .2), c.vel, 2, 5); if (c.edge > .35 && (side < 0 ? !up || at > 3262 : !up && (at > 3460 || at < 470))) return this.offRoof(c, side);
-    if (at < 3236 && side < 0 && inp.steer < -.4 && x < -w + .4) { c.roof = c.h = c.edge = 0; c.d = Math.min(c.d, TRK.W / 2 - c.wid / 2 - .2); c.psi = -.05; return; } /* changed your mind: back onto the track */
-    c.psi = c.steer * .06 + (up ? Math.atan((RISE.d(at + 2) - RISE.d(at - 2)) / 4) : 0); c.ax = c.yaw = c.slip = 0; c.brk = inp.brk; c.roofUp = Math.max(0, (c.roofUp || 0) - 9 * dt); c.h = (up ? RISE.y(at) : ROOF.y) + c.roofUp - TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()).y;
+    if (at < 3236 && side < 0 && inp.steer < -.4 && c.d < 9.2) { c.roof = c.h = c.edge = 0; c.riseK = 1; c.psi = Math.min(c.psi, -.05); return; } /* changed your mind: back onto the track */
+    c.psi = damp(c.psi, c.steer * .06 + (up ? Math.atan((RISE.d(at + 2) - RISE.d(at - 2)) / 4) : 0), 12, dt); c.ax = c.yaw = c.slip = 0; c.brk = inp.brk; c.roofUp = Math.max(0, (c.roofUp || 0) - 9 * dt); const y = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()).y; if (up) onRise(c, dt); else c.riseK = 1; c.h = (up ? lerp(y, RISE.y(at), c.riseK) : ROOF.y) + c.roofUp - y;
     if (up) { c.roofT = 0; return; } c.roofT += dt; if (c.roofT > .7) { c.roofT = 0; if (c.v > 60) this.award('stunt', 'Roof run', 400, false); }
     if (at > ROOF.s1 && at < 2000) { c.roof = 0; c.air = 1; c.airT = 0; c.vh = 7; c.homing = 1; c.drop = 1; c.stomps = 0; this.award('stunt', 'Grandstand roof', c.roofed ? 2500 : 12000); c.roofed = 1; this.feat('roof'); UI.msg('Aim for a car!', 1); Snd.play('nitro'); }
   },
@@ -50,7 +52,7 @@ Object.assign(Game, {
     if (c.vh < 0 && y <= ROOF.y && y0 >= ROOF.y - .5 && Math.abs(c.d - ROOF.d) < 10.5 && (at > ROOF.s0 || at < ROOF.s1 - 20)) { c.air = 0; c.vh = c.tr = c.edge = c.roofT = c.roofUp = 0; c.from = null; c.roof = 1; this.shake = .5; Snd.play('crash', .5); this.award('stunt', 'Rooftop landing', 3000); }
   },
   place(c, dt) {
-    offBase.place.call(this, c, dt); if (!RISE || !c.roof) return; const at = TRK.wrap(c.s); if (at < RISE.s0 || at > ROOF.s0) return; const x = c.d - RISE.d(at), P = (s, o) => { const p = TRK.pos(s, RISE.d(s) + o, 0, new THREE.Vector3()); p.y = RISE.y(s); return p; }, a = P(at - 1.5, x), b = P(at + 1.5, x); c.G.position.copy(a).add(b).multiplyScalar(.5); c.G.up.set(0, 1, 0); c.G.lookAt(c.G.position.clone().add(b).sub(a)); c.G.rotateY(-(c.steer || 0) * .06);
+    offBase.place.call(this, c, dt); if (!RISE || !c.roof) return; const at = TRK.wrap(c.s); if (at < RISE.s0 || at > ROOF.s0) return; const x = c.d - RISE.d(at), P = (s, o) => { const p = TRK.pos(s, RISE.d(s) + o, 0, new THREE.Vector3()); p.y = RISE.y(s); return p; }, a = P(at - 1.5, x), b = P(at + 1.5, x); const k = onRise(c), y = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()).y, Q = (this.gq = this.gq || new THREE.Quaternion()).copy(c.G.quaternion); c.G.position.copy(a).add(b).multiplyScalar(.5); c.G.position.y = lerp(y, c.G.position.y, k); c.G.up.set(0, 1, 0); c.G.lookAt(c.G.position.clone().add(b).sub(a)); c.G.rotateY(-(c.steer || 0) * .06); if (k < 1) c.G.quaternion.slerp(Q, 1 - k);
   },
   wreck(c, by, kind) { c.tent = c.edge = 0; return offBase.wreck.call(this, c, by, kind); },
   raceReady(old) { offBase.raceReady.call(this, old); for (const c of this.players) { c.tent = c.edge = c.roofed = c.cropped = c.barned = 0; }
