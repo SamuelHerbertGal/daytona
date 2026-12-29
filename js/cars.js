@@ -1,6 +1,8 @@
 // Car catalogue + 3D models. Every body is lofted from side and plan curves,
 // and windows, lights, grilles and shut lines are drawn on and projected from five sides.
 // Curves run from 0 (nose) to 1 (tail); heights and half-widths are metres.
+// REAL is the one switch between the two versions: true = real names, photos and credits (GitHub), false = the invented cars written here (itch, set by zip.sh).
+const REAL = true;
 const CARS = [
   { id: 'maxima', pic: 'minima', name: "Mishap Minima", price: 0, top: 84, acc: 1.0, grip: 1.0, hp: 100, blurb: 'Your trusty starter sedan.', paint: 0x0b0c10, colors: [0x0b0c10, 0x9aa3ad, 0x7a1418, 0x1d3d73] },
   { id: 'jeep', pic: 'mangler', name: "Heap Mangler", price: 9000, top: 85.5, acc: 1.06, grip: .98, hp: 145, blurb: 'Tall, tough and hard to wreck.', paint: 0x6fd016, colors: [0x6fd016, 0xe8e8e4, 0xc22a18, 0x2c3b2c] },
@@ -11,6 +13,7 @@ const CARS = [
   { id: 'lambo', pic: 'lambchop', name: "Lambchoppini Adventurer", price: 90000, top: 98, acc: 1.45, grip: 1.2, hp: 115, blurb: 'A V12 with wings, and extra sauce.', paint: 0xe6ee08, colors: [0xe6ee08, 0xe86a00, 0x2f9e2a, 0x9c7a5a] },
   { id: 'bugatti', pic: 'bugatoni', name: "Bugatoni Titan", price: 140000, top: 102, acc: 1.6, grip: 1.22, hp: 130, blurb: '1,500 hp, al dente. The final boss of cars.', paint: 0x1784dc, colors: [0x1784dc, 0x16181c, 0xb01020, 0xe8e8e8] },
 ];
+if (REAL) for (const c of CARS) Object.assign(c, REALCARS[c.id]);
 const FLOATS = { tide: 1 }; // cars that can drive on water
 const KITS = {}; // extra bodywork, filled in by unlocks.js
 const SHAPES = {
@@ -125,7 +128,7 @@ function carAtlas(id, S, C) {
   const line = (pts, w = .008) => c => { c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); };
   const spl = (pts, w = .008) => c => { c.lineWidth = w; c.beginPath(); c.moveTo(...pts[0]); for (let i = 1; i < pts.length - 1; i++) c.quadraticCurveTo(...pts[i], i < pts.length - 2 ? (pts[i][0] + pts[i + 1][0]) / 2 : pts[i + 1][0], i < pts.length - 2 ? (pts[i][1] + pts[i + 1][1]) / 2 : pts[i + 1][1]); c.stroke(); };
   const ell = (x, y, a, b = a) => c => { c.beginPath(); c.ellipse(x, y, a, b, 0, 0, TAU); c.fill(); };
-  const text = (s, x, y, h, font = '700') => (c) => { c.save(); c.translate(x, y); const t = c.getTransform(); c.scale(Math.sign(t.a) * (side ? -1 : 1), t.d < 0 ? -1 : 1); c.font = `${font} 100px "Saira Condensed",Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.scale(h / 100, h / 100); c.fillText(s, 0, 0); c.restore(); };
+  const text = (s, x, y, h, font = '700') => (c) => { c.save(); c.translate(x, y); const t = c.getTransform(); c.scale(Math.sign(t.a) * (side ? -1 : 1), t.d < 0 ? -1 : 1); c.font = `${font} 100px "Saira Condensed",Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.scale(h / 100, h / 100); c.fillText(REAL && BADGES[s] || s, 0, 0); c.restore(); };
   const sides = (fn, col, m) => { paint('R', fn, col, m); paint('L', fn, col, m); };
   const mir = pts => pts.map(p => [-p[0], p[1]]), both = (v, pts, r, col, m) => { paint(v, poly(pts, r), col, m); paint(v, poly(mir(pts), r), col, m); };
   const GL = '#07090c', gl = { r: .04, m: .0 }, BK = '#0c0d0e', bk = { r: .55 }, GB = '#08090a', gb = { r: .16 }, SEAM = 'rgba(0,0,0,.72)', CH = '#d4d8dc', ch = { r: .14, m: 1 }, WH = '#f4f8ff', RD = '#ff1206';
