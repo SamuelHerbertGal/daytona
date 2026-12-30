@@ -105,7 +105,7 @@ Object.assign(Game, {
     }
   },
   jokes_highway(Y, hw) {
-    for (const o of [0, RD.twin]) { const s = LANE.at[0] + o + 252, w = 6.6, h = 2.5, y = 2.9, d = LANE.c + 7.6, m = this.panel(s, d, y, w, h, printTex(1056, 400, (c, t) => { c.fillStyle = '#f6f2e4'; c.fillRect(0, 0, 1056, 400); c.fillStyle = '#c0201a'; c.fillRect(0, 0, 1056, 150); t('GAS STATION CLOSED', 528, 80, 124, 980, '#fff'); t('NOBODY HERE HAS', 528, 218, 104, 980, '#17171a', '800'); t('EVER NEEDED GAS', 528, 326, 104, 980, '#17171a', '800'); }), -.35, { lit: .5 }); this.frameFor(m, w, h, [-2.4, 2.4], y, { color: 0xc8c8c4 }); }
+    for (const o of [0, RD.twin]) { const s = LANE.at[0] + o + 252, w = 6.6, h = 2.5, y = 2.9, d = LANE.c + 7.6, m = this.panel(s, d, y, w, h, printTex(1056, 400, (c, t) => { c.fillStyle = '#f6f2e4'; c.fillRect(0, 0, 1056, 400); c.fillStyle = '#c0201a'; c.fillRect(0, 0, 1056, 150); t('GAS STATION CLOSED', 528, 80, 124, 980, '#fff'); t(o ? 'STILL RACING' : 'GONE RACING', 528, 276, 190, 940, '#17171a'); }), -.35, { lit: .5 }); this.frameFor(m, w, h, [-2.4, 2.4], y, { color: 0xc8c8c4 }); }
     const w = 13, h = 5.6, y = 6.6, q = this.tally = { s: 1800, d: hw + 10, y, w, h, n: 412, legs: [-3.6, 3.6] }, C = document.createElement('canvas'); C.width = 1300; C.height = 560; const T = new THREE.CanvasTexture(C); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 8; q.c = C.getContext('2d'); q.T = T; q.m = this.panel(q.s, q.d, y, w, h, T, -.16, { lit: .75 }); this.frameFor(q.m, w, h, q.legs, y, { color: 0x5b6064, post: .5, rim: .4 }); this.tallyDraw();
   },
   tallyDraw() {
