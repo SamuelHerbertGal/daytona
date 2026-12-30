@@ -107,7 +107,7 @@ Object.assign(Game, {
     if (Math.random() < .5) this.fx.smoke(q.m.position, { x: 0, y: 1, z: 0 }, 1.6, .5, .3); const w = q.rock ? 3.3 : 5.4; for (const o of L) if (!q.hit.has(o) && Math.abs(G(o)) < (q.rock ? 4 : 7) && Math.abs(o.d - q.d) < w && o.h < 4) { q.hit.add(o); this.hurt(o, q.rock ? 9999 : 120, q.by, 0, q.rock ? 'rock' : 'herd'); if (!o.wreck) { o.air = 1; o.airT = 0; o.tr = 0; o.onr = null; o.vh = 12; } }
     if (q.t <= 0) { this.scene.remove(q.m); this.fx.smoke(q.m.position, { x: 0, y: 2, z: 0 }, 5, .5, .5, 1.6); }
   },
-  gravity(c) { return c.meteor ? 95 : c.wing > 0 ? c.dive ? 95 : 4.5 : c.floaty > 0 ? 7 : c.id === 'ufo' ? 10 : GRAV; },
+  gravity(c) { return c.meteor ? 95 : c.wing > 0 ? c.dive ? 95 : 4.5 : c.floaty > 0 ? 7 : c.loft && c.from?.lake && c.from.look ? c.loft : c.id === 'ufo' ? 10 : GRAV; },
   secretStep(dt) {
     if (this.lakeIce > 0) { const was = this.lakeIce; this.lakeIce -= dt; if (was > 5 && this.lakeIce <= 5 && this.players.some(p => p.d < -50)) UI.msg('The ice is melting!', 1); if (this.lakeIce <= 0) this.thaw(); }
     for (const q of this.pops) { q.t -= dt; if (q.t <= 0) { const p = TRK.pos(q.s, q.d, .8, new THREE.Vector3()); this.blast(p, q.s, q.d, q.c, 45, 9); } } this.pops = this.pops.filter(q => q.t > 0);
