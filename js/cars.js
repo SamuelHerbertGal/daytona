@@ -36,7 +36,7 @@ const SHAPES = {
     h: [[.255, 1.3], [.28, 1.42], [.37, 1.86], [.42, 1.96], [.52, 1.98], [.625, 1.95], [.645, 1.8], [.66, 1.3]], gw: .9, rw: .755, glass: [.27, .385, .635, .655], win: [.315, .625], pillars: [.485], roof: null, rim: { n: 6, style: 'lock', c: 0x25282c, c2: 0x111111, cal: 0 }, block: 1,
   },
   porsche: {
-    L: 4.57, zf: .215, zr: .752, r: .35, tw: .29, arch: .385, end: [.46, .42], n: 2.5, rake: [.16, .14], tuck: [.05, .08], track: .8, mir: 1,
+    L: 4.57, zf: .215, zr: .752, r: .35, tw: .29, arch: .385, end: [.46, .42], n: 2.5, rake: [.16, .14], tuck: [.05, .08], track: .8, mir: 1, numZ: -.38,
     yc: [[0, .6], [.05, .67], [.15, .78], [.27, .91], [.5, .94], [.75, 1.0], [.9, .97], [1, .88]], ys: [[0, .57], [.05, .68], [.1, .795], [.17, .885], [.24, .9], [.36, .85], [.55, .88], [.74, .97], [.88, .95], [1, .84]],
     yb: [[0, .13], [.5, .13], [.9, .16], [1, .3]], ym: .5, w: [[0, .87], [.2, .935], [.36, .87], [.55, .88], [.76, .97], [1, .87]], crease: .4, tumble: .09, shoulder: .42,
     h: [[.25, .84], [.295, .95], [.415, 1.24], [.475, 1.305], [.55, 1.31], [.68, 1.205], [.8, 1.07], [.92, .93]], gw: .72, rw: .5, glass: [.285, .435, .655, .83], win: [.335, .765], pillars: [.585], roof: null, rim: { n: 5, style: 'y', c: 0x303338, c2: 0x4a4d52, cal: 0 },
@@ -223,7 +223,7 @@ function carAtlas(id, S, C) {
       paint('F', poly([[-.96, .04], [.96, .04], [.9, .19], [.79, .33], [.62, .365], [-.62, .365], [-.79, .33], [-.9, .19]], .03), '#0b0c0d', bk); mesh('F', [[-.7, .16], [.7, .16], [.66, .325], [-.66, .325]], .02, .013, '#020203', '#2b2e33');
       // sides: black blades around the front wheel, a band with big letters that stand out of it, the scoop before the back wheel
       sides(poly([[Z(.075), .1], [Z(.135), .1], [Z(.135), .36], [Z(.118), .53], [Z(.1), .5], [Z(.108), .3]], .015), '#0d0e10', { r: .35 }); sides(poly([[Z(.29), .1], [Z(.34), .1], [Z(.334), .5], [Z(.322), .56], [Z(.297), .56], [Z(.303), .36]], .015), '#0d0e10', { r: .35 }); sides(poly([[Z(.33), .1], [Z(.68), .1], [Z(.675), .235], [Z(.335), .215]], .01), '#0b0c0d', { r: .4 });
-      sides(poly([[Z(.342), .335], [Z(.655), .335], [Z(.648), .455], [Z(.342), .455]], .008), '#0c0d0e', { r: .3 }); const nm = text('GT-ISH', Z(.475), .415, .23, '800 italic', 1.4, .035); cut('R', nm); cut('L', nm); sides(text('GT-ISH', Z(.475), .415, .23, '800 italic', 1.4), '#0c0d0e', { r: .3 });
+      sides(poly([[Z(.342), .335], [Z(.655), .335], [Z(.648), .455], [Z(.342), .455]], .008), '#0c0d0e', { r: .3 }); const nm = text('GT-ISH', Z(.43), .415, .22, '800 italic', 1.12, .035); cut('R', nm); cut('L', nm); sides(text('GT-ISH', Z(.43), .415, .22, '800 italic', 1.12), '#0c0d0e', { r: .3 });
       sides(poly([[Z(.63), .58], [Z(.652), .57], [Z(.668), .8], [Z(.664), .87], [Z(.64), .84]], .035), '#020202', { r: .8 }); sides(poly([[Z(.29), .87], [Z(.3), .74], [Z(.322), .7], [Z(.312), .8], [Z(.308), .87]], .01), '#0a0a0b', bk);
       // tail: one thin light from side to side with the letters under it
       paint('B', poly([[-.86, .735], [.86, .735], [.87, .8], [-.87, .8]], .02), '#0a0304', { r: .15 }); paint('B', line([[-.85, .782], [0, .79], [.85, .782]], .02), RD, { r: .25, e: 1.1 }); sides(poly([[Z(.945), .765], [Z(1.01), .755], [Z(1.01), .8], [Z(.945), .795]], .008), '#8a0a06', { r: .15, e: .5 }); paint('B', text('PORCH', 0, .672, .07, '800', 1.75), '#0a0a0a', bk);
@@ -284,10 +284,10 @@ function bodyMaterial(M, paint, num) {
   const S = M.S, m = new THREE.MeshPhysicalMaterial({ color: paint, roughness: .3, metalness: .3, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide, envMapIntensity: 1 });
   const u = m.userData.u = { uBrake: { value: .5 }, uHead: { value: 1.5 }, uDmg: { value: 0 }, uMud: { value: new THREE.Vector4(.2, .14, .08, 0) }, uNum: { value: num || null }, uHasNum: { value: num ? 1 : 0 } };
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, M.atlas.uv, u, { tA: { value: M.atlas.map }, tM: { value: M.atlas.mat }, uW: { value: new THREE.Vector4(S.L * (.5 - S.zf), S.L * (.5 - S.zr), S.r, S.arch) }, uE: { value: new THREE.Vector3(S.L / 2, S.block || 0, S.num || 0) }, tN: { value: noiseTex() } });
+    Object.assign(s.uniforms, M.atlas.uv, u, { tA: { value: M.atlas.map }, tM: { value: M.atlas.mat }, uW: { value: new THREE.Vector4(S.L * (.5 - S.zf), S.L * (.5 - S.zr), S.r, S.arch) }, uE: { value: new THREE.Vector4(S.L / 2, S.block || 0, S.num || 0, S.numZ ?? -.05) }, tN: { value: noiseTex() } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying vec3 vO,vON; varying float vPart;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vON=normal;vPart=part;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vO,vON; varying float vPart; uniform sampler2D tA,tM,tN,uNum; uniform vec4 uR,uL,uT,uF,uB,uW; uniform vec3 uE; uniform vec4 uMud; uniform float uBrake,uHead,uDmg,uHasNum; vec4 gM; float gS;`)
+      varying vec3 vO,vON; varying float vPart; uniform sampler2D tA,tM,tN,uNum; uniform vec4 uR,uL,uT,uF,uB,uW; uniform vec4 uE; uniform vec4 uMud; uniform float uBrake,uHead,uDmg,uHasNum; vec4 gM; float gS;`)
       .replace('#include <color_fragment>', `
       vec2 wf=vec2(vO.z-uW.x,vO.y-uW.z), wr=vec2(vO.z-uW.y,vO.y-uW.z);
       if(vPart<.5&&abs(vO.x)>.42&&min(length(wf),length(wr))<uW.w) discard;
@@ -299,7 +299,7 @@ function bodyMaterial(M, paint, num) {
       vec2 uvA=q*k.xy+k.zw; vec4 tx=textureGrad(tA,uvA,qx*k.xy,qy*k.xy); gM=textureGrad(tM,uvA,qx*k.xy,qy*k.xy); if(gl_FrontFacing){ tx=vec4(.004,.004,.004,1.); gM=vec4(.95,0.,0.,1.); }
       if(vPart>1.5){ tx=vec4(0.); gM=vec4(.32,.35,0.,1.); }
       diffuseColor.rgb=diffuseColor.rgb*(1.-tx.a)+tx.rgb; gS=1.-tx.a;
-      if(uHasNum>.5&&vPart<.5&&sd){ vec2 nq=(q-vec2(-.05,uE.z))/.5+.5; if(vO.x<0.) nq.x=1.-nq.x; nq.x=1.-nq.x; if(all(greaterThan(nq,vec2(0.)))&&all(lessThan(nq,vec2(1.)))){ vec4 n=textureGrad(uNum,nq,qx*2.,qy*2.); diffuseColor.rgb=mix(diffuseColor.rgb,n.rgb,n.a);} }
+      if(uHasNum>.5&&vPart<.5&&sd){ vec2 nq=(q-vec2(uE.w,uE.z))/.5+.5; if(vO.x<0.) nq.x=1.-nq.x; nq.x=1.-nq.x; if(all(greaterThan(nq,vec2(0.)))&&all(lessThan(nq,vec2(1.)))){ vec4 n=textureGrad(uNum,nq,qx*2.,qy*2.); diffuseColor.rgb=mix(diffuseColor.rgb,n.rgb,n.a);} }
       float nz=texture2D(tN,vO.zy*.35+vO.x*.2).r; float sc=smoothstep(.86-uDmg*.42,.98-uDmg*.4,nz*.8+texture2D(tN,vO.zy*2.3+vO.x).g*.2)*step(.05,uDmg)*.8;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.028,.026),sc*.85);
       float mz=texture2D(tN,vO.zy*.8+vO.x*.35).g*.6+texture2D(tN,vO.zy*2.9+vO.x).r*.4, md=smoothstep(-.05,.22,uMud.a*1.5-.2-vO.y*.75+(mz-.5)*1.3)*step(.02,uMud.a)*.94; diffuseColor.rgb=mix(diffuseColor.rgb,uMud.rgb*(.7+.6*mz),md);
