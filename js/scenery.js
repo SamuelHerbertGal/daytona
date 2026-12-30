@@ -7,7 +7,7 @@ const landOK = s => !skyPit(s) && ![0, 40, 80].some(q => Math.abs(TRK.k(s + q)) 
 Object.assign(Game, {
   mills() { return typeof ROADSIDE === 'object' && ROADSIDE.mills || []; },
   raceReady(old) {
-    sceneBase.raceReady?.call(this, old); for (const q of [...(this.vanes || []), ...(this.stones || [])]) this.scene.remove(q.m); this.vanes = []; this.stones = []; this.quakeT = 0; for (const f of this.burns || []) this.scene.remove(f.m); this.burns = []; for (const r of this.rinks || []) this.scene.remove(r.m); this.rinks = [];
+    sceneBase.raceReady?.call(this, old); for (const q of [...(this.vanes || []), ...(this.stones || [])]) this.scene.remove(q.m); this.vanes = []; this.stones = []; this.quakeT = 0; for (const f of this.burns || []) this.scene.remove(f.m); this.burns = []; if (!this.archL && typeof ROADSIDE === 'object' && ROADSIDE.arches) this.archBuild(); for (const q of this.archL || []) { q.k = q.t = 0; q.by = null; q.hit.clear(); } for (const r of this.rinks || []) this.scene.remove(r.m); this.rinks = [];
     if (this.dim) { this.dim = null; this.lampsBack(); } for (const q of this.mills()) { q.w = .9; q.t = 0; q.k = ''; q.off = 0; q.blades.forEach(b => b.visible = true); } for (const c of this.cars) { c.grab = null; c.beam = null; c.flock = 0; } this.wild = null; this.wildT = 14 + Math.random() * 20; for (const g of this.wildM || []) g.G.visible = false; if (this.ufoM) this.ufoM.visible = false;
   },
   lampsBack() { this.world.vm.userData.glow.value = this.T.lamps; this.world.boards.emissiveIntensity = this.T.lamps * .55; },
@@ -16,6 +16,7 @@ Object.assign(Game, {
   scenic(c, w, back) {
     if (!c.me || c.wreck) return null; const L = [], put = (k, q, s, lo, hi) => { const g = lapGap(s, c.s) * (back ? -1 : 1); if (g > lo && g < hi) L.push({ k, q, g }); };
     if (w.id === 'tesla' && !back) { for (const q of this.mills()) if (!q.k) put('mill', q, q.s, 4, 115); if (!this.dim) for (const q of SWINGS) if (q.light) put('light', q, q.s, 5, 90); }
+    if (['pistol', 'mg', 'blaster'].includes(w.id) && !back && !this.target(c, false, w.range)) for (const q of this.archL || []) if (!q.k) put('archShot', q, q.s, 6, Math.min(w.range, 130));
     if (w.id === 'frost') for (const j of this.jets || []) if (!j.ice) put('jet', j, j.s, 2, 100);
     this.moreScenic?.(c, w, back, put); const b = L.sort((a, b) => a.g - b.g)[0]; if (!b) return null; const t = this.target(c, back, w.range), p = this.propAhead(c, back, w.range); return (t && !t.civ && Math.abs(this.gap(t, c)) < b.g) || (p && p.g < b.g) ? null : b;
   },
@@ -24,6 +25,8 @@ Object.assign(Game, {
     if (!c.me) return sceneBase.fire.call(this, c, w, back);
     if (w.id === 'hook' && !back && this.grabbing(c)) { c.fired = this.time; return; }
     const S = this.scenic(c, w, back); if (S) { c.fired = this.time; c.firedBack = back; const m = this.muzzle(c); if (S.k === 'mill') this.surge(c, S.q, m); else if (S.k === 'light') this.blackout(c, S.q, m); else if (S.k === 'jet') this.rink(c, S.q, m); else this[S.k](c, S.q, m); return; }
+    const rk = ['missile', 'fireworks'].includes(w.id), A = !back && !(c.air && rk) && (rk || w.id === 'grenade') && !this.target(c, false, w.range) && !this.propAhead(c, false, w.range) ? (this.archL || []).find(q => !q.k && lapGap(q.s, c.s) > 25 && lapGap(q.s, c.s) < (rk ? 190 : 90)) : null;
+    if (A) { const n = this.shots.length; sceneBase.fire.call(this, c, w, back); if (this.shots.length > n) this.shots[this.shots.length - 1].crag = { s: A.s, d: 0, h: 13, arch: A }; return; }
     const cliff = TRACK === 'pass' && !back && !c.air && ['missile', 'fireworks'].includes(w.id) && !(this.quakeT > this.time) && !this.target(c, false, w.range) && !this.propAhead(c, false, w.range) ? this.crag(c) : null, n = this.shots.length; sceneBase.fire.call(this, c, w, back);
     if (cliff && this.shots.length > n) { const s = this.shots[this.shots.length - 1]; s.crag = cliff; this.quakeT = this.time + 6; }
   },
@@ -105,12 +108,38 @@ Object.assign(Game, {
   },
   rock(p, v, r, floor, far) { if (!this.stoneG) { const e = new THREE.IcosahedronGeometry(1, 1), a = e.attributes.position; for (let i = 0; i < a.count; i++) { const q = 1 + .2 * Math.sin(a.getX(i) * 5 + a.getZ(i) * 3); a.setXYZ(i, a.getX(i) * q, a.getY(i) * q * .8, a.getZ(i) * q); } e.computeVertexNormals(); this.stoneG = e; this.stoneMt = new THREE.MeshStandardMaterial({ color: 0x7d7268, roughness: .95, flatShading: true }); } const m = new THREE.Mesh(this.stoneG, this.stoneMt); m.castShadow = true; m.scale.setScalar(r); m.position.copy(p); this.scene.add(m); const q = { m, v, r, floor, t: far || 5, a: Math.random() * 3 }; this.stones.push(q); return q; },
   rockfall(c, k) {
+    if (k.arch) { this.fx.boom(TRK.pos(k.s, 0, 13, new THREE.Vector3()), { x: 0, y: 0, z: 0 }, 1); Snd.play('boom', .7); this.archLoose(k.arch, c); return; }
     const V = new THREE.Vector3(); for (let i = 0; i < 9; i++) { const s = k.s + (Math.random() - .5) * 16, w = TRK.head(s), y = TRK.pos(s, k.q * (TRK.W / 2 + .4), 0, V).y, u = 1.5 + Math.random() * 1.5; V.y += 6 + Math.random() * 5; this.rock(V, new THREE.Vector3(-Math.sin(w) * k.q * u * .3, Math.random() * 3, -Math.cos(w) * k.q * u * .3), .4 + Math.random() * .8, y); } for (let i = 0; i < 6; i++) this.fx.smoke(V, { x: (Math.random() - .5) * 8, y: 2, z: (Math.random() - .5) * 8 }, 3, .45, .55, 2.2); Snd.noise(140, 40, 2.6, 1);
     const L = this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && !o.lift && this.gap(o, c) > 0 && lapGap(o.s, k.s) < 420).sort((a, b) => this.gap(a, c) - this.gap(b, c)).slice(0, 2); L.forEach((o, i) => this.slides.push({ t: .9 + i * .4, o, by: c })); this.as(c, () => { this.award('stunt', 'Rockfall', 500); if (L.length) this.secret('quarry'); });
   },
   stoneStep(dt) {
     for (const q of this.slides || []) if (!q.st && q.t < .7 && q.t > 0) { q.st = this.rock(q.o.wpos.clone().setY(q.o.wpos.y + 16), new THREE.Vector3(), 1.5, 0); q.st.on = q; } // you see it coming down on them
     for (const q of this.stones) { q.t -= dt; const m = q.m; if (q.on) { const k = clamp(q.on.t / .7, 0, 1); m.position.copy(q.on.o.wpos); m.position.y += 1 + 15 * k; if (q.on.done || q.on.t <= 0) { q.t = 0; for (let i = 0; i < 12; i++) this.fx.p(0, m.position, { x: q.on.o.vel.x * .6 + (Math.random() - .5) * 14, y: Math.random() * 9, z: q.on.o.vel.z * .6 + (Math.random() - .5) * 14 }, 1.2, .36, .3, [.36, .32, .29], 1, 13); } } else { q.v.y -= 20 * dt; m.position.addScaledVector(q.v, dt); if (m.position.y < q.floor + q.r * .5) { m.position.y = q.floor + q.r * .5; if (q.v.y < -4) this.fx.smoke(m.position, { x: 0, y: 1, z: 0 }, .8, .5, .3, .9); q.v.y *= -.25; q.v.x *= .7; q.v.z *= .7; q.a *= .7; } if (q.t < 1) m.position.y -= (1 - q.t) * q.r * 1.6 * dt * 3; } m.rotation.x += q.a * dt * 3; m.rotation.z += q.a * dt * 2; if (q.t <= 0) this.scene.remove(m); } this.stones = this.stones.filter(q => q.t > 0);
+  },
+
+  // ---- the pass: stacks of stones on top of the rock arches. Shake them, and they come down on whoever is behind you ----
+  archBuild() {
+    this.archL = []; const ray = new THREE.Raycaster(), V = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), T = [0xcabfae, 0xb3a898, 0xdad0c0]; let z = 7; const q = () => (z = (z * 16807) % 2147483647) / 2147483647;
+    for (const A of ROADSIDE.arches) {
+      const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(A.tri, 3)); const m = new THREE.Mesh(e, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), g = new Geo(), list = [], r = { s: A.s, d: 0, len: 0, w: 0 }, top = (s, d) => { TRK.pos(s, d, 40, V); ray.set(V, down); const h = ray.intersectObject(m)[0]; return h ? 40 - h.distance : null; };
+      const lay = (s, d, a, h, flat) => { const f = new THREE.IcosahedronGeometry(a, 1), P = f.attributes.position, z = q() * 9; for (let k = 0; k < P.count; k++) { const x = P.getX(k) / a, w = P.getZ(k) / a, j = 1 + .16 * Math.sin(x * 4 + z) * Math.cos(w * 3 + z); P.setXYZ(k, P.getX(k) * j, P.getY(k) * flat, P.getZ(k) * j * (.8 + .2 * Math.sin(z))); } f.computeVertexNormals(); f.rotateY(q() * 6.3); f.rotateZ((q() - .5) * .16); TRK.pos(s, d, h, V); const i = g.p.length / 3; g.add(f, { at: [V.x, V.y, V.z], color: T[q() * 3 | 0], rough: 1 }); list.push({ i, n: g.p.length / 3 - i, s, d, h, a, rest: a * flat, r, c: [V.x, V.y, V.z] }); };
+      for (const [x, k, n] of [[-5.6, .8, 3], [-2.1, 1.15, 5], [1.7, .75, 3], [5.2, 1, 4]]) { const d = x + (q() - .5) * 1.2, s = A.s - .4 + (q() - .5) * 1.2; let y = top(s, d); if (y == null) continue; y -= .25; for (let i = 0; i < n; i++) { const a = k * (.98 - i * .16), F = .5 + q() * .12; lay(s + (q() - .5) * .22 * k, d + (q() - .5) * .22 * k, a, y + a * F, F); y += a * F * 1.72; } } // stacks of flat stones, like travellers leave on a pass
+      e.dispose(); const o = new THREE.Mesh(g.build(), this.world.vm); o.castShadow = o.receiveShadow = true; this.scene.add(o); this.addLoose(o.geometry, list); const K = { s: A.s, L: list, k: 0, t: 0, by: null, hit: new Set() }; for (const l of list) l.arch = K; this.archL.push(K);
+    }
+  },
+  archShot(c, q, m) { const l = q.L[Math.random() * q.L.length | 0], p = new THREE.Vector3(...l.c); this.fx.tracer(m, p, 0xffc880, c.vel); Snd.play('mg'); this.fx.sparks(p, { x: 0, y: 0, z: 0 }, 12, 7); this.archLoose(q, c); },
+  archLoose(q, c) { if (q.k) return; q.k = 1; q.t = 0; q.by = c; Snd.noise(160, 50, 1.4, .7); for (const l of q.L) for (let i = 0; i < 2; i++) this.fx.smoke(this.v[0].set(...l.c), { x: 0, y: -1, z: 0 }, 1.4, .5, .4, 1.4); },
+  archNear(c, far) { for (const q of this.archL || []) { const g = lapGap(q.s, c.s); if (g > -120 && g < far) this.archLoose(q, c); } }, // a loud noise does it too
+  archStep(dt) {
+    for (const q of this.archL || []) {
+      if (!q.k) { if (Math.random() < dt * 5 && this.players.some(p => { const g = lapGap(q.s, p.s); return g > 0 && g < 170; })) { const l = q.L[Math.random() * q.L.length | 0], p = this.v[0].set(...l.c); this.fx.p(0, p, { x: (Math.random() - .5) * 2, y: 0, z: (Math.random() - .5) * 2 }, 1.3, .2, .16, [.42, .38, .33], 1, 16); this.fx.smoke(p, { x: 0, y: -2, z: 0 }, .5, .55, .3, .9); } continue; } // you can see that they are loose
+      if (q.k > 1) continue; q.t += dt; const wait = q.t < .15 || (q.t < 4 && this.players.some(p => { const g = lapGap(q.s, p.s), v = Math.max(0, p.v); return g > 1.2 * v + 12 && g < 2 * v + 25; })); // never on a player's roof: they land right behind the car
+      for (const l of q.L) { l.hit = 1; if (wait) { l.d = l.d0 + (Math.random() - .5) * .08; l.h = l.h0 + Math.random() * .06; this.drawLoose(l); } else { l.on = 1; l.w = 2 + Math.random() * 3; l.v = [-12 - Math.random() * 3.5, l.d0 * .1 + (Math.random() - .5) * 3, .8 + Math.random() * 1.2]; /* over the front edge, not down through the arch */ } }
+      if (wait) continue; q.k = 2; Snd.noise(130, 40, 2.2, 1); this.as(q.by, () => this.award('stunt', 'Loose stones', 300));
+    }
+  },
+  archHits(l, c) { // a stone and a car. Yours only feels a knock: see knock in js/loose.js
+    const q = l.arch; if (c.me && !q.k) this.archLoose(q, c); if (!q.k || !q.by || c.me || c.civ || c.haul || q.hit.has(c)) return; q.hit.add(c); this.fx.sparks(c.wpos, c.vel, 12, 8); this.fx.smoke(c.wpos, { x: c.vel.x * .4, y: 2, z: c.vel.z * .4 }, 2, .45, .5, 1.2); Snd.play('crash', .7 * this.near(c)); c.iced = .9; c.icedW = Math.random() < .5 ? -1 : 1; this.hurt(c, 50, q.by, 0, 'rock'); this.as(q.by, () => this.award('stunt', 'Rockfall', 500));
   },
 
   // ---- the grapple hook in the air: it takes hold of whatever is up there. On the ground it takes cars ----
@@ -132,7 +161,7 @@ Object.assign(Game, {
   fly(c, dt, inp, ...r) {
     const Q = c.grab; if (!Q || !c.me) return sceneBase.fly.call(this, c, dt, inp, ...r); Q.t += dt;
     if (Q.k === 'swing') { // down, under and up again, like a rope swing
-      const g = lapGap(Q.q.s, c.s), low = Q.q.rotor ? 24 : Math.max(1.8, Q.q.h - 5); if (g < -1 || Q.t > Q.T || (Q.q.rotor && Q.t > 1.3)) { c.grab = null; c.noCut = 0; c.vh = Math.max(c.vh, Q.q.rotor ? 15 : 17); c.v = Math.max(c.v, Math.min(c.v + 13, 125)); c.from = null; Snd.noise(400, 1600, .7, .5, 'bandpass'); this.award('stunt', Q.q.rotor ? 'Turbine sling' : TRACK === 'pass' ? 'Rock arch swing' : 'Traffic light swing', 1500); this.secret('swing'); }
+      const g = lapGap(Q.q.s, c.s), low = Q.q.rotor ? 24 : Math.max(1.8, Q.q.h - 5); if (g < -1 || Q.t > Q.T || (Q.q.rotor && Q.t > 1.3)) { c.grab = null; c.noCut = 0; c.vh = Math.max(c.vh, Q.q.rotor ? 15 : 17); c.v = Math.max(c.v, Math.min(c.v + 13, 125)); c.from = null; Snd.noise(400, 1600, .7, .5, 'bandpass'); this.award('stunt', Q.q.rotor ? 'Turbine sling' : TRACK === 'pass' ? 'Rock arch swing' : 'Traffic light swing', 1500); this.secret('swing'); this.archNear(c, 30); }
       else c.vh = Math.max(c.h < 1.6 ? 1 : -30, damp(c.vh, clamp((low - c.h) * (Q.q.rotor ? 2 : 3), -13, 19), Q.q.rotor ? 5 : 7, dt));
     } else if (Q.k === 'ball') { c.d = damp(c.d, Q.q.d, 3.2, dt); if (c.hopI !== Q.q.i || Q.t > Q.T + .5) c.grab = null; } else if (Q.k === 'blimp' && c.aimB) { c.d = damp(c.d, BLIMP.d, 3.2, dt); if (Q.t > Q.T + 1.5) c.grab = null; } else if (Q.k === 'roof') { c.d = damp(c.d, Q.to, 2.6, dt); if (Q.t > Q.T) c.grab = null; } else if (Q.t > Q.T) c.grab = null;
     return sceneBase.fly.call(this, c, dt, inp, ...r);
@@ -200,5 +229,5 @@ Object.assign(Game, {
 
   // ---- once per step ----
   intenseStep(dt) { sceneBase.intenseStep.call(this, dt); if (this.state === 'race') { this.dimStep(dt); this.rinkStep(dt); } },
-  extraStep(dt) { sceneBase.extraStep.call(this, dt); if (this.state !== 'race' || !this.vanes) return; this.millStep(dt); this.burnStep(dt); this.stoneStep(dt); this.wildStep(dt); this.each(P => { this.grabRope(P); this.beamStep(P, dt); }); },
+  extraStep(dt) { sceneBase.extraStep.call(this, dt); if (this.state !== 'race' || !this.vanes) return; this.millStep(dt); this.burnStep(dt); this.stoneStep(dt); this.archStep(dt); this.wildStep(dt); this.each(P => { this.grabRope(P); this.beamStep(P, dt); }); },
 });

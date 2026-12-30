@@ -169,7 +169,7 @@ Object.assign(Game, {
     if (!r) { c.eagleT = this.time + .5; return; }
     c.lift = { r, p, miss: false, base: 0, k: 0, tr: c.tr, v: Math.min(c.v, 215), at: p.at(0), dir: new THREE.Vector3(), eagle: 1, v0: c.v }; c.eagleT = this.time + 12; c.air = 0; c.from = null; c.h = 3; c.vh = 0; c.drift = 0; c.psi = 0; this.shake = 1; this.flash = .25; Snd.play('nitro'); Snd.noise(200, 1800, 2.6, 1); this.big('OFF THE MOUNTAIN!');
   },
-  sonic(P, dt) { const was = P.boomT || 0; skillBase.sonic.call(this, P, dt); if (!RD_WILD || was > 0 || P.boomT !== 15) return; const L = this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && this.gap(o, P) > 0 && this.gap(o, P) < 420).slice(0, 3); L.forEach((o, i) => this.slides.push({ t: .8 + i * .5, o, by: P })); Snd.noise(120, 40, 3.4, 1.2); this.secret('echo'); },
+  sonic(P, dt) { const was = P.boomT || 0; skillBase.sonic.call(this, P, dt); if (!RD_WILD || was > 0 || P.boomT !== 15) return; const L = this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && this.gap(o, P) > 0 && this.gap(o, P) < 420).slice(0, 3); L.forEach((o, i) => this.slides.push({ t: .8 + i * .5, o, by: P })); Snd.noise(120, 40, 3.4, 1.2); this.secret('echo'); this.archNear(P, 420); },
 
   // ---- what a drift throws up depends on the ground, and cars get dirty ----
   ground(c) { // what are the tyres on?

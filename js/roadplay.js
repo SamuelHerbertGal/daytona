@@ -178,7 +178,7 @@ Object.assign(Game, {
   },
   roadCombo(id, P, at, near) { // what these places do to a special
     const road = at === 'road' || at === 'line'; if (id === 'shock' && RD.wrong && P.d < -14) { for (const o of this.cars) if (o.opp && !o.wreck && Math.abs(this.gap(o, P)) < 450) { o.air = 1; o.vh = 14 + Math.random() * 8; o.lane = o.d = clamp(o.d, -36, -18); o.pace = 12; } this.secret('parting'); }
-    if (id === 'shock' && TRACK === 'pass' && road) { this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && this.gap(o, P) > 0 && this.gap(o, P) < 420).forEach((o, i) => this.slides.push({ t: .7 + i * .35, o, by: P })); Snd.noise(120, 40, 3.4, 1.3); this.shake = 1.1; this.secret('landslide'); }
+    if (id === 'shock' && TRACK === 'pass' && road) { this.cars.filter(o => !o.me && !o.civ && !o.wreck && !o.haul && this.gap(o, P) > 0 && this.gap(o, P) < 420).forEach((o, i) => this.slides.push({ t: .7 + i * .35, o, by: P })); Snd.noise(120, 40, 3.4, 1.3); this.shake = 1.1; this.secret('landslide'); this.archNear(P, 420); }
     if (id === 'twister' && TRACK === 'dirt' && road) { const q = this.fields[this.fields.length - 1]; if (q?.k === 'twister') q.t += 5; this.secret('raiser'); }
     if (id === 'wings' && TRACK === 'pass') { const s = TRK.wrap(P.s); if (s < 2500) this.secret('glide'); }
   },
