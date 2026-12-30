@@ -38,13 +38,16 @@ if (TRACK === 'eight') {
       if (by?.me) this.as(by, () => { if (first) this.award('smash', 'Parked car', 200); if (R.n === 5) this.award('stunt', 'Domino', 1500); });
     },
     lotShove(q, vu, vx, ru, rx, hard) { q.vu += vu; q.vx += vx; q.w = clamp(q.w + (rx * vu - ru * vx) * .22, -7, 7); q.on = 1; this.lotWake(q); if (hard > 26 && q.y < .05) q.vy = Math.min(3.6, hard * .045); }, // pushed at a point of its side: it moves and turns
+    lotOn(c) { // where a car is on the deck, also while it still slides in from a flight
+      if (c.way) return c.way.W === DECK && c.way.u > 140 ? c.way : null; const p = c.lift?.at; if (!p || Math.hypot(p.x - DECK.mid.x, p.z - DECK.mid.z) > DECK.mid.r + 20) return null; const f = DECK.find(p.x, p.z), h = p.y - DECK.get(DECK.Y, f.u); return f.u > 150 && f.u < DECK.n && Math.abs(f.x) < EDGE && h > -.5 && h < 1 ? f : null;
+    },
     lotTouch(q, c, dt) { // a car drives into it
-      const w = c.way; if (w?.W !== DECK || q.at || q.gone || q.y > 1.3 * (c.big || 1)) return; const du = q.u - w.u, dx = q.x - w.x; if (Math.abs(du) > 7 || Math.abs(dx) > 6) return; const [hu, hx] = wideOf(q), B = c.wid / 2 * (c.big || 1), ou = c.len / 2 * (c.big || 1) + hu - Math.abs(du), ox = B + hx - Math.abs(dx); if (ou <= 0 || ox <= 0) return;
+      const w = this.lotOn(c); if (!w || q.at || q.gone || q.y > 1.3 * (c.big || 1)) return; const du = q.u - w.u, dx = q.x - w.x; if (Math.abs(du) > 7 || Math.abs(dx) > 6) return; const [hu, hx] = wideOf(q), B = c.wid / 2 * (c.big || 1), ou = c.len / 2 * (c.big || 1) + hu - Math.abs(du), ox = B + hx - Math.abs(dx); if (ou <= 0 || ox <= 0) return;
       const first = this.time - q.t > .5, v = c.v, side = Math.sign(dx) || 1, head = Math.min(1, ox / (2 * B)), slide = v * Math.sin(c.psi || 0); q.t = this.time; q.on = 1;
       if (first) { // how squarely it is hit decides whether it is thrown ahead or spun out of the way
         const ru = -Math.sign(du) * Math.min(hu, Math.abs(du)), rx = clamp(-dx, -hx, hx); this.lotShove(q, v * lerp(.3, 1, head) - q.vu, side * (3 + Math.abs(v) * .07) + Math.max(0, slide * side) * side * .5 - q.vx * .5, ru, rx, Math.abs(v)); if (c.v > 10) c.v *= .985;
         if (Math.abs(v) > 3) { const p = DECK.pos(clamp(w.u + c.len / 2, q.u - hu, q.u + hu), w.x + side * B, .6, _pp); this.fx.sparks(p, c.vel, 14, 9); if (c.me) { Snd.play('crash', Math.min(1, .25 + Math.abs(v) / 90)); this.jolt(c, Math.min(.4, .08 + Math.abs(v) * .004)); } }
-      } else if (du > 0 && v > q.vu && (ou < ox || side > 0 && q.x > EDGE - hx - .1)) { /* in front of it, or with its back against the wall: pushed along */ q.u += ou; q.vu = v; } else { q.x += side * Math.min(ox, 20 * dt); q.vx = side * Math.max(q.vx * side, 3 + Math.abs(v) * .05); }
+      } else if (ou < ox) { /* right in front of it: see lotPress */ } else { q.x += side * Math.min(ox, 20 * dt); q.vx = side * Math.max(q.vx * side, 3 + Math.abs(v) * .05); }
     },
     lotCrash(q, o) { // one pushed into another
       if (o === q || o.gone || o.at || q.at || Math.abs(q.y - o.y) > 1.2 || Math.abs(o.u - q.u) > 5 || Math.abs(o.x - q.x) > 5) return; const [a, b] = wideOf(q), [c, d] = wideOf(o), du = o.u - q.u, dx = o.x - q.x, ou = a + c - Math.abs(du) - .15, ox = b + d - Math.abs(dx) - .15; if (ou <= 0 || ox <= 0) return;
@@ -62,8 +65,19 @@ if (TRACK === 'eight') {
       if (q.y <= 0) { const v = Math.hypot(q.vu, q.vx), k = v > .01 ? Math.max(0, 1 - (8 + v * .35) * dt / v) : 0; q.vu *= k; q.vx *= k; q.w *= Math.exp(-(1.4 + 5 / (1 + v)) * dt); if (v > 9 && Math.random() < .3) this.fx.smoke(this.lotAt(q, .2), { x: 0, y: .6, z: 0 }, .7, .5, .25, .5); if (v < .15 && Math.abs(q.w) < .1) { q.on = 0; q.vu = q.vx = q.w = 0; } }
       this.lotDraw(q);
     },
+    lotPress(c, dt) { // what the car is up against goes ahead of it, and so does whatever stands in front of that: nothing is left inside the car. A pile with its back to the wall stops it
+      const w = this.lotOn(c); if (!w) return; const dir = c.v < 0 ? -1 : 1, me = { u: w.u, x: w.x, a: c.len / 2 * (c.big || 1), b: c.wid / 2 * (c.big || 1) }, row = [me]; let jam = 0;
+      for (const q of this.lot.filter(q => !q.at && !q.gone && q.y < 1.2 && Math.abs(q.u - w.u) < 50).sort((a, b) => dir * (a.u - b.u))) {
+        const [a, b] = wideOf(q); let led = 0; for (const h of row) {
+          const ou = a + h.a - Math.abs(q.u - h.u), ox = b + h.b - Math.abs(q.x - h.x); if (ou <= .02 || ox <= .02) continue; const side = Math.sign(q.x - h.x) || 1, shut = side > 0 && EDGE - b - q.x < ox; q.on = 1;
+          if (dir * (q.u - h.u) > 0 && (ou <= ox || shut && h !== me)) { q.u += dir * ou; if (dir * q.vu < dir * c.v) q.vu = c.v; led = 1; } else if (h !== me) q.x += side * Math.min(ox, 20 * dt); else if (shut) { w.x -= Math.min(ox, 15 * dt); me.x = w.x; } // squeezed between the car and the wall: the car gives way
+        }
+        if (led) { row.push({ u: q.u, x: q.x, a, b, q }); if (dir < 0) jam = Math.max(jam, 152 - q.u); }
+      }
+      if (jam > 0) { for (const h of row) if (h.q) { h.q.u += jam; h.q.vu = 0; } w.u += jam; c.v = 0; } for (const q of this.lot) if (q.on && !q.at) this.lotDraw(q);
+    },
     lotStep(dt) {
-      let loud = 0; for (const c of this.cars) if (c.way?.W === DECK && c.way.u > 140 && !c.out) for (const q of this.lot) this.lotTouch(q, c, dt);
+      let loud = 0; const up = this.cars.filter(c => !c.out && this.lotOn(c)); for (const c of up) for (const q of this.lot) this.lotTouch(q, c, dt);
       for (const q of this.lot) {
         if (q.fuse > 0 && (q.fuse -= dt) <= 0) this.lotBoom(q, q.by); if (q.on) { if (!q.at) for (const o of this.lot) this.lotCrash(q, o); this.lotMove(q, dt); }
         if (q.burn > 0) { q.burn -= dt; if (!q.gone && Math.random() < dt * 9) { const p = this.lotAt(q, 1); this.fx.p(0, p, { x: 0, y: 2.4, z: 0 }, 1.5, .8, 2.8, [.03, .028, .026], .5, -1, .6); if (Math.random() < .6) this.fx.p(1, p, { x: 0, y: 2, z: 0 }, .35, .9, .3, [3, 1, .15], .8, -2, 1); } }
@@ -71,6 +85,7 @@ if (TRACK === 'eight') {
           q.alarm -= dt; q.beep -= dt; if (q.alarm <= 0) q.alarm = 0; else if (q.beep <= 0) { q.beep += .44; const p = this.lotAt(q, .66), far = Math.min(...this.players.map(c => c.G.position.distanceTo(p))); if (far > 170) continue; const k = clamp(1.1 - far / 90, 0, 1), a = (q.at ? q.hd : DECK.head(q.u)) + q.yaw, C = Math.cos(a), S = Math.sin(a); for (const e of [1, -1]) for (const f of [1, -1]) this.fx.p(1, _pp.set(p.x + C * e * 2.12 + S * f * .7, p.y, p.z - S * e * 2.12 + C * f * .7), { x: 0, y: 0, z: 0 }, .2, .5, .5, [4, 1.7, .1], .9); if (k > .02 && loud++ < 3) { const [f0, f1] = HORNS[q.i % 4]; Snd.tone(f0, f1, .2, .07 * k); Snd.tone(f0 * 1.26, f1 * 1.26, .2, .05 * k); } }
         }
       }
+      for (const c of up) this.lotPress(c, dt);
     },
     raceReady(old) { lotBase.raceReady.call(this, old); if (DECK.lot?.length) this.lotReady(); },
     step(dt) { lotBase.step.call(this, dt); if (this.lot) this.lotStep(dt); },
