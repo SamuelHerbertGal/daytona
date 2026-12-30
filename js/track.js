@@ -257,11 +257,11 @@ function buildWorld(scene, Q) {
       for (let q = -bs / 2 + 1; q < bs / 2 - .9; q += .62) if (R() < .9 * Q.crowd) people.push([s + q + (R() - .5) * .16, d - .08, y, R()]); }
   };
   { let g = new Geo(), n = 0; const flush = () => { if (g.p.length) add(g.build(), vm, { cast: true, rec: true }); g = new Geo(); };
-    for (let s = S0; s < S1; s += BL, n++) { const c = s + BL / 2; for (const [a, b, y] of [[11.5, 19, 8], [19, 27, 13], [27, 35, 17], [35, 53, 40.65]]) solid(c, out + (a + b) / 2, BL * 1.04, b - a, y); mk(g, c, lower, BL); mk(g, c, upper, BL);
+    for (let s = S0; s < S1; s += BL, n++) { const c = s + BL / 2, far = d => BL * (1 + Math.max(...[-BL, 0, BL].map(e => Math.abs(TRK.k(c + e)))) * d) /* round the outside of the bend a piece has to be longer, or there are slits a car gets stuck in */; for (const [a, b, y] of [[11.5, 19, 8], [19, 27, 13], [27, 35, 17], [35, 53, 40.65]]) solid(c, out + (a + b) / 2, far(out + b) * 1.04, b - a, y); mk(g, c, lower, BL); mk(g, c, upper, BL);
       on(g, c, lower.d - 1.2, 2.2, { color: 0xe4e3dd, rough: .8 }, BL, 5, .5); on(g, c, upper.d - .9, upper.y - 1.1, { color: n % 2 ? 0x0f4aa8 : 0xf2f1ec, rough: .5 }, BL, 2.6, .4); on(g, c, upper.d - .5, upper.y - 3.5, { color: 0x13202e, rough: .1, metal: .6 }, BL - .6, 2.4, .3); on(g, c, upper.d + 7, upper.y - 5.2, { color: 0xc8c8c4, rough: .8 }, BL, .6, 17);
-      on(g, c, upper.d + 15.5, upper.y / 2 + 2, { color: 0xbab9b3, rough: .85 }, BL, upper.y + 14, 1);
+      on(g, c, upper.d + 15.5, upper.y / 2 + 2, { color: 0xbab9b3, rough: .85 }, far(upper.d + 16), upper.y + 14, 1);
       for (const k of [-BL / 2 + .4, 0]) { on(g, c + k, upper.d + 1, upper.y / 2 - 2, { color: 0xd8d8d4, rough: .7 }, .7, upper.y - 3, .9); on(g, c + k, upper.d + 15, upper.y + 13, { color: 0xe8e8e6, metal: .4, rough: .4 }, .4, 14, .5); on(g, c + k, upper.d + 7, upper.y + 20.4, { color: 0xe8e8e6, metal: .4, rough: .4, }, .35, .7, 19); }
-      on(g, c, upper.d + 7, upper.y + 21, { color: 0xf4f4f2, rough: .5 }, BL, .3, 21); on(g, c, upper.d - 3.6, upper.y + 20.7, { color: n % 3 ? 0xd8231c : 0xffc81f, rough: .4 }, BL, 1.5, .3);
+      on(g, c, upper.d + 7, upper.y + 21, { color: 0xf4f4f2, rough: .5 }, far(upper.d + 17.5), .3, 21); on(g, c, upper.d - 3.6, upper.y + 20.7, { color: n % 3 ? 0xd8231c : 0xffc81f, rough: .4 }, BL, 1.5, .3);
       if (n % 2) { for (const e of [-1, 1]) on(g, c + e * 4, upper.d - 3.9, upper.y + 20, { color: 0xffffff, glow: Q.T.lamps * 2.2, rough: .3 }, 5.4, 1, .3); }
       if (n % 5 === 4) flush(); } flush(); }
   addCrowd(G, people, upd);
