@@ -174,7 +174,7 @@ Object.assign(Game, {
 
   // ---- coming down on one from the air ----
   touchWay(c, h0) {
-    const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), y = p.y + c.h, y0 = p.y + h0; for (const W of WAYS) { if (!W.land || Math.hypot(p.x - W.mid.x, p.z - W.mid.z) > W.mid.r + 12) continue; const f = W.find(p.x, p.z); if (f.u < 1 || f.u > W.n - 1 || Math.abs(f.x) > W.wide(f.u) + .4 || (W.E[Math.round(f.u)] && Math.abs(c.d) < TRK.W / 2 - .9) || (W.landFrom && f.u < W.landFrom)) continue; const Y = W.get(W.Y, f.u) + f.x * W.lean(f.u); if (y > Y || y0 < Y - 1.4 || c.vh > 0) continue;
+    const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), y = p.y + c.h, y0 = p.y + h0; for (const W of WAYS) { if (!W.land || Math.hypot(p.x - W.mid.x, p.z - W.mid.z) > W.mid.r + 12) continue; const f = W.find(p.x, p.z), low = W.side && !c.air && Math.abs(c.d) > TRK.W / 2; if (f.u < 1 || f.u > W.n - 1 || Math.abs(f.x) > W.wide(f.u) + (low && c.steer * f.x < 0 ? 3 : .4) /* on the grass right beside it, and steering for it */ || (W.E[Math.round(f.u)] && Math.abs(c.d) < TRK.W / 2 - .9) || (W.landFrom && f.u < W.landFrom)) continue; const Y = W.get(W.Y, f.u) + f.x * W.lean(f.u) + (W.bump ? W.bump(f.u, f.x) : 0); if (y > Y + (low ? 3 : 0) /* a side path lower than the road: it falls the last bit there */ || y0 < Y - 1.4 || c.vh > 0) continue;
       const a = TRK.head(c.s) - c.psi; c.h = Math.max(.01, c.h); if (!c.air) { c.air = 1; } this.land(c); if (c.wreck) return; c.wing = c.mis > 0 ? c.wing : 0; this.onTo(c, W, f.u, f.x, a); c.way.flew = 1; W.landed?.(c, this); return true; }
   },
   meets(c, W, f, y) { // where the flight you are in comes down on this way: { t, u, dx }, or nothing
