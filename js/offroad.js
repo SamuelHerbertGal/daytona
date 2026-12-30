@@ -33,7 +33,7 @@ Object.assign(Game, {
     return offBase.bounds.call(this, c);
   },
   roofing(c, dt, inp) {
-    const a0 = TRK.wrap(c.s), was = a0 > RISE.s0 && a0 < ROOF.s0, m0 = was ? RISE.d(a0) : ROOF.d; let x = c.d - m0; const x0 = x; c.v = damp(c.v, inp.brk ? 30 : inp.nitro ? 112 : was ? 88 : 96, inp.brk ? 1.6 : 1.2, dt); c.s += c.v * dt / (1 + TRK.k(c.s) * c.d * .92); c.steer = damp(c.steer, inp.steer, 9, dt); x += c.steer * 9 * dt;
+    const a0 = TRK.wrap(c.s), was = a0 > RISE.s0 && a0 < ROOF.s0, m0 = was ? RISE.d(a0) : ROOF.d; let x = c.d - m0; const x0 = x; c.v = inp.brk ? Math.max(0, c.v - (inp.bite || 22) * dt) : damp(c.v, inp.nitro ? 112 : was ? 88 : 96, 1.2, dt); c.s += c.v * dt / (1 + TRK.k(c.s) * c.d * .92); c.steer = damp(c.steer, inp.steer, 9, dt); x += c.steer * 9 * dt;
     const at = TRK.wrap(c.s), up = at > RISE.s0 && at < ROOF.s0, m = up ? RISE.d(at) : ROOF.d, w = up ? RISE.w - c.wid / 2 : 9.2, side = Math.sign(x), out = Math.abs(x) >= w && inp.steer * side > .4; if (up && x > w) x = Math.max(w, Math.min(x, damp(x0, w, 7, dt))); /* the high kerb on the outside of the ramp is solid */ else if (Math.abs(x) > w && !(side < 0 && at < 3236 && inp.steer < -.4)) x = damp(x, w * side, 7, dt); c.d = m + x;
     /* a low kerb runs along the edge: brushing it does nothing, leaning on it takes you over */ c.edge = out ? (c.edge || 0) + dt : 0; if (out && Math.random() < .5) this.fx.sparks(c.wpos.clone().setY(c.wpos.y + c.h + .2), c.vel, 2, 5); if (c.edge > .35 && (side < 0 ? !up || at > 3262 : !up && (at > 3460 || at < 470))) return this.offRoof(c, side);
     if (at < 3236 && side < 0 && inp.steer < -.4 && c.d < 9.2) { c.roof = c.h = c.edge = 0; c.riseK = 1; c.psi = Math.min(c.psi, -.05); return; } /* changed your mind: back onto the track */
