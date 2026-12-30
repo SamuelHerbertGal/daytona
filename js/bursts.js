@@ -70,7 +70,7 @@
         const v = Math.abs(c.v), q = Math.sign(f.d - c.d) || 1; f.hit = f.t; f.still = 0; f.roll = 0; f.vs = c.v * 1.08 + 3; f.vd = q * (5 + v * .1); f.vh = 5 + Math.min(6, v * .1); f.w = 4 + Math.random() * 4; if (c.me) { Snd.play('knock', .8); this.jolt(c, .12); }
       }
       f.vh -= 18 * dt; f.s += f.vs * dt; f.d += f.vd * dt; f.h += f.vh * dt; if (home && Math.abs(f.d) > hw && f.h < 1.1 && !(RD.open && openEdge(f.s, Math.sign(f.d)))) { f.d = Math.sign(f.d) * hw; f.vd *= -.4; }
-      TRK.pos(f.s, f.d, 0, _bp); let y = 0; if (Math.abs(f.d) > hw + 1) y = TRK.ground ? Math.min(3, TRK.ground(_bp.x, _bp.z) - _bp.y) : 0; const lie = y + (f.roll ? f.r : f.rest), down = f.h <= lie + .02; if (f.h < lie) { if (f.vh < -5 && this.near({ wpos: _bp }) > .3 && Math.random() < .6) { Snd.play('knock', .5 * this.near({ wpos: _bp })); this.fx.smoke(_bp, { x: 0, y: .5, z: 0 }, 1, .4, .3, .8); } f.h = lie; f.vh = f.vh < -2.2 ? -f.vh * (f.roll ? .5 : .3) : 0; }
+      TRK.pos(f.s, f.d, 0, _bp); let y = 0; if (Math.abs(f.d) > hw + 1) y = TRK.ground ? Math.min(3, TRK.ground(_bp.x, _bp.z) - _bp.y) : 0; else { y = this.floorAt(f, .6); const up = (y - (f.y0 || 0)) / dt; if (y > 0 && f.h < y + (f.roll ? f.r : f.rest) + .05 && up > 0 && up < 25) f.vh = Math.max(f.vh, Math.min(9, up * .9)); } f.y0 = y; /* over a jump, like the cars */ const lie = y + (f.roll ? f.r : f.rest), down = f.h <= lie + .02; if (f.h < lie) { if (f.vh < -5 && this.near({ wpos: _bp }) > .3 && Math.random() < .6) { Snd.play('knock', .5 * this.near({ wpos: _bp })); this.fx.smoke(_bp, { x: 0, y: .5, z: 0 }, 1, .4, .3, .8); } f.h = lie; f.vh = f.vh < -2.2 ? -f.vh * (f.roll ? .5 : .3) : 0; }
       if (down) { const q = Math.exp(-(f.roll ? .28 : 1.9) * dt); f.vs *= q; f.vd *= q; f.w *= Math.exp(-3 * dt); }
       const G = f.G, h = TRK.head(f.s), fwd = _bv.set(Math.cos(h), 0, -Math.sin(h)); G.quaternion.premultiply(_bq.setFromAxisAngle(UP, Math.atan2(Math.sin(h - f.hd), Math.cos(h - f.hd)))); f.hd = h;
       if (f.roll) { G.quaternion.premultiply(_bq.setFromAxisAngle(_bw.crossVectors(UP, fwd), f.vs / f.r * dt)); if (Math.abs(f.vs) < 4) f.roll = 0; } else {
@@ -78,18 +78,25 @@
       }
       TRK.pos(f.s, f.d, f.h, G.position);
     },
+    wreckRest(c) { // which way a wreck ends up facing: an oncoming one keeps its nose towards you, one still in its side street stays in there, one on the road swings round to lie along it
+      if (!c.across) { if (c.opp) c.restPsi = Math.PI; return; }
+      if (Math.abs(c.d) > TRK.W / 2 + 2) { c.restPsi = c.across * Math.PI / 2; c.stays = 1; }
+    },
+    offWall(c, dt) { // back into its street, or on to the road, but never through the wall beside it
+      const hw = TRK.W / 2, a = Math.abs(c.d), t = c.stays ? Math.max(a, hw + c.len0 / 2 + .3) : Math.min(a, hw - c.wid0 / 2 - .2); if (t !== a) c.d = Math.sign(c.d) * damp(a, t, 3, dt);
+    },
     skidAside(c, dt) { // a burning truck slides out of the way of whoever comes up behind it, so nobody drives through it
       const hw = TRK.W / 2, over = c.d < -14 && RD.wrong, lo = over ? RD.wrong[0] + 1.3 : 1.3 - hw, hi = over ? RD.wrong[1] - 1.3 : hw - 1.3; for (const o of this.cars) {
         if (o === c || o.civ || o.wreck || o.way || o.lift || o.ride || o.space || o.heli || o.roof || o.h > 2.5) continue; const z = o.big || 1, g = this.gap(c, o), near = (c.len + o.len * z) / 2, shy = (c.wid + o.wid * z) / 2 + .3, x = c.d - o.d; if (Math.abs(x) > shy || g < -near || g - near > Math.max(0, o.v - c.v) * 1.3) continue;
         const need = shy - Math.abs(x), room = q => q > 0 ? hi - c.d : c.d - lo; if (!c.yieldS) { c.yieldS = Math.sign(x) || (room(1) > room(-1) ? 1 : -1); if (room(c.yieldS) < need && room(-c.yieldS) > shy + Math.abs(x)) c.yieldS *= -1; } c.d = clamp(c.d + c.yieldS * (g < near ? 26 : 10) * dt, Math.min(lo, c.d), Math.max(hi, c.d));
       }
     },
-    wreck(c, by, kind) { const was = c.wreck > 0, own = c.civ && !was && LASTS[c.kind], boom = this.fx.boom; if (own && c.kind !== 'tanker') { c.sooty = .16; this.fx.boom = (p, v) => { this.fx.boom = boom; boom.call(this.fx, p, v, .55); }; } /* less black smoke, or you do not see what happens */ try { burstBase.wreck.call(this, c, by, kind); } finally { this.fx.boom = boom; } if (own && c.wreck > 0) this.rigBurst(c); },
+    wreck(c, by, kind) { const was = c.wreck > 0, own = c.civ && !was && LASTS[c.kind], boom = this.fx.boom; if (own && c.kind !== 'tanker') { c.sooty = .16; this.fx.boom = (p, v) => { this.fx.boom = boom; boom.call(this.fx, p, v, .55); }; } /* less black smoke, or you do not see what happens */ try { burstBase.wreck.call(this, c, by, kind); } finally { this.fx.boom = boom; } if (own && c.wreck > 0) this.rigBurst(c); if (c.civ && !was && c.wreck > 0) this.wreckRest(c); },
     civ(kind, ...a) { const c = burstBase.civ.call(this, kind, ...a); if (LASTS[kind]) { const m = c.body.children[0]; m.geometry = this.rigGeo[kind]; m.material = this.stuntM; } return c; }, // one that blew up before is whole again
     burstsOff() { for (const f of this.flung || []) this.scene.remove(f.G); for (const q of this.burnt || []) { this.scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); } this.booms = []; this.flung = []; this.burnt = []; },
     raceReady(old) { burstBase.raceReady.call(this, old); this.burstsOff(); },
     step(dt) {
-      burstBase.step.call(this, dt); for (const c of this.cars) if (c.civ && c.wreck > 0 && LASTS[c.kind]) this.skidAside(c, dt); if (this.booms?.length) { for (const B of this.booms) this.burstStep(B, dt); this.booms = this.booms.filter(B => B.t < B.end || B.rk.length); }
+      burstBase.step.call(this, dt); for (const c of this.cars) if (c.civ && c.wreck > 0) { if (c.across) this.offWall(c, dt); if (LASTS[c.kind] && !c.stays) this.skidAside(c, dt); } if (this.booms?.length) { for (const B of this.booms) this.burstStep(B, dt); this.booms = this.booms.filter(B => B.t < B.end || B.rk.length); }
       const seen = s => this.players.some(p => { const g = lapGap(s, p.s); return g > -60 && g < 420; }); // things stay where they fell until everybody is past
       if (this.flung?.length) { for (const f of this.flung) this.flingStep(f, dt); this.flung = this.flung.filter(f => seen(f.s) && f.h > -60 || (this.scene.remove(f.G), false)); }
       if (this.burnt?.length) this.burnt = this.burnt.filter(q => { q.t += dt; q.m.material.opacity = .8 * smooth(.1, .8, q.t); if (seen(q.s)) return true; this.scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); return false; });
