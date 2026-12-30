@@ -10,4 +10,4 @@ const REALCARS = {
   bugatti: { name: 'Bugatti Chiron', blurb: '1,500 hp. The final boss of cars.' },
 };
 // The letters on the bodywork
-const BADGES = { MINIMA: 'MAXIMA', MANGLER: 'RUBICON', GOAT: 'RAM', 'T-WREX': 'TRX', 'GT-ISH': 'GT3 RS', PORCH: 'PORSCHE', Mozzarati: 'Maserati', 702: '720S', McLouden: 'McLaren', XL: 'SVJ', Lambchoppini: 'Lamborghini', BUGATONI: 'BUGATTI', jeep: 'Jeep', maserati: 'MC20' };
+const BADGES = { MISHAP: 'NISSAN', MINIMA: 'MAXIMA', MANGLER: 'RUBICON', GOAT: 'RAM', 'T-WREX': 'TRX', 'GT-ISH': 'GT3 RS', PORCH: 'PORSCHE', Mozzarati: 'Maserati', 702: '720S', McLouden: 'McLaren', XL: 'SVJ', Lambchoppini: 'Lamborghini', BUGATONI: 'BUGATTI', jeep: 'Jeep', maserati: 'MC20' };
