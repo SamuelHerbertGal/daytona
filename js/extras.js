@@ -100,7 +100,7 @@ Object.assign(Game, {
     if (Math.abs(turn) > .05 && c.psi * turn <= 0 || Math.abs(c.psi) < Math.abs(turn) * .45) { if (Math.abs(turn) > .05) c.follow = 0; } else if (Math.abs(turn) > .05) c.follow = this.time + 1.5; if (c.follow > this.time) c.follow = this.time + 1.5; return Math.abs(turn) <= .05 || c.follow > this.time;
   },
   groundY(s, d) { // the grass sits lower than the raised roads
-    if (ROAD || d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e) + BANK.y(s, d);
+    if (TRACK !== 'oval' || d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e) + BANK.y(s, d);
   },
   airPush(c, dt) { // nitro in the air. If the blimp is on its way to you, it moves along with it
     const v = c.v; c.v = Math.min(Math.max(v, this.airTop(c)), v + 13 * dt); const dv = c.v - v; if (!c.me || !(dv > 0)) return;
