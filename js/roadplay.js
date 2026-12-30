@@ -172,7 +172,7 @@ Object.assign(Game, {
     if (q.k === 'vault') { this.robbed = 1; if (this.stars) this.secret('inside'); this.offender = c; this.calm = 0; this.heat = Math.max(this.heat + 2, 4); this.copT = 1; setTimeout(() => { if (this.state === 'race' && this.stars) UI.msg('The alarm is ringing. Win with the police on your tail!', 1); }, 2100); }
   },
   roadSigns(sign) {
-    const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; for (const o of RD.twin ? [0, RD.twin] : [0]) sign(LANE.at[0] + o - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['SHORT CUT', '170 MPH'], dirt: ['BARN JUMP', '145 MPH'], pass: ['STEEP DROP', 'KEEP LEFT'] }[TRACK]; for (const r of RD.ramps) if (r.leap) sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
+    const hw = TRK.W / 2, r = RD.ramps[0], pit = [['PIT STOP', 'GOOD AS NEW'], '#0b5a3c', '#ffffff']; for (const o of RD.twin ? [0, RD.twin] : [0]) sign(LANE.at[0] + o - 60, hw - 3.2, 6.6, pit[0], pit[1], pit[2], 5.6); const L = { highway: ['ROAD CLOSED', 'BRIDGE OUT'], city: ['CAR PARK', 'CLOSED'], dirt: ['HAY', 'FOR SALE'], pass: ['STEEP DROP', 'KEEP LEFT'] }[TRACK]; for (const r of RD.ramps) if (r.leap) sign(r.s - (RD.spur ? 95 : 55), r.d, 5.8, L, '#111318', '#ffd21f', 5.4);
     if (TRACK === 'city') sign(330, -12.8, 5.2, ['WELCOME TO NICE CITY', 'PLEASE BE NICE'], '#0b5a3c', '#ffffff', 4.2, 1);
     if (RD.wrong) { sign(400, -5.5, 12, ['NO U-TURNS', 'WE MEAN IT'], '#0b5a3c', '#ffffff', 6.6); for (const o of [0, RD.twin]) sign(LANE.at[0] + o - 260, 4, 14, ['REST STOP', 'NEXT RIGHT'], '#0b5a3c', '#ffffff', 6.8); }
   },

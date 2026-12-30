@@ -130,7 +130,7 @@ const SECRETS = [
   ['blackout', 'Lights out', 20000, 'The whole city hangs on one wire.', 'In the city, shoot the Tesla coil at a traffic light.'],
   ['rink', 'Skating rink', 20000, 'Water on the road is a nuisance. Colder water is a trap.', 'In the city, knock over a fire hydrant, then shoot the freeze ray at the water. Rivals slip on the ice.'],
   ['swing', 'Swinger', 25000, 'A hook and a rope. In the air, look for something solid to hang from.', 'Fire the grapple hook in midair at a traffic light, a wind turbine or a stone arch over the pass.'],
-  ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, take the unfinished car park ramp after the start line at 170 mph. You fly over the block.'],
+  ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, take the unfinished car park ramp after the start line and turn left in the air. Come down on the street behind the block, or cross it on the roofs.'],
   ['parkour', 'Parkour', 25000, 'The shops are full. The roofs above them are empty.', 'In the city, land on the roofs beside the road. Take the scaffolding ramp on the left and steer left in the air, or get there by hook, wings or helicopter.'],
   ['redlight', 'Red means stop', 12000, 'Everybody obeys traffic lights. Who is in charge of the lights?', 'In the city, shoot a traffic light with a gun while rivals are driving towards it.'],
   ['geyser', 'Geyser', 12000, 'Firefighters keep a lot of water under the street. It wants to get out.', 'Knock over a fire hydrant in the city, then drive over the water on a later lap.'],

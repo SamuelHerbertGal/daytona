@@ -179,6 +179,10 @@ function longLand(pts, add) {
   TRK.land0 = (x, z) => hAt(x, z, H0); return { land: (x, z) => land(x, z)[0], hAt };
 }
 
+const LOWROOFS = [[198, 0, 36, 30, 9], [234, 0, 36, 30, 10], [270, 0, 36, 30, 9.4], [306, 0, 36, 30, 10.4], [342, 0, 36, 30, 9.8], [375, -6, 30, 42, 9.2], [375, -45, 30, 36, 10], [375, -81, 30, 36, 9.3], [375, -112, 30, 26, 8.6], // straight on, then left to the shops
+  [252, -33, 30, 36, 9.2], [252, -69, 30, 36, 9.9], [252, -103, 30, 32, 9], // a quicker way across
+  [84, -72, 28, 28, 8], [82, -100, 28, 28, 8.8], [80, -129, 28, 30, 8], [194, -203, 40, 20, 7.6], [148, -212, 36, 24, 8.3], // left of the road
+  [153, 27, 34, 26, 10.5], [290, 34, 44, 34, 11.4], [334, 36, 44, 34, 12.2]]; // right
 // The path of a leap through the air, from the end of the ramp to where it comes down
 function leapPath(r, miss) {
   const L = r.leap, T = miss ? L.lose : L, e = r.s + r.len, a = TRK.pos(e, r.d, r.hgt), b = TRK.pos(T.s, T.d, 0), D = a.distanceTo(b), h0 = TRK.head(e), h1 = TRK.head(T.s), dir = h => new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)), p1 = a.clone().addScaledVector(dir(h0), D * .36), p2 = b.clone().addScaledVector(dir(h1), -D * .36), arc = miss ? L.arc * .35 : L.arc;
@@ -293,6 +297,8 @@ const ROADSIDE = {
         TRK.pos(s, q * (FAR + 9), 0, V); block(V.x, V.z, TRK.head(s), 40, 24 + R() * 20, 18, R() * 4 | 0); }
       for (const e of [-10, 10]) on(g, s + e, 0, .035, .55, .02, hw * 2 - 1.8, { road: 1, color: 0xe4e4de }); const k = s - 9; cyl(g, k, hw + 1.2, 3.4, .1, .14, 6.8, { road: 1, color: 0x30343a }); on(g, k, 0, 6.8, .18, .18, hw * 2 + 2.4, { road: 1, color: 0x30343a }); cyl(g, k, -hw - 1.2, 3.4, .1, .14, 6.8, { road: 1, color: 0x30343a }); const L = [new Geo(), new Geo()]; for (const d of [-5.5, 0, 5.5]) { on(g, k, d, 6.1, .4, 1.5, .62, { road: 1, color: 0x101214 }); for (const i of [0, 1]) on(L[i], k - .22, d, i ? 5.75 : 6.45, .06, .46, .46, { road: 1, color: 0xffffff }); }
       return L.map(q => { const m = new THREE.MeshBasicMaterial({ color: 0x111111 }); add(q.build(), m); return m; }); });
+    // low roofs under the big jump, side by side, to come down on and drive along: straight on, and from there to the shops. x = metres past the ramp, z = metres to the right
+    { const r = RD.ramps[0], e = r.s + r.len, h0 = TRK.head(e), c = Math.cos(h0), n = Math.sin(h0), A = TRK.pos(e, r.d, 0, new THREE.Vector3()).clone(); LOWROOFS.forEach(([x, z, w, l, h], i) => { const X = A.x + c * x + n * z, Z = A.z - n * x + c * z, m = (a, b, y) => new THREE.Matrix4().makeRotationY(h0).setPosition(X + c * a + n * b, y, Z - n * a + c * b), tar = [0x55575b, 0x7d776c, 0x6a625a, 0x8c8a84][i % 4]; block(X, Z, h0, w - .4, h, l - .4, (i * 3 + 1) % 4); g.box(w - .6, .06, l - .6, { m: m(0, 0, h - .1), color: tar, rough: .97 }); for (let a = 1; a < 5; a++) g.box(.12, .07, l - .8, { m: m(a * w / 5 - w / 2, 0, h - .09), color: tar - 0x121212, rough: 1 }); }); }
     B.forEach((L, k) => L.length && add(merge(L), mats[k], { cast: true }));
     for (let s = 12; s < LEN; s += 34) { const q = (s / 34 | 0) % 2 ? 1 : -1; if (!(q > 0 ? right : left)(s) || inStreet(s, 8)) continue; cyl(lamps, s, q * (hw + 1.4), 3.6, .09, .14, 7.2, { road: 1, color: 0x30343a, metal: .5 }); on(lamps, s, q * (hw + .5), 7.1, .22, .14, 2, { road: 1, color: 0x30343a }); on(lamps, s, q * (hw - .3), 7, .3, .12, .9, { road: 1, color: 0xffe8bf, glow: 2.4 }); }
     // traffic lights over the crossings, and the start banner

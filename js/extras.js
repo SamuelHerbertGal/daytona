@@ -37,7 +37,7 @@ const FEATS = [
   { id: 'high', name: 'Mountain air', how: 'Get 100 feet up in the air and come down in one piece.', pay: 15000 },
   { id: 'grain', name: 'Against the grain', how: 'On the highway, drive a whole mile on the wrong side without a break.', pay: 30000 },
   { id: 'heist', name: 'Clean getaway', how: 'In the city, rob the bank and then win the race with the police still after you.', pay: 40000 },
-  { id: 'barn', name: 'Over the barn', how: 'On the dirt road, drive up the big hay stack at 145 mph and clear the barn.', pay: 25000 },
+  { id: 'barn', name: 'Over the barn', how: 'On the dirt road, drive fast up the big hay stack, steer right over the barn and land on the road behind it.', pay: 25000 },
   { id: 'faith', name: 'Leap of faith', how: 'On the Himalayan pass, jump off the cliff and land two roads below.', pay: 40000 },
 ];
 const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' }, gate: { need: 45, h: 1.5, pay: 400, back: 1e9, label: 'Road opened', soft: 1 }, hay: { need: 30, h: 1.7, pay: 200, back: 1e9, label: 'Hay bale', soft: 1 }, rock: { need: 60, h: 2.4, pay: 600, back: 1e9, label: 'Rock smashed' }, hydrant: { need: 20, h: 1, pay: 300, back: 1e9, label: 'Fire hydrant', soft: 1 } };
