@@ -7,7 +7,7 @@ const SECRETS = [
   ['cannonball', 'Cannonball', 25000, 'The biggest splash at the pool party.', 'Use Juggernaut while skipping or driving on the lake.'],
   ['icebreak', 'Icebreaker', 20000, 'Thin ice does not like heavy guests.', 'Use Juggernaut on the frozen lake.'],
   ['service', 'Monster service', 10000, 'Ask the pit crew to look after something oversized.', 'Use Juggernaut in the pit lane. It lasts 20 seconds.'],
-  ['convoy', 'King of the road', 20000, 'Share your strength with the truck that carries you.', 'Use Juggernaut on the deck of the catapult truck. The truck goes on a rampage.'],
+  ['convoy', 'King of the road', 20000, 'Share your strength with the truck that carries you.', 'Use Juggernaut on the deck of the catapult truck.'],
   ['gorilla', 'King Kong', 30000, 'The biggest ape always climbs the tallest building.', 'Use Juggernaut on a grandstand roof, or any other roof.'],
   ['giant', 'Giant step', 8000, 'Be enormous when the flag waves.', 'Use Juggernaut at the start and finish line.'],
   // Rocket engine
@@ -32,7 +32,7 @@ const SECRETS = [
   ['tramp', 'Trampoline', 20000, 'Trucks have springs. Give one a kick.', 'Use the shockwave on the deck of the catapult truck.'],
   ['surge', 'Storm surge', 15000, 'Thunder clap meets thunderclap.', 'Use the shockwave on the road in a thunderstorm.'],
   ['avalanche', 'Avalanche', 15000, 'Never shout in the mountains in winter.', 'Use the shockwave on the road in the snow. It freezes everyone near.'],
-  ['glass', 'Glassmaker', 15000, 'What does sand become when it gets very hot, very fast?', 'Use the shockwave on the road in the desert. Rivals turn brittle, so ram them.'],
+  ['glass', 'Glassmaker', 15000, 'What does sand become when it gets very hot, very fast?', 'Use the shockwave on the road in the desert, then ram the brittle rivals.'],
   ['finale', 'Grand finale', 10000, 'The night sky is a bit empty.', 'Use the shockwave on the road at night.'],
   ['clear', 'Fog lifter', 10000, 'A big enough bang moves the air itself.', 'Use the shockwave on the road in the fog. The fog clears for 25 seconds.'],
   // Time warp
@@ -52,10 +52,10 @@ const SECRETS = [
   ['eclipse', 'Eclipse', 30000, 'Open something dark, high above everybody.', 'Open the black hole while riding the blimp.'],
   ['worm', 'Wormhole', 30000, 'Everyone runs from the black hole. Where does it lead?', 'Drive into your own black hole. You come out 400 metres ahead.'],
   // Things to hop on
-  ['balloon', 'Pop star', 15000, 'Past the first jump, there are balloons. They look bouncy.', 'Drive up the car transporter after the start line at 200 mph and land on a balloon.'],
+  ['balloon', 'Pop star', 15000, 'Past the first jump, there are balloons. They look bouncy.', 'Drive fast up the car transporter after the start and land on a balloon.'],
   ['trail', 'Around the world', 60000, 'One balloon is a stunt. Five is a journey.', 'Bounce along all five balloons, steering from one to the next.'],
-  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get 60 feet up away from the blimp, with the glider, trampoline or double jump. On some flights the helicopter comes and catches you and drops you on the leader.'],
-  ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive over the green lift near the end of the lap at 180 mph. It throws you onto the grandstand roof.'],
+  ['copter', 'Air taxi', 25000, 'The TV helicopter films anyone who gets high enough.', 'Get high in the air, away from the blimp. Sometimes the helicopter catches you.'],
+  ['lift', 'Behind the vault', 40000, 'Rob the bank, and look for the way to the roof.', 'Break the vault, then drive fast over the green lift late in the lap.'],
   // No special needed
   ['flame', 'Flaming corkscrew', 15000, 'Through the ring, but not the right way up.', 'Barrel roll through a ring of fire.'],
   ['valet', 'Special delivery', 20000, 'Let someone else drive you over the line.', 'Cross the start and finish line riding the catapult truck.'],
@@ -65,9 +65,9 @@ const SECRETS = [
   ['comeback', 'Comeback kid', 30000, 'Last can be first, if last waits long enough.', 'Win after starting the last lap, or the last stage, in eighth or worse.'],
   ['gunship', 'Gunship', 25000, 'The blimp has no guns. You might.', 'Wreck a rival with a weapon while riding the blimp.'],
   ['skeet', 'Skeet shooting', 12000, 'Usually the shooter stays on the ground.', 'Wreck a rival with a weapon while you are in midair.'],
-  ['pitkill', 'Drive-by service', 12000, 'The pit crew looks away for one second.', 'Wreck a rival with a weapon while you are in the pit lane. In there your guns reach across to the track.'],
+  ['pitkill', 'Drive-by service', 12000, 'The pit crew looks away for one second.', 'Wreck a rival with a weapon while you are in the pit lane.'],
   ['eyes', 'Eyes in the back', 10000, 'Someone behind you? Say hello.', 'Wreck a rival by firing backward.'],
-  ['pinata', 'Pinata', 10000, 'It is big, it is full of money, and it floats.', 'Fire a missile near the lake with nobody in your sights. It goes for the blimp.'],
+  ['pinata', 'Pinata', 10000, 'It is big, it is full of money, and it floats.', 'Fire a missile near the lake with nobody in your sights.'],
   ['bounce', 'Barrel jump', 15000, 'Red barrels are bad for you. Unless you are going fast enough.', 'Hit a red barrel with nitro on.'],
   ['demo', 'Demolition derby', 25000, 'One wall is good. The bank as well is better.', 'Break the wall and the vault in the same race.'],
   ['hat', 'Hat trick', 15000, 'Three in the blink of an eye.', 'Wreck three rivals within three seconds.'],
@@ -75,81 +75,81 @@ const SECRETS = [
   ['sound', 'Walking on sound', 40000, 'Break the sound barrier where there is no road.', 'Hit 300 mph on or over the lake.'],
   ['thor', 'Thunder god', 40000, 'Lightning is stronger in the hands of a giant.', 'Land while charged with lightning and Juggernaut at once.'],
   ['sunday', 'Sunday driver', 5000, 'Everyone is in such a hurry.', 'Drive under 25 mph for six seconds.'],
-  ['citizen', 'Good citizen', 40000, 'There is a speed limit, you know. Nobody has ever checked what happens if you keep to it.', 'Finish a whole race without going over 140 mph. The first seconds do not count, and neither does a shove from behind.'],
-  ['wrong', 'Wrong game', 40000, 'Five stars and a fresh coat of paint. Are you sure this is the game you meant to start?', 'Get the police after you at five stars, then lose them by driving into the pit lane or a rest stop.'],
-  ['parked', 'Parking ticket', 10000, 'The best parking spot at the speedway is painted black and white.', 'Stop on the start and finish line for three seconds.'],
+  ['citizen', 'Good citizen', 40000, 'There is a speed limit, you know.', 'Finish a whole race without going over 140 mph.'],
+  ['wrong', 'Wrong game', 40000, 'Five stars and a fresh coat of paint. Wrong game?', 'At five police stars, escape into the pit lane or a rest stop.'],
+  ['parked', 'Parking ticket', 10000, 'The best parking spot is painted black and white.', 'Stop on the start and finish line for three seconds.'],
   // Tricks that need no special (see skills.js)
-  ['flip', 'Head over heels', 20000, 'There are two ways to spin a flying car. Nobody said to pick one.', 'In the air, hold S to backflip, and hold S with left or right to roll. Land one of each in the same jump.'],
-  ['hang', 'Hang loose', 25000, 'The blimp crew left something with wings lying around up there.', 'While riding the blimp, hold S. You sail off on its hang glider.'],
-  ['thermal', 'Hot air', 15000, 'Burning cars make warm air, and warm air goes up. So could you.', 'With glider wings or the hang glider open, fly over a car that has just been wrecked. The heat lifts you.'],
-  ['goose', 'Honorary goose', 30000, 'Fly long enough, and somebody may think you are one of them.', 'Glide at 40 feet or higher for a moment and a flock of geese may join you. Stay in the middle of the V for five seconds.'],
-  ['deflect', 'Bulletproof ballet', 20000, 'Someone shooting at you? Give them a twirl.', 'Barrel roll or backflip in the air while a car is shooting at you. The bullets bounce back.'],
-  ['rodeo', 'Missile rodeo', 25000, 'Who says a missile has to fly alone?', 'Fire the missile or fireworks launcher in midair. You ride it. Press S to let it go.'],
-  ['skyhook', 'Skyhook', 25000, 'The helicopter never comes close enough. Do you own any rope?', 'Fire the grapple hook in midair with no rival ahead in your sights. It catches the TV helicopter.'],
-  ['wall', 'Off the wall', 20000, 'The fence is just a road standing on its side.', 'At 130 mph, hold Shift and steer into the outside fence, on the speedway or in the figure-8 turns. Stay up for two and a half seconds. Steer away to jump off.'],
-  ['donut', 'Donut shop', 8000, 'Going nowhere, very fast, three times.', 'Almost stopped, hold S and Shift together and steer. Spin round three times. Let go and you shoot off.'],
-  ['ridge', 'Ridge runner', 25000, 'Wind that hits a mountain has only one way to go.', 'On the Himalayan pass, fly out over an open edge with your glider wings open. The wind holds you up.'],
+  ['flip', 'Head over heels', 20000, 'There are two ways to spin a flying car.', 'Land a backflip (hold S) and a roll (S with left or right) in one jump.'],
+  ['hang', 'Hang loose', 25000, 'The blimp crew left something with wings up there.', 'While riding the blimp, hold S. You sail off on its hang glider.'],
+  ['thermal', 'Hot air', 15000, 'Burning cars make warm air, and warm air goes up.', 'Glide over a car that has just been wrecked.'],
+  ['goose', 'Honorary goose', 30000, 'Fly long enough, and somebody may think you are one of them.', 'Glide high until the geese join you, then stay inside their V.'],
+  ['deflect', 'Bulletproof ballet', 20000, 'Someone shooting at you? Give them a twirl.', 'Roll or backflip in the air while a car is shooting at you.'],
+  ['rodeo', 'Missile rodeo', 25000, 'Who says a missile has to fly alone?', 'Fire the missile or fireworks launcher in midair. S lets go.'],
+  ['skyhook', 'Skyhook', 25000, 'The helicopter never comes close. Do you own any rope?', 'Fire the grapple hook in midair with no rival in your sights.'],
+  ['wall', 'Off the wall', 20000, 'The fence is just a road standing on its side.', 'Hold nitro and steer into the outside fence at speed. Speedway or figure-8.'],
+  ['donut', 'Donut shop', 8000, 'Going nowhere, very fast, three times.', 'Almost stopped, hold S and Shift and steer. Spin round three times.'],
+  ['ridge', 'Ridge runner', 25000, 'Wind that hits a mountain has only one way to go.', 'Fly over an open edge in the Himalayas with your glider wings open.'],
   // Anywhere
-  ['crowd', 'Crowd pleaser', 15000, 'They came for a race. Give them a show.', 'Fire the fireworks launcher near the start or finish line with no car in your sights.'],
-  ['livewire', 'Live wire', 15000, 'Water and electricity. You know this one.', 'In a thunderstorm, shoot the Tesla coil at a puddle on the road, and let a rival drive through it.'],
-  ['blackice', 'Black ice', 15000, 'A puddle is only ice that has not been told yet.', 'In a thunderstorm, shoot the freeze ray at a puddle on the road, and let a rival drive over it.'],
-  ['seats', 'Best seats', 25000, 'The figure-8 has very good stands. They have very good roofs.', 'In the figure-8, land on the roof of a grandstand. The easy way: the ramp with the roof parking sign, on the right in the first big curve. Go over it at 100 mph or more and steer right in the air. The hook, wings and helicopter work too.'],
-  ['skyline', 'Skyline', 25000, 'Two stands in the figure-8 have some very neighbourly buildings between them.', 'In the figure-8, get onto the stand in the first big curve (look for the roof parking sign), drive off its far end onto the rooftops, and hop from roof to roof to the next stand.'],
-  ['waterworks', 'Waterworks', 20000, 'Those buildings in the figure-8 keep a lot of water on the roof. It would be a pity if it came down.', 'In the figure-8, shoot a water tank on the rooftops and let it catch a rival on the road below. Guns, Tesla coil, freeze ray and explosives each do it their own way.'],
+  ['crowd', 'Crowd pleaser', 15000, 'They came for a race. Give them a show.', 'Fire the fireworks launcher at the finish line with no car in your sights.'],
+  ['livewire', 'Live wire', 15000, 'Water and electricity. You know this one.', 'In a thunderstorm, shoot the Tesla coil at a puddle near a rival.'],
+  ['blackice', 'Black ice', 15000, 'A puddle is only ice that has not been told yet.', 'In a thunderstorm, shoot the freeze ray at a puddle near a rival.'],
+  ['seats', 'Best seats', 25000, 'The figure-8 stands have very good roofs.', 'In the figure-8, take the roof parking ramp fast and steer right in the air.'],
+  ['skyline', 'Skyline', 25000, 'Those two stands have some very neighbourly buildings between them.', 'From the first stand roof in the figure-8, hop over the rooftops to the next.'],
+  ['waterworks', 'Waterworks', 20000, 'They keep a lot of water on those figure-8 roofs.', 'Shoot a rooftop water tank in the figure-8 as a rival passes below.'],
   // While drifting
-  ['driveby', 'Side window', 20000, 'In a slide, your headlights point somewhere new. So does whatever is on your roof.', 'Wreck a rival with a gun while drifting. Guns follow the nose of the car, and reach anybody right beside you.'],
-  ['whip', 'Tail whip', 20000, 'The back of the car has a mind of its own in a slide. Give it something to hit. Twice.', 'Drift away from a car right beside you, so that your tail swings into it. Do that to two rivals or police cars within a few seconds.'],
-  ['mudpie', 'Mud in the eye', 15000, 'Whoever is right behind you gets whatever your tyres throw.', 'Drift through mud or snow with a car close behind you. The driver cannot see and has to slow down.'],
-  ['frisbee', 'Frisbee', 20000, 'Take a slide with you when you leave the ground.', 'Drift up a ramp and keep holding S. The car spins flat in the air. Let go in time, and land after a full turn.'],
+  ['driveby', 'Side window', 20000, 'In a slide, your guns point somewhere new.', 'Wreck a rival with a gun while drifting.'],
+  ['whip', 'Tail whip', 20000, 'In a slide, your tail has a mind of its own. Hit something. Twice.', 'Drift so that your tail swings into two cars, one soon after the other.'],
+  ['mudpie', 'Mud in the eye', 15000, 'Whoever is right behind you gets whatever your tyres throw.', 'Drift through mud or snow with a car close behind you.'],
+  ['frisbee', 'Frisbee', 20000, 'Take a slide with you when you leave the ground.', 'Drift up a ramp, keep holding S, and land after a full flat turn.'],
   // Flying down the pass
-  ['eagle', 'Off the mountain', 60000, 'The road goes round the mountain. At three hundred and fifty miles an hour, you do not have to.', 'On the Himalayan pass, be in the air at 350 mph or more. You leave the road, fly across the valley and come down like a bomb. A rocket engine and nitro over a crest will do it.'],
-  ['echo', 'Echo', 20000, 'Loud noises and loose rocks do not mix. How loud can a car be?', 'Break the sound barrier, 300 mph, on the Himalayan pass. The boom shakes rocks loose on the cars ahead.'],
-  ['feather', 'Light as a feather', 15000, 'Anyone can fall off a mountain. Try doing it neatly.', 'On the Himalayan pass, make five clean landings in one race: a second and a half in the air, wheels level and steering straight as you touch down.'],
+  ['eagle', 'Off the mountain', 60000, 'The road goes round the mountain. You do not have to.', 'Be in the air at 350 mph on the Himalayan pass.'],
+  ['echo', 'Echo', 20000, 'Loud noises and loose rocks do not mix.', 'Hit 300 mph on the Himalayan pass.'],
+  ['feather', 'Light as a feather', 15000, 'Anyone can fall off a mountain. Try doing it neatly.', 'Make five long, clean landings in one race on the Himalayan pass.'],
   // Very fast, very twisted
-  ['drill', 'Human drill', 40000, 'Three rolls is a corkscrew. What do you call five?', 'Land five or more barrel rolls in one jump. Big leaps and falls from high up give you the time.'],
-  ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred. Be the first.', 'Reach 400 mph on any road. Rocket engine and nitro in a very fast car, and a long way downhill. The Himalayan pass is the best place for it.'],
+  ['drill', 'Human drill', 40000, 'Three rolls is a corkscrew. What do you call five?', 'Land five barrel rolls in one jump.'],
+  ['warp', 'Four hundred', 50000, 'The speed gauge has never been asked for four hundred.', 'Hit 400 mph on any road. Downhill helps.'],
   // Off the road
-  ['crop', 'Crop circle', 10000, 'Farmers along the highway tell strange stories about one of their fields.', 'On the highway, take the farm track on the right in the farm country and drive through the crop circle.'],
-  ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, take the track on the left that runs through a barn. The stone bank in front of it throws you onto the roof.'],
-  ['bigtop', 'Big top', 20000, 'Everybody watches the race from the front of the grandstand. What goes on behind it?', 'On the speedway, drive off the back edge of the grandstand roof. The circus tents throw you right back.'],
+  ['crop', 'Crop circle', 10000, 'Farmers tell strange stories about one of their fields.', 'Take the farm track on the right of the highway, through the crop circle.'],
+  ['cat', 'Hot tin roof', 25000, 'Cats love to sit up there. Will it hold a car?', 'On the dirt road, take the barn track and hit the stone bank in front of it.'],
+  ['bigtop', 'Big top', 20000, 'What goes on behind the grandstand?', 'Drive off the back of the speedway grandstand roof.'],
   // The highway
-  ['beam', 'Balance beam', 20000, 'The highway has a third road, about ten feet wide.', 'On the highway, jump off whatever stands where the middle barrier starts, land on top of the barrier and stay on it for 500 metres. It wobbles, so keep correcting.'],
-  ['span', 'Bridge out', 40000, 'The highway sign says that road is closed. It never said how fast you were allowed to ignore it.', 'On the highway, break through the ROAD CLOSED gate on the right and take the unfinished slip road at 190 mph. You fly over the bridge.'],
+  ['beam', 'Balance beam', 20000, 'The highway has a third road, about ten feet wide.', 'Jump onto the middle barrier of the highway and stay on it for 500 metres.'],
+  ['span', 'Bridge out', 40000, 'Road closed? Says who?', 'On the highway, break the ROAD CLOSED gate and take the slip road very fast.'],
   ['salmon', 'Salmon run', 15000, 'Some fish only swim upstream.', 'Drive on the wrong side of the highway for ten seconds in a row.'],
   ['needle', 'Thread the needle', 20000, 'Once is luck. Three times is needlework.', 'On the highway, just miss three oncoming cars within six seconds.'],
   ['parting', 'Parting the sea', 20000, 'Traffic coming at you? Ask it to move. Loudly.', 'Use the shockwave on the wrong side of the highway.'],
-  ['tanker', 'Big bang', 25000, 'What is in that shiny round truck, and who is driving next to it?', 'Blow up a fuel tanker on the highway while a rival or a police car is close to it.'],
+  ['tanker', 'Big bang', 25000, 'What is in that shiny round truck?', 'Blow up a fuel tanker on the highway with a rival close to it.'],
   ['stones', 'Stepping stone', 20000, 'A truck roof is just a road that moves.', 'Come down out of the air onto the roof of a truck or a bus.'],
-  ['cheese', 'Say cheese', 10000, 'The yellow box beside the highway likes to take pictures. Give it a blurry one.', 'Pass the speed camera on the highway at 220 mph.'],
-  ['mill', 'Blade runner', 25000, 'A big fan, and a bigger wind. Something has to give.', 'On the highway, send the pocket tornado past one of the wind turbines beside the road. A blade comes off and chases your rivals.'],
-  ['surge2', 'Power surge', 20000, 'It makes electricity all day. What if you gave it some back?', 'On the highway, shoot the Tesla coil at a wind turbine beside the road with a rival close to it.'],
-  ['hobo', 'All aboard', 30000, 'Something long and heavy keeps you company in the desert.', 'On the highway, in the desert, take the sand ramp on the right and steer right in the air. Land on the roof of the freight train.'],
+  ['cheese', 'Say cheese', 10000, 'The yellow box by the highway likes to take pictures.', 'Pass the speed camera on the highway at 220 mph.'],
+  ['mill', 'Blade runner', 25000, 'A big fan, and a bigger wind. Something has to give.', 'Send the pocket tornado past a wind turbine by the highway.'],
+  ['surge2', 'Power surge', 20000, 'It makes electricity all day. What if you gave it some back?', 'Shoot the Tesla coil at a highway wind turbine with a rival close to it.'],
+  ['hobo', 'All aboard', 30000, 'Something long and heavy keeps you company in the desert.', 'Take the sand ramp by the highway and steer right, onto the freight train.'],
   ['paparazzi', 'No photos', 12000, 'That yellow box has seen enough.', 'On the highway, shoot the speed camera with a gun.'],
-  ['popcorn', 'Popcorn', 20000, 'Corn, and a great deal of heat.', 'Fire a missile, fireworks or a grenade near a grain silo with no car in your sights, on the highway or the dirt road.'],
+  ['popcorn', 'Popcorn', 20000, 'Corn, and a great deal of heat.', 'Fire something explosive near a grain silo with no car in your sights.'],
   // City streets
   ['blackout', 'Lights out', 20000, 'The whole city hangs on one wire.', 'In the city, shoot the Tesla coil at a traffic light.'],
-  ['rink', 'Skating rink', 20000, 'Water on the road is a nuisance. Colder water is a trap.', 'In the city, knock over a fire hydrant, then shoot the freeze ray at the water. Rivals slip on the ice.'],
-  ['swing', 'Swinger', 25000, 'A hook and a rope. In the air, look for something solid to hang from.', 'Fire the grapple hook in midair at a traffic light, a wind turbine or a stone arch over the pass.'],
-  ['rooftop', 'Over the rooftops', 40000, 'In the city, the quickest way round the block is not round it.', 'On the city streets, take the unfinished car park ramp after the start line and turn left in the air. Come down on the street behind the block, or cross it on the roofs.'],
-  ['parkour', 'Parkour', 25000, 'The shops are full. The roofs above them are empty.', 'In the city, land on the roofs beside the road. Take the scaffolding ramp on the left and steer left in the air, or get there by hook, wings or helicopter.'],
-  ['redlight', 'Red means stop', 12000, 'Everybody obeys traffic lights. Who is in charge of the lights?', 'In the city, shoot a traffic light with a gun while rivals are driving towards it.'],
-  ['geyser', 'Geyser', 12000, 'Firefighters keep a lot of water under the street. It wants to get out.', 'Knock over a fire hydrant in the city, then drive over the water on a later lap.'],
+  ['rink', 'Skating rink', 20000, 'Water on the road is a nuisance. Colder water is a trap.', 'Knock over a fire hydrant in the city, then shoot the water with the freeze ray.'],
+  ['swing', 'Swinger', 25000, 'A hook and a rope. Look for something solid.', 'Hook a traffic light, a wind turbine or a stone arch in midair.'],
+  ['rooftop', 'Over the rooftops', 40000, 'The quickest way round the block is not round it.', 'In the city, take the unfinished car park ramp and turn left in the air.'],
+  ['parkour', 'Parkour', 25000, 'The shops are full. The roofs above them are empty.', 'In the city, take the scaffolding ramp and steer left, onto the roofs.'],
+  ['redlight', 'Red means stop', 12000, 'Who is in charge of the traffic lights?', 'Shoot a traffic light in the city as rivals drive towards it.'],
+  ['geyser', 'Geyser', 12000, 'There is a lot of water under the street. It wants to get out.', 'Knock over a fire hydrant, then drive over the water a lap later.'],
   ['chase', 'Slow-speed chase', 15000, 'The police are very fast. Time does not have to be.', 'Use the time warp while the police are after you.'],
-  ['inside', 'Inside job', 30000, 'The best time to rob a bank is when every police car is already busy with you.', 'Break the bank vault in the city while the police are after you.'],
+  ['inside', 'Inside job', 30000, 'Rob a bank when the police are already busy. With you.', 'Break the bank vault in the city while the police are after you.'],
   // Dirt road
-  ['hay', 'Needle in a haystack', 12000, 'Somebody lost something in the hay. You know how the saying goes.', 'Smash all three hay bales on the dirt road in one race. The last one hides a special.'],
+  ['hay', 'Needle in a haystack', 12000, 'Somebody lost something in the hay.', 'Smash all three hay bales on the dirt road in one race.'],
   ['mud', 'Mud bath', 15000, 'A dirt road is even better when it rains.', 'Drift for three seconds on the dirt road in a thunderstorm.'],
-  ['bunny', 'Bunny hops', 20000, 'Two bumps, one lap, and the car should not stay the right way up.', 'Barrel roll off both dirt jumps in the same lap. You need speed and a quick hand.'],
+  ['bunny', 'Bunny hops', 20000, 'Two bumps, one lap, and not the right way up.', 'Barrel roll off both dirt jumps in the same lap.'],
   ['raiser', 'Barn raiser', 20000, 'Farms and tornadoes have never got along.', 'Send the pocket tornado on the dirt road.'],
-  ['smoke', 'Smoke screen', 15000, 'Hay burns. Drivers behind you like to see where they are going.', 'On the dirt road, set a hay bale on fire with a missile, fireworks or a grenade, and let a rival drive into the smoke.'],
+  ['smoke', 'Smoke screen', 15000, 'Hay burns. Drivers like to see where they are going.', 'Set a hay bale on fire with an explosive, and let a rival drive into the smoke.'],
   // Himalayan pass
-  ['gallery', 'Upstairs', 20000, 'That roof keeps the snow off the road. Nobody said it was not a road.', 'On the Himalayan pass, drive up the bank of snow before the concrete gallery and land on top of it.'],
-  ['quarry', 'Quarry', 20000, 'That rock face looks loose. Somebody should not shoot at it.', 'On the Himalayan pass, fire a missile or fireworks with no car in your sights. It hits the rock face, and rocks fall on the cars ahead.'],
-  ['landslide', 'Landslide', 25000, 'Mountains do not like loud noises.', 'Use the shockwave on the Himalayan pass. Rocks come down on everyone ahead.'],
-  ['summit', 'Summit photo', 10000, 'The best view on the mountain is right at the start. Nobody ever stops for it.', 'Stop for three seconds by the white shrine, just after the start of the pass.'],
-  ['edge', 'Living on the edge', 12000, 'In places there is no edge, just air. That is not a reason to stay away.', 'On the pass, drive for a second and a half with your wheels right on the open edge.'],
+  ['gallery', 'Upstairs', 20000, 'That roof keeps the snow off the road.', 'Drive up the snow bank onto the concrete gallery in the Himalayas.'],
+  ['quarry', 'Quarry', 20000, 'That rock face looks loose. Somebody should not shoot at it.', 'Fire a missile or fireworks on the Himalayan pass with no car in your sights.'],
+  ['landslide', 'Landslide', 25000, 'Mountains do not like loud noises.', 'Use the shockwave on the Himalayan pass.'],
+  ['summit', 'Summit photo', 10000, 'The best view is right at the start. Nobody ever stops.', 'Stop by the white shrine at the start of the Himalayan pass.'],
+  ['edge', 'Living on the edge', 12000, 'In places there is no edge, just air.', 'Drive with your wheels right on an open edge of the Himalayan pass.'],
   ['glide', 'Paraglider', 20000, 'Tourists pay a lot of money to jump off that mountain.', 'Open the glider wings near the top of the pass.'],
-  ['pilgrim', 'Pilgrim', 25000, 'Someone built a monastery where no road goes. They were not expecting cars.', 'On the Himalayan pass, take the rock ledge on the right after the zigzags and steer right in the air. Land in the monastery courtyard.'],
+  ['pilgrim', 'Pilgrim', 25000, 'Someone built a monastery where no road goes.', 'Take the rock ledge after the Himalayan zigzags and steer right in the air.'],
 ].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 2, hint, how }));
 const atLine = s => TRK.long ? Math.min(Math.abs(s), Math.abs(s - TRK.LEN)) : Math.abs(lapGap(s, 0)); // how far to the start or finish line
 const secretCount = () => SECRETS.filter(q => Save.secrets[q.id]).length;
@@ -163,7 +163,7 @@ const MILES = [
 ];
 const HINT_COST = 10000, LOAD_COST = 15000, BIG_PAY = 1000000, COPTER = 18;
 const shutQ = q => q.lock ? !Save.feats[q.lock] : q.need ? secretCount() < q.need : false; // is this car, weapon or special still locked?
-const shutWhy = q => q.need ? `Find ${q.need} secrets to unlock it. You have ${secretCount()}.` : `Do the ${howTo(q.lock).name} legend to unlock it: ${howTo(q.lock).how}`;
+const shutWhy = q => q.need ? `Find ${q.need} secrets. You have ${secretCount()}.` : howTo(q.lock).how;
 const fitsRoad = (id, road = TRACK) => { const on = SPECIALS.find(q => q.id === id)?.on; return !on || on === road; }; // some specials belong to one road only
 SPECIALS.push({ id: 'chaos', name: 'Chaos', need: 26, blurb: 'Sets off three random specials at once.' }, { id: 'space', name: 'Rocketship', need: 38, blurb: 'Straight up into space, along the stars, and back down like a meteor.' });
 CARS.push({ id: 'ufo', name: 'The Saucer', need: 50, price: 200000, top: 110, acc: 1.9, grip: 1.45, hp: 140, blurb: 'It hovers. Grass, water and gravity are only suggestions.', paint: 0xcfd8e0, colors: [0xcfd8e0, 0x60ff9a, 0xc080ff, 0xffc21a] });
@@ -345,8 +345,8 @@ Object.assign(Game, {
 // ---- the Secrets page ----
 const secretsPage = () => {
   const n = secretCount(), S = SPECIALS.filter(q => !shutQ(q) && fitsRoad(q.id, Save.opt.track)), sp = Save.opt.playSp && S.some(q => q.id === Save.opt.playSp) ? Save.opt.playSp : 'rocket', next = MILES.find(m => m.n > n);
-  return `<section class="secrets"><div class="lead">${goals('secrets')}<h1>Secrets</h1><p>${n} of ${SECRETS.length} found. Try the wrong thing in the right place: on the blimp, over the lake, in the pits, at the finish line, in bad weather. Each secret pays the first time, and a tenth of that in later races.${next ? ` ${next.n - n} more for ${next.name}.` : ''}</p>
-  <h2>Playground</h2><p>A race with no prize money and endless specials. Pick one here, press <kbd>X</kbd> to use it and <kbd>Y</kbd> to switch. What you discover here is written down, but it only counts once you do it in a real race.</p><div class="chips" role="group" aria-label="Special">${S.map(q => `<button data-do="playsp" data-v="${q.id}" aria-pressed="${q.id === sp}">${q.name}</button>`).join('')}</div><div class="btns"><button class="go" data-do="play">Open the playground</button><button data-do="load" data-v="${sp}" ${Save.rocket ? 'disabled' : ''}>${Save.rocket ? `${SPECIALS.find(q => q.id === loaded()).name} loaded for your next race${fitsRoad(loaded(), '') ? '' : ` on the ${ROADLIST.find(r => !fitsRoad(loaded(), '') && fitsRoad(loaded(), r.id)).name}`}` : `Load it for a real race: ${cash(LOAD_COST)}`}</button></div>
+  return `<section class="secrets"><div class="lead">${goals('secrets')}<h1>Secrets</h1><p>${n} of ${SECRETS.length} found. Try the wrong thing in the right place.${next ? ` ${next.n - n} more for ${next.name}.` : ''}</p>
+  <h2>Playground</h2><p>Practice with endless specials and no prize money. Secrets only count in a real race. Press <kbd>X</kbd> to use one and <kbd>Y</kbd> to switch.</p><div class="chips" role="group" aria-label="Special">${S.map(q => `<button data-do="playsp" data-v="${q.id}" aria-pressed="${q.id === sp}">${q.name}</button>`).join('')}</div><div class="btns"><button class="go" data-do="play">Open the playground</button><button data-do="load" data-v="${sp}" ${Save.rocket ? 'disabled' : ''}>${Save.rocket ? `${SPECIALS.find(q => q.id === loaded()).name} loaded for your next race${fitsRoad(loaded(), '') ? '' : ` on the ${ROADLIST.find(r => !fitsRoad(loaded(), '') && fitsRoad(loaded(), r.id)).name}`}` : `Load it for a real race: ${cash(LOAD_COST)}`}</button></div>
   <h2>Rewards</h2><ul class="miles">${MILES.map(m => `<li class="${n >= m.n ? 'done' : ''}"><b>${m.n}</b><span><strong>${m.name}.</strong> ${m.text}</span></li>`).join('')}</ul></div>
   <ol>${SECRETS.map(q => { const f = Save.secrets[q.id], t = Save.told[q.id]; return `<li class="${f ? 'done' : ''}"><h2>${f ? q.name : '? ? ?'}</h2><b>${f ? 'Found' : cash(q.pay)}</b><p>${f || t ? q.how : q.hint}</p>${f || t ? '' : `<button data-do="tell" data-v="${q.id}">Tell me for ${cash(HINT_COST)}</button>`}</li>`; }).join('')}</ol></section>`;
 };
