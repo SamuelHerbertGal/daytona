@@ -146,10 +146,14 @@ const Game = {
   backUp(P, B, dt) { // keep holding the brake once you have stopped and the car reverses
     P.revT = B && P.v < 1 && !P.air ? (P.revT || 0) + dt : 0; P.rev = P.revT > .8; P.stuckT = !B && P.v < 2 && !P.wreck && !P.air && this.state === 'race' ? (P.stuckT || 0) + dt : 0; if (P.stuckT > 1.5 && (P.stuckN = P.stuckN || 0) < 2) { P.stuckN++; P.stuckT = -6; UI.msg(this.touch.on ? 'Stuck? Hold the brake to back up' : `Stuck? Hold ${P === this.players[1] ? 'the down arrow' : 'S'} to back up`); }
   },
+  hemmed(c, q) { // is there really a wall right beside this car, on side q? Only then can another car squeeze it. Off the road the edge of the road is no wall
+    if (c.way) { const w = c.way, W = w.W; return W.edge(w.u, q) === 'wall' && W.E[clamp(Math.round(w.u), 0, W.n)] !== -q && w.x * q > W.wide(w.u) - c.wid / 2 - .4; } if (c.pad || c.onr?.perch) return false;
+    const lim = TRK.W / 2 - c.wid / 2 + .42; if (Math.abs(c.d) < lim + .3 || !ROAD && q < 0) return q > 0 ? c.d > lim - .4 : c.d < this.infield(c.s) + .4; const w = c.walls, e = c.wid / 2 - .42; return !!w && (q > 0 ? c.d > w.R - w.r - e - .4 : c.d < w.L + w.l + e + .4);
+  },
   collide(dt) {
     const A = this.cars; for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const a = A[i], b = A[j]; if (a.wreck || b.wreck) continue; const g = this.gap(b, a), dd = b.d + (b.sk || 0) - a.d - (a.sk || 0), ol = (a.len + b.len) / 2 * .97 - Math.abs(g), ow = (a.wid + b.wid) / 2 * .97 - Math.abs(dd), haul = (a.haul || b.haul) && Math.max(a.h, b.h) > .3, me = a.me && !(b.me && (b.air || b.jug > 0 || b.rkt > 0)) ? a : b.me ? b : null, o = me === a ? b : a; if (ol <= 0 || ow <= -.12) continue;
       if (me && (Math.abs(me.h) > 2 || o.h > 2)) continue; if (!me && Math.abs(a.h - b.h) > 1.2) continue;
-      if (me) { o.touchT = this.time; o.touchBy = me; const wall = TRK.W / 2 - o.wid / 2 + .42, pinned = (o.d > wall - .4 && me.d < o.d) || (o.d < this.infield(o.s) + .4 && me.d > o.d);
+      if (me) { o.touchT = this.time; o.touchBy = me; const pinned = me.d !== o.d && this.hemmed(o, me.d < o.d ? 1 : -1);
         if (pinned && Math.abs(dd) > Math.abs(g) * .2 && !me.air) { this.hurt(o, 60 * dt, me, 0, 'pin'); if (Math.random() < .6) this.fx.sparks(o.wpos.clone().setY(o.wpos.y + .6), o.vel, 5, 8); this.jolt(me, .22); if (Math.random() < .2) Snd.play('scrape'); if (o.wreck) continue; }
         if (me.ride || me.roof || me.space || me.heli || me.lift || haul) continue;
         if (ow > 0 && me.air && me.vh < 0 && me.h > .1) { this.hurt(o, 9999, me, 0, 'stomp'); me.vh = 8; continue; } // land on a roof and bounce off
