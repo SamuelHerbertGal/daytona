@@ -84,7 +84,7 @@ const SECRETS = [
   ['thermal', 'Hot air', 15000, 'Burning cars make warm air, and warm air goes up. So could you.', 'With glider wings or the hang glider open, fly over a car that has just been wrecked. The heat lifts you.'],
   ['goose', 'Honorary goose', 30000, 'Fly long enough, and somebody may think you are one of them.', 'Glide at 40 feet or higher for a moment and a flock of geese may join you. Stay in the middle of the V for five seconds.'],
   ['deflect', 'Bulletproof ballet', 20000, 'Someone shooting at you? Give them a twirl.', 'Barrel roll or backflip in the air while a car is shooting at you. The bullets bounce back.'],
-  ['rodeo', 'Missile rodeo', 25000, 'A missile with nobody to chase could carry a passenger.', 'Fire a missile in midair with no car ahead in your sights. You ride it. Press S to let it go.'],
+  ['rodeo', 'Missile rodeo', 25000, 'Who says a missile has to fly alone?', 'Fire the missile or fireworks launcher in midair. You ride it. Press S to let it go.'],
   ['skyhook', 'Skyhook', 25000, 'The helicopter never comes close enough. Do you own any rope?', 'Fire the grapple hook in midair with no rival ahead in your sights. It catches the TV helicopter.'],
   ['wall', 'Off the wall', 20000, 'The fence is just a road standing on its side.', 'At 130 mph, hold Shift and steer into the outside fence, on the speedway or in the figure-8 turns. Stay up for two and a half seconds. Steer away to jump off.'],
   ['donut', 'Donut shop', 8000, 'Going nowhere, very fast, three times.', 'Almost stopped, hold S and Shift together and steer. Spin round three times. Let go and you shoot off.'],

@@ -37,9 +37,9 @@ Object.assign(Game, {
     if (c.me) {
       if (c.airB && c.wing > 0) inp = { ...inp, brk: 0 }; // still holding S from before the wings opened: that is not a dive
       if (c.slid && c.airB && c.h > 1.2 && c.from && !c.from.jump && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0)) { c.fs = (c.fs || 0) + (c.driftWay || 1) * 7 * dt; } else c.fs = damp(c.fs || 0, Math.round((c.fs || 0) / TAU) * TAU, 5.5, dt); // S held since the slide: a flat spin
-      if (c.mis > 0 && (inp.flip || inp.roll)) this.loose(c); this.tumbling(c, dt, inp.flip && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0));
+      inp = this.misHands(c, inp); this.tumbling(c, dt, inp.flip && !(c.wing > 0) && !c.skims && !c.meteor && !(c.mis > 0));
     }
-    if (!(c.mis > 0)) return skillBase.fly.call(this, c, dt, inp); const tr = c.tr; skillBase.fly.call(this, c, dt, inp); c.tr = damp(tr, 0, 8, dt); c.vh = damp(c.vh, 1.2, 3, dt); c.v = damp(c.v, inp.nitro ? 155 : 122, 1.6, dt); c.d += c.steer * 8 * dt;
+    if (!(c.mis > 0)) return skillBase.fly.call(this, c, dt, inp); const tr = c.tr; skillBase.fly.call(this, c, dt, inp); c.tr = damp(tr, Math.round(tr / TAU) * TAU, 8, dt); /* a roll you have finished still counts */ c.vh = damp(c.vh, 1.2, 3, dt); c.v = damp(c.v, inp.nitro ? 155 : 122, 1.6, dt); c.d += c.steer * 8 * dt;
   },
   liftStep(c, dt, inp) {
     const L = c.lift; if (!L.at || L.fall) return skillBase.liftStep.call(this, c, dt, inp); L.v0 = L.v0 ?? L.v; if (inp?.nitro) L.v = Math.min(L.v0 * 1.3, L.v + 24 * dt); this.tumbling(c, dt, inp?.flip); const end = L.k + L.v * dt / (L.p.D * 1.1) >= 1, n = Math.round((c.fl || 0) / TAU), rolls = Math.round(L.tr / TAU), hp = c.hp; if (end && offTurn(c.fl || 0) > 1.1) L.tr = 1.6;
@@ -69,15 +69,26 @@ Object.assign(Game, {
 
   // ---- weapons in midair ----
   fire(c, w, back) {
-    if (c.me && c.air && !c.wreck && !(c.mis > 0) && !c.loosing && !c.meteor) {
-      const t = this.target(c, false, w.range); if (w.id === 'missile' && !t) { c.wing = 0; c.mis = 3.2; c.vh = Math.max(c.vh, 4); this.misMesh(c); Snd.play('missile'); this.shake = .5; UI.msg(`Riding the missile! Press ${this.slowKey()} to let it go`, 1); this.award('stunt', 'Missile ride', 1500); this.secret('rodeo'); return; }
-      if (w.id === 'hook' && (!t || t.civ) && !c.reel && !this.players.some(p => p.heli) && this.time > (this.heliT || 0)) { c.reel = 1.6; Snd.tone(300, 1500, .4, .25, 'sawtooth'); UI.msg('Got the helicopter!', 1); return; }
+    if (c.me && !c.wreck && !(c.mis > 0) && !c.loosing && !c.meteor) {
+      if (['missile', 'fireworks'].includes(w.id) && this.aloft(c) && (!Save.opt.auto || this.keys.fire || this.touch.fire) /* auto-fire never takes you along */) { this.rideShot(c, w); return; }
+      const t = c.air && this.target(c, false, w.range); if (c.air && w.id === 'hook' && (!t || t.civ) && !c.reel && !this.players.some(p => p.heli) && this.time > (this.heliT || 0)) { c.reel = 1.6; Snd.tone(300, 1500, .4, .25, 'sawtooth'); UI.msg('Got the helicopter!', 1); return; }
     }
     const t = c.me && !back && !c.air ? this.target(c, back, w.range) : null, n = this.shots.length, r = skillBase.fire.call(this, c, w, back); if (t) { if (this.shots.length > n || !['grenade', 'blaster', 'missile', 'fireworks'].includes(w.id)) this.swing(c, t); } return r;
   },
+  aloft(c) { // really flying, off any jump, big or small. Not the short hop over a bump, and not while something else carries you
+    const L = c.lift; if (L) return !!L.at && !L.fall && !L.miss && !L.down; if (!c.air) return false; const g = this.gravity(c); return !!c.skims || c.airT + (c.vh + Math.sqrt(Math.max(0, c.vh * c.vh + 2 * g * c.h))) / g > (c.from?.len ? .35 : .7);
+  },
+  rideShot(c, w) { // in the air a rocket always takes you along, whoever is ahead. Let it go and it chases them
+    if (c.lift && !c.lift.sim) { const L = c.lift; c.psi = TRK.head(c.s) - Math.atan2(-L.dir.z, L.dir.x); this.release(c, { v: L.v, at: L.at.clone(), g: GRAV, vy: L.dir.y * L.v, tr: L.tr }); c.psi = 0; c.lift.wide = 1; } // it was on its way to one place: from here on it flies like any other
+    const L = c.lift; if (L) { L.g = L.g1 = GRAV; L.vy = Math.max(L.vy, 4); L.rode = 1; if (!L.line) L.wide = L.lit = 1; this.roadSeen(c, L); } else c.vh = Math.max(c.vh, 4);
+    c.wing = c.dive = 0; c.mis = 3.2; c.misW = w.id; c.misHold = 1; this.misMesh(c); Snd.play('missile'); this.shake = .5; this.award('stunt', w.id === 'missile' ? 'Missile ride' : 'Rocket ride', 1500); this.secret('rodeo'); UI.msg(`Riding the ${w.id === 'missile' ? 'missile' : 'rocket'}! Press ${this.slowKey()} to let it go`, 1); // last, so that it is not covered
+  },
+  misHands(c, inp) { // S lets it go, a tap is enough. If you were still holding S when you got on, that one does not count
+    if (!inp || !(c.mis > 0)) return inp; if (!inp.hold) c.misHold = 0; if (c.misHold) return { ...inp, hold: 0, flip: false, roll: false, brk: 0 }; if (inp.hold) this.loose(c); return inp;
+  },
   misMesh(c) { if (!c.misM) { if (!this.misG) { const g = new Geo(), W = { color: 0xe8eaec, rough: .3 }, R = { color: 0xd8231c, rough: .35, glow: .15 }; g.cyl(.42, .42, 4.6, 22, { rot: [1.57, 0, 0], ...W }); g.cyl(0, .42, 1.3, 22, { at: [0, 0, 2.95], rot: [1.57, 0, 0], ...R }); for (const z of [1.7, -1.2]) g.cyl(.435, .435, .22, 22, { at: [0, 0, z], rot: [1.57, 0, 0], ...R }); for (const a of [.785, 2.356]) g.box(2.3, .07, .9, { at: [0, 0, -1.9], rot: [0, 0, a], ...R }); g.cyl(.3, .38, .3, 18, { at: [0, 0, -2.4], rot: [1.57, 0, 0], color: 0x222222 }); this.misG = g.build(); } c.misM = new THREE.Mesh(this.misG, vmat()); c.misM.position.y = -.28; c.misM.castShadow = true; c.body.add(c.misM); } c.misM.visible = true; },
   loose(c, hit) { // the missile goes on without you, or blows up under you if you land with it
-    c.mis = 0; if (c.misM) c.misM.visible = false; if (hit) { this.blast(c.wpos.clone(), c.s, c.d, c, 80, 11); return; } c.loosing = 1; skillBase.fire.call(this, c, WEAPONS.find(w => w.id === 'missile'), false); c.loosing = 0; c.vh = Math.max(c.vh, 5);
+    c.mis = 0; if (c.misM) c.misM.visible = false; if (hit) { this.blast(c.wpos.clone(), c.s, c.d, c, 80, 11); if (c.misW === 'fireworks') this.fireworks(c.wpos.clone()); return; } c.loosing = 1; skillBase.fire.call(this, c, WEAPONS.find(w => w.id === (c.misW || 'missile')), false); c.loosing = 0; c.vh = Math.max(c.vh, 5);
   },
   reelIn(c, dt) { // the cable pulls the TV helicopter over and you up to it
     const H = this.hs; if (c.reel > 1.59) { const g = lapGap(H.s, c.s); if (g < 60 || g > 420) { H.s = c.s + 300; H.d = -80; H.h = 70; } } /* it always comes from ahead, where you can see it */ c.reel -= dt; if (c.wreck || !c.air) { c.reel = 0; return; } c.vh = Math.max(c.vh, 3); H.s += lapGap(c.s + 9, H.s) * Math.min(1, dt * 3.6) + c.v * dt; H.d = damp(H.d, c.d, 3.4, dt); H.h = damp(H.h, c.h + 9, 3.4, dt); /* you see it come */ H.lane = c.d; const a = c.wpos.clone(); a.y += c.h + 1.4; const b = TRK.pos(H.s, H.d, 0, new THREE.Vector3()); b.y += H.h - 3; this.fx.rope(a, b, .04, 1 + this.players.indexOf(c));
@@ -191,9 +202,9 @@ Object.assign(Game, {
   wreck(c, by, kind) { c.mis = c.reel = c.fl = c.fs = c.burn = c.yawA = 0; c.wall = null; if (c.misM) c.misM.visible = false; skillBase.wreck.call(this, c, by, kind); },
   resetCombos(old) { skillBase.resetCombos.call(this, old); this.vee = null; this.guestT = 0; for (const g of this.geese || []) g.G.visible = false; },
   extraStep(dt) {
-    const F = []; for (const P of this.players) if (!P.lift && !P.space && !P.heli) { const m = TRK.basis(P.s, P.d, this.M).elements; F.push({ x: P.wpos.x, y: P.wpos.y + (P.onr ? P.h : 0), z: P.wpos.z, nx: m[4], ny: m[5], nz: m[6] }); } this.fx.hot.floor = F; /* the road that sparks bounce on */ skillBase.extraStep.call(this, dt); if (this.state !== 'race') return; for (const c of this.cars) if (!c.wreck) c.warm = 0;
+    const F = []; for (const P of this.players) if (!P.lift && !P.space && !P.heli) { const m = TRK.basis(P.s, P.d, this.M).elements; F.push({ x: P.wpos.x, y: P.wpos.y + (P.onr ? P.h : 0), z: P.wpos.z, nx: m[4], ny: m[5], nz: m[6] }); } this.fx.hot.floor = F; /* the road that sparks bounce on */ skillBase.extraStep.call(this, dt); if (this.state !== 'race') { for (const P of this.players) if (P.mis > 0) { P.mis = 0; P.misM.visible = false; } /* over the finish line: down you come */ return; } for (const c of this.cars) if (!c.wreck) c.warm = 0;
     this.each(P => {
-      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.onWall(P, dt); this.rod(P); if (P.v * 2.237 > (Save.mph || 0)) Save.mph = Math.floor(P.v * 2.237); this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); this.visitor(P); if (!(P.mis > 0)) return; if (!P.air && !P.lift?.wide) { P.mis = 0; P.misM.visible = false; return; }
+      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.onWall(P, dt); this.rod(P); if (P.v * 2.237 > (Save.mph || 0)) Save.mph = Math.floor(P.v * 2.237); this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); this.visitor(P); if (!(P.mis > 0)) return; if (!P.air && !P.lift?.sim) { P.mis = 0; P.misM.visible = false; return; }
       P.mis -= dt; const p = P.body.localToWorld(new THREE.Vector3(0, -.28, -2.7)); for (let i = 0; i < 2; i++) this.fx.p(1, p, { x: P.vel.x * .6, y: 0, z: P.vel.z * .6 }, .28, 1.5, .3, i ? [4, 1.8, .4] : [5, 3.4, 1.4], .9); if (Math.random() < .6) this.fx.smoke(p, { x: 0, y: 0, z: 0 }, .9, .55, .4, 1.4); if (P.mis <= 0) this.loose(P);
     }); this.gooseStep(dt);
   },
