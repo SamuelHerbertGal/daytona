@@ -98,8 +98,16 @@ Object.assign(Game, {
     }
     return clamp(t, -6, 6);
   },
+  lookDown(c, C, dt) { // the car stands right behind the tall end of a jump: the camera would be inside it. It moves up over the end and looks down at the car
+    let best = null, n = 0; if (!c.way && !c.lift && !c.ride && !c.roof && !c.space && !c.heli && !c.wall && !c.wreck && !c.onr && !this.peek()) for (const r of this.ramps || RAMPS) {
+      if (r.haul || r.roof || r.perch || r.look === 'carpark' || r.look === 'scaffold' /* you see through between their posts */) continue; const L = r.len + (r.flat || 0) + (r.back || 0), g = lapGap(c.s, r.s); if (g < L || g > L + 20) continue; const H = rampH(r, L, c.d); if (H < .5) continue;
+      const D = Math.hypot(C.x - c.wpos.x, C.z - c.wpos.z), up = H + 1.8 - (C.y - c.wpos.y), k = smooth(L + 7, L + 2, g - D) * smooth(r.w / 2 + 1.4, r.w / 2, Math.abs(c.d - r.d)) * smooth(0, 1, up); if (k > n) { n = k; best = { up, on: Math.max(0, L - .6 - (g - D)) }; }
+    }
+    c.camUp = dt > 0 ? damp(c.camUp || 0, n, 9, dt) : c.camUp || 0; if (best) c.camUpB = best; const w = c.camUp, B = c.camUpB; if (!B || w < .004) { c.camUp = 0; return; }
+    const h = TRK.head(c.s), x = Math.cos(h), z = -Math.sin(h), cam = this.camera; C.x += x * B.on * w; C.z += z * B.on * w; C.y += Math.max(0, B.up) * w; const q = (this.q9 = this.q9 || new THREE.Quaternion()).copy(cam.quaternion); cam.up.set(0, 1, 0); cam.lookAt(this.v[4].copy(c.wpos).add(this.v[3].set(x * 3, .8 + Math.max(0, c.h), z * 3))); this.qA = (this.qA || new THREE.Quaternion()).copy(cam.quaternion); cam.quaternion.slerpQuaternions(q, this.qA, w);
+  },
   view(dt) {
-    const P = this.P, C = this.camera.position, psi = P.psi, seen = P.swingPsi ?? psi; P.camTurn = Math.abs(P.camTurn || 0) < .002 || P.way || P.lift ? 0 : clamp(damp(P.camTurn, 0, 9, dt), -.4, .4); P.psi = seen + P.camTurn; const o = P.way || P, k = P.way ? 'x' : 'd', x = o[k], y = P.easeY || 0; o[k] = x + (P.ease || 0); P.h += y; try { wallBase.view.call(this, dt); } finally { P.psi = psi; o[k] = x; P.h -= y; } if (P.out || this.orbit || this.cam === 1 && !this.peek()) { P.camJ = 0; return; } const t = this.camOver(P, C); P.camJ = dt > 0 ? damp(P.camJ || 0, t, 11, dt) : P.camJ || 0; if (Math.abs(P.camJ) < .002) { P.camJ = 0; return; }
+    const P = this.P, C = this.camera.position, psi = P.psi, seen = P.swingPsi ?? psi; P.camTurn = Math.abs(P.camTurn || 0) < .002 || P.way || P.lift ? 0 : clamp(damp(P.camTurn, 0, 9, dt), -.4, .4); P.psi = seen + P.camTurn; const o = P.way || P, k = P.way ? 'x' : 'd', x = o[k], y = P.easeY || 0; o[k] = x + (P.ease || 0); P.h += y; try { wallBase.view.call(this, dt); } finally { P.psi = psi; o[k] = x; P.h -= y; } for (const c of this.cars) if (c.mark) c.mark.scale.setScalar(Math.max(.001, smooth(4, 9, this.v[3].copy(c.wpos).setY(c.wpos.y + 2).distanceTo(C)))); /* a marker right in front of the camera would hide everything */ if (P.out || this.orbit || this.cam === 1 && !this.peek()) { P.camJ = 0; return; } this.lookDown(P, C, dt); const t = this.camOver(P, C); P.camJ = dt > 0 ? damp(P.camJ || 0, t, 11, dt) : P.camJ || 0; if (Math.abs(P.camJ) < .002) { P.camJ = 0; return; }
     const h = TRK.head(P.s); C.x += Math.sin(h) * P.camJ; C.z += Math.cos(h) * P.camJ;
   },
 });
