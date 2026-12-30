@@ -63,7 +63,7 @@ const RAMPS = TRACK !== 'oval' ? TRK.ramps : [
   { s: 3640, d: -12.6, w: 5, len: 15, hgt: 2.3, bow: -.45, look: 'tyres', hoop: { x: 100, h: 9, r: 4 } },
 ];
 // Weather controls shared by the ground materials
-const ENV = { tint: { value: new THREE.Color(1, 1, 1) }, amt: { value: 0 }, wet: { value: 0 }, snow: { value: 0 } };
+const ENV = { tint: { value: new THREE.Color(1, 1, 1) }, amt: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, sky: { value: new THREE.Color(0, 0, 0) } }; // sky = the light of the sky that still reaches flat ground in the shade
 
 function fenced(a, b, q, min = 1) { // the parts of a wall from a to b that stay when the openings of the little detours are taken out
   let L = [[a, b]]; for (const o of TRK.openings || []) if (o.q === q) for (const m of TRK.long ? [0] : [-TRK.LEN, 0, TRK.LEN]) L = L.flatMap(([x, y]) => o.b + m <= x || o.a + m >= y ? [[x, y]] : [[x, o.a + m], [o.b + m, y]].filter(p => p[1] - p[0] > min)); return L;
@@ -157,9 +157,9 @@ function asphaltMaterial(kind) { // 0 = racing surface + apron, 1 = pit road and
 function grassMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.onBeforeCompile = s => {
-    s.uniforms.tN = { value: noiseTex() }; s.uniforms.uTint = ENV.tint; s.uniforms.uAmt = ENV.amt;
+    s.uniforms.tN = { value: noiseTex() }; s.uniforms.uTint = ENV.tint; s.uniforms.uAmt = ENV.amt; s.uniforms.uSky = ENV.sky;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D tN; uniform vec3 uTint; uniform float uAmt;').replace('#include <color_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D tN; uniform vec3 uTint,uSky; uniform float uAmt;').replace('#include <opaque_fragment>', 'outgoingLight=max(outgoingLight,diffuseColor.rgb*uSky);\n#include <opaque_fragment>').replace('#include <color_fragment>', `
       ${typeof dugOut === 'function' ? dugOut('vW') : ''}vec2 p=vW.xz; float a=texture2D(tN,p*.31).g,b=texture2D(tN,p*.021).r,c=texture2D(tN,p*.0031+.4).b;
       float st=mix(.5,smoothstep(-.12,.12,sin(p.x*.36+p.y*.08)),step(length((p-vec2(0.,-333.))/vec2(860.,345.)),1.));
       vec3 g=mix(vec3(.075,.135,.03),vec3(.15,.205,.055),a*.55+b*.45); g*=mix(.86,1.1,st); g=mix(g,vec3(.23,.215,.10),smoothstep(.56,.8,b*.5+c*.55)*.6); diffuseColor.rgb=mix(g*1.3,uTint*(.72+.4*a+.12*b),uAmt);`);
