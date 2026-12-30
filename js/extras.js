@@ -49,7 +49,7 @@ const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.MOD) *
 const WX = {
   rain: { v: [1.5, -30, 1], share: .12, blur: .026, size: .011, sway: 0, n: 2600, col: [.80, .85, .92, .42] },
   snow: { v: [.7, -5.5, .5], share: .035, blur: .008, size: .045, sway: .45, n: 2600, col: [1, 1, 1, .95] },
-  dust: { v: [0, -1.6, 0], share: .07, blur: .012, size: .04, sway: .5, n: 2300, col: [.90, .76, .56, .75] },
+  dust: { v: [0, -1.6, 0], share: .12, blur: .012, size: .04, sway: .5, n: 2300, col: [.90, .76, .56, .75] },
 };
 Object.assign(Game, {
   // ---- money ----
@@ -387,7 +387,7 @@ Object.assign(Game, {
   },
   weatherView(dt) {
     const T = this.T, C = this.camera.position; if (T === TIMES.fog) this.scene.fog.density = T.fd * (this.P.ride || this.P.roof ? .2 : 1); this.flash = Math.max(0, (this.flash || 0) - dt * 2.6); this.fin.uniforms.ex.value = T.expo * (1 + this.flash * 1.6); const W = WX[T.wx], P = this.P; if (!W || !this.wx.visible) return;
-    const u = this.wx.material.uniforms, slow = (this.rate || 1) * (this.totT > 0 ? .35 : 1), v = this.wxV.set(...W.v), O = P.wxO = P.wxO || new THREE.Vector3(), k = this.wxK = this.wxK || new THREE.Vector3(), R = P.wxR = P.wxR || new THREE.Vector3(); if (T.wind) { const h = TRK.head(P.s), a = 4 + 20 * (this.gust || 0); v.x += Math.cos(h) * a; v.z -= Math.sin(h) * a; } // the dust shows the wind: along the road, faster in a gust
+    const u = this.wx.material.uniforms, slow = (this.rate || 1) * (this.totT > 0 ? .35 : 1), v = this.wxV.set(...W.v), O = P.wxO = P.wxO || new THREE.Vector3(), k = this.wxK = this.wxK || new THREE.Vector3(), R = P.wxR = P.wxR || new THREE.Vector3(); if (T.wind) { const h = TRK.head(P.s), w = 4 + 20 * (this.gust || 0), a = P.v > w ? w * W.share : w - P.v * (1 - W.share); v.x += Math.cos(h) * a; v.z -= Math.sin(h) * a; } // the dust shows the wind along the road, but only next to your own speed: standing still it blows past you from behind, and as soon as you drive faster than the wind it comes towards you
     k.set(0, 0, 0); if (P.wxC) k.subVectors(C, P.wxC); else P.wxC = new THREE.Vector3(); P.wxC.copy(C); const jump = k.length() > 12; O.add(k); if (dt > 0 && !jump) { O.addScaledVector(v, dt * slow).addScaledVector(k, -W.share); R.copy(v).addScaledVector(k, -W.share / (dt * slow)); }
     O.x %= 44; O.y %= 26; O.z %= 44; u.off.value.copy(O); u.cam.value.copy(C); u.tail.value.copy(R).multiplyScalar(W.blur); u.t.value += dt * slow / this.views; u.asp.value = this.camera.aspect;
     const w = P.way?.W, dry = w ? w.roofAt && w.roofAt(P.way.u) < 20 : typeof GALLERY !== 'undefined' && GALLERY && P.s > GALLERY.a && P.s < GALLERY.b && P.h < GALLERY.h - 1; P.wxD = clamp((P.wxD || 0) + (dry ? 5 : -5) * dt, 0, 1); u.col.value.w = W.col[3] * (1 - P.wxD); // no rain under a roof
