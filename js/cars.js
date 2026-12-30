@@ -1,7 +1,7 @@
 // Car catalogue + 3D models. Every body is lofted from side and plan curves,
 // and windows, lights, grilles and shut lines are drawn on and projected from five sides.
 // Curves run from 0 (nose) to 1 (tail); heights and half-widths are metres.
-// REAL is the one switch between the two versions: true = real names, photos and credits (GitHub), false = the invented cars written here (itch, set by zip.sh).
+// REAL is the one switch between the two versions: true = real names and lettering (GitHub), false = the invented cars written here (itch, set by zip.sh). Everything else is the same; the pictures are taken twice (img/real and img).
 const REAL = true;
 const CARS = [
   { id: 'maxima', pic: 'minima', name: "Mishap Minima", price: 0, top: 84, acc: 1.0, grip: 1.0, hp: 100, blurb: 'Your trusty starter sedan.', paint: 0x0b0c10, colors: [0x0b0c10, 0x9aa3ad, 0x7a1418, 0x1d3d73] },
@@ -192,7 +192,7 @@ function carAtlas(id, S, C) {
       const GR = '#2a2d31', HB = 'rgba(0,0,0,.45)';
       door(.37, .565, .06); door(.57, .74, .06); for (const t of [.54, .72]) { sides(poly([[Z(t) - .12, 1.045], [Z(t) + .1, 1.045], [Z(t) + .1, 1.1], [Z(t) - .12, 1.1]], .02), 'rgba(0,0,0,.3)', { r: .4 }); handle(t, 1.075, '#0a0a0a'); }
       sides(line([[Z(.335), 1.16], [Z(1), 1.16]], .007), 'rgba(0,0,0,.28)', { r: .4 });
-      sides(text('MANGLER', Z(.225), 1.105, .1, '800', 1.55), '#1c2b45', bk); if (REAL) sides(text('jeep', Z(.3475), .9, .085, '800', 1.2), '#101214', bk); sides(poly([[Z(.31), .98], [Z(.33), 1.06], [Z(.345), 1.05], [Z(.325), .97]], .008), '#08090a', bk);
+      sides(text('MANGLER', Z(.225), 1.105, .1, '800', 1.55), '#1c2b45', bk); sides(text('Heap', Z(.3475), .9, .085, '800', REAL ? 1.2 : 1), '#101214', bk); sides(poly([[Z(.31), .98], [Z(.33), 1.06], [Z(.345), 1.05], [Z(.325), .97]], .008), '#08090a', bk);
       paint('T', poly([[Z(.12), -.34], [Z(.33), -.47], [Z(.33), .47], [Z(.12), .34]], .05), '#1f4a9a', bk); paint('T', poly([[Z(.13), -.315], [Z(.33), -.445], [Z(.33), .445], [Z(.13), .315]], .05), '#0c0d0f', bk); for (const s of [1, -1]) paint('T', poly([[Z(.22), .5 * s], [Z(.29), .53 * s], [Z(.29), .6 * s], [Z(.23), .56 * s]], .02), '#000', bk);
       // the face: seven slots between two round lamps, on one painted panel
       paint('F', line([[-.6, 1.135], [.6, 1.135]], .009), SEAM, bk);
@@ -245,7 +245,7 @@ function carAtlas(id, S, C) {
       paint('F', ell(0, .505, .034, .026), CH, ch); paint('F', ell(0, .505, .027, .02), '#10131a', { r: .2 });
       // glossy black blade along the sill that climbs to the scoop before the back wheel
       sides(poly([[Z(.3), .1], [Z(.71), .1], [Z(.705), .5], [Z(.69), .53], [Z(.655), .4], [Z(.6), .37], [Z(.47), .33], [Z(.42), .23], [Z(.3), .2]], .015), '#060709', { r: .14 }); sides(line([[Z(.42), .19], [Z(.68), .21]], .012), '#2a2e34', { r: .25 }); sides(poly([[Z(.655), .84], [Z(.71), .82], [Z(.722), .94], [Z(.69), .955]], .02), '#040404', bk);
-      if (REAL) sides(text('maserati', Z(.332), .665, .055, '700', 1.3), CH, ch); for (const v of ['R', 'L']) fork(v, Z(.765), .985, .075);
+      sides(text('Speciale', Z(.332), .665, .055, '700', 1.3), CH, ch); for (const v of ['R', 'L']) fork(v, Z(.765), .985, .075);
       for (const s of [1, -1]) { paint('B', poly([[s * .32, .725], [s * .88, .705], [s * .885, .77], [s * .4, .78]], .02), '#160304', { r: .12 }); paint('B', line([[s * .36, .75], [s * .7, .756], [s * .86, .74]], .02), RD, { r: .25, e: 1.1 }); } sides(poly([[Z(.95), .725], [Z(1.01), .715], [Z(1.01), .77], [Z(.95), .765]], .01), '#8a0a06', { r: .15, e: .4 });
       paint('B', text('Mozzarati', 0, .745, .085, '600 italic', 1.1), CH, ch); paint('B', poly([[-.46, .47], [.46, .47], [.4, .66], [-.4, .66]], .05), '#060708', bk); mesh('B', [[-.42, .49], [.42, .49], [.37, .64], [-.37, .64]], .04, .014, '#020203', '#2a2d32'); for (const s of [1, -1]) { paint('B', ell(s * .13, .56, .07), CH, ch); paint('B', ell(s * .13, .56, .055), '#020202', bk); }
       paint('B', poly([[-.95, .06], [.95, .06], [.88, .4], [.76, .5], [.62, .36], [-.62, .36], [-.76, .5], [-.88, .4]], .03), BK, bk); plate(.405); for (let i = -4; i <= 4; i++) paint('B', line([[i * .17, .08], [i * .17, .3]], .018), '#000', bk);

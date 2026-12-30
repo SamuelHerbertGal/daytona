@@ -1,4 +1,4 @@
-// The real cars, for the version on GitHub (see REAL in cars.js). The itch version is built without this file, credits.js and the photos.
+// The real cars, for the version on GitHub (see REAL in cars.js). The itch version is built without this file and without img/real.
 const REALCARS = {
   maxima: { name: 'Nissan Maxima', blurb: 'Your trusty starter sedan.' },
   jeep: { name: 'Jeep Wrangler Rubicon', blurb: 'Tall, tough and hard to wreck.' },
@@ -10,4 +10,4 @@ const REALCARS = {
   bugatti: { name: 'Bugatti Chiron', blurb: '1,500 hp. The final boss of cars.' },
 };
 // The letters on the bodywork
-const BADGES = { MISHAP: 'NISSAN', MINIMA: 'MAXIMA', MANGLER: 'RUBICON', GOAT: 'RAM', 'T-WREX': 'TRX', 'GT-ISH': 'GT3 RS', PORCH: 'PORSCHE', Mozzarati: 'Maserati', 702: '720S', McLouden: 'McLaren', XL: 'SVJ', Lambchoppini: 'Lamborghini', BUGATONI: 'BUGATTI', jeep: 'Jeep', maserati: 'MC20' };
+const BADGES = { MISHAP: 'NISSAN', MINIMA: 'MAXIMA', MANGLER: 'RUBICON', GOAT: 'RAM', 'T-WREX': 'TRX', 'GT-ISH': 'GT3 RS', PORCH: 'PORSCHE', Mozzarati: 'Maserati', 702: '720S', McLouden: 'McLaren', XL: 'SVJ', Lambchoppini: 'Lamborghini', BUGATONI: 'BUGATTI', Heap: 'Jeep', Speciale: 'MC20' };

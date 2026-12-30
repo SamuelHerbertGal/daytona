@@ -32,7 +32,7 @@
 <div id="pause" class="sheet" hidden><div><h1>Paused</h1><p>Save and quit keeps this race exactly where it is, so you can finish it later.</p><div id="pkeys"></div><div class="btns"><button class="go" data-do="resume">Keep racing</button><button data-do="saveq">Save and quit</button><button data-do="quit">Quit without saving</button></div></div></div>
 <div id="sure" class="sheet" hidden><div><button class="x" data-do="noreset" aria-label="Cancel">✕</button><h1>Start over?</h1><p>This erases everything: money, cars, weapons, upgrades, legends, secrets, open roads, records, settings and any saved race. It cannot be undone.</p><div class="btns"><button class="go" data-do="noreset">Keep my garage</button><button class="risky" data-do="wipe">Erase it</button></div></div></div>
 <div id="toast" role="status"></div>
-<script src="js/util.js?v=84"></script><script src="js/credits.js?v=84"></script><script src="js/real.js?v=84"></script><script src="js/cars.js?v=84"></script>
+<script src="js/util.js?v=84"></script><script src="js/real.js?v=84"></script><script src="js/cars.js?v=84"></script>
 <script>addEventListener('error', e => { if (!window.booted) document.getElementById('lmsg').textContent = 'Could not start: ' + (e.message || 'the 3D library did not load. Check your internet connection.'); }, true);</script>
 <script type="module">
 import * as THREE from 'three';
