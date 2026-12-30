@@ -33,6 +33,7 @@ class Way {
   join() { // where it touches the road: there the fence is open and you can drive on and off
     const hw = TRK.W / 2, E = this.E = [], n = this.n; for (let i = 0; i <= n; i++) { const d = this.D[i], w = this.wide(i); E[i] = 0; if (d == null || Math.abs(this.Y[i] - TRK.pos(this.S[i], clamp(d, -hw - 1, hw + 1)).y) > .8) continue; const q = Math.sign(d); if (Math.abs(d) - w < (this.rim ? this.rim(this.S[i]) : hw) + .5) E[i] = q; }
     let i = 0; while (i <= n && E[i]) i++; this.in = this.enter === false ? 0 : i; i = n; while (i >= 0 && E[i]) i--; this.out = this.end === 'road' ? i + 1 : n + 1; if (this.enter !== false && this.in) this.gate(0, this.in - 1, 1); if (this.end === 'road' && this.out <= n) this.gate(this.out, n);
+    this.doors = this.door ? [this.door] : []; if (this.side) for (let a = this.in; a < this.out; a++) if (E[a]) { let b = a; while (b + 1 < this.out && E[b + 1]) b++; const g = { q: E[a], a: this.S[a], b: this.S[b], mid: 1 }; TRK.openings.push(g); this.doors.push(g); a = b; } // a side path also touches the road half way: see js/sides.js
   }
   gate(a, b, go) {
     const hw = TRK.W / 2, q = this.E[a] || this.E[b]; let i = a, j = b; while (i < b && Math.abs(this.D[i]) + this.wide(i) < hw - .4) i++; while (j > a && Math.abs(this.D[j]) + this.wide(j) < hw - .4) j--; const g = { q, a: this.S[i], b: this.S[j] }; if (this.rim && go) { let r = a; while (r < b && Math.abs(this.D[r]) + this.wide(r) < this.rim(this.S[r]) + .3) r++; g.a = this.S[r]; g.lane = 1; g.from = this.S[i]; } TRK.openings.push(g); if (!go) return; this.door = g;
@@ -43,8 +44,8 @@ class Way {
   wide(u) { return typeof this.w === 'function' ? this.w(u, this.n) : this.w; }
   head(u) { return this.get(this.H, u); }
   pos(u, x, up = 0, o = new THREE.Vector3()) { this.flat(u, x, up, o); if (this.hug && u < this.hug) { const q = nearRoad(o, this.get(this.S, u), 3), hw = TRK.W / 2; o.y = lerp((TRK.real || TRK).pos(q.s, slopeD(q.s, q.d), 0, this.hv = this.hv || new THREE.Vector3()).y, o.y - up, smooth(hw - .5, hw + 2, Math.abs(q.d)) * smooth(this.hug * .3, this.hug * .8, u)) + up; } return o; } // hug = up to where it lies on a banked road, and follows its slope
-  flat(u, x, up, o) { const h = this.head(u), e = u < 0 ? u : u > this.n ? u - this.n : 0; return o.set(this.get(this.X, u) + Math.sin(h) * x + Math.cos(h) * e, this.get(this.Y, u) + this.get(this.G, u) * e + x * this.lean(u) + up, this.get(this.Z, u) + Math.cos(h) * x - Math.sin(h) * e); }
-  basis(u, x, m = new THREE.Matrix4()) { const h = this.head(u), p = Math.atan(this.get(this.G, u)), t = this.hug && u < this.hug ? (this.pos(u, x + .8, 0, this.b1 = this.b1 || new THREE.Vector3()).y - this.pos(u, x - .8, 0, this.b2 = this.b2 || new THREE.Vector3()).y) / 1.6 : this.lean(u), r = new THREE.Vector3(Math.sin(h), t, Math.cos(h)).normalize(), f = new THREE.Vector3(Math.cos(h) * Math.cos(p), Math.sin(p), -Math.sin(h) * Math.cos(p)); return m.makeBasis(r, new THREE.Vector3().crossVectors(r, f), f.negate()); }
+  flat(u, x, up, o) { const h = this.head(u), e = u < 0 ? u : u > this.n ? u - this.n : 0; return o.set(this.get(this.X, u) + Math.sin(h) * x + Math.cos(h) * e, this.get(this.Y, u) + this.get(this.G, u) * e + x * this.lean(u) + up + (this.bump ? this.bump(u, x) : 0), this.get(this.Z, u) + Math.cos(h) * x - Math.sin(h) * e); }
+  basis(u, x, m = new THREE.Matrix4()) { const A = this.att, h = this.head(u), p = A ? A.pitch : Math.atan(this.get(this.G, u)), t = A ? A.roll : this.hug && u < this.hug ? (this.pos(u, x + .8, 0, this.b1 = this.b1 || new THREE.Vector3()).y - this.pos(u, x - .8, 0, this.b2 = this.b2 || new THREE.Vector3()).y) / 1.6 : this.lean(u), r = new THREE.Vector3(Math.sin(h), t, Math.cos(h)).normalize(), f = new THREE.Vector3(Math.cos(h) * Math.cos(p), Math.sin(p), -Math.sin(h) * Math.cos(p)); return m.makeBasis(r, new THREE.Vector3().crossVectors(r, f), f.negate()); }
   find(x, z, u0) { // how far along, and how far to the side
     let u = u0; if (u == null) { let m = 1e12; for (let i = 0; i <= this.n; i += 4) { const e = (x - this.X[i]) ** 2 + (z - this.Z[i]) ** 2; if (e < m) { m = e; u = i; } } } let d = 0; for (let i = 0; i < 4; i++) { const h = this.head(u), a = x - this.get(this.X, u), b = z - this.get(this.Z, u), v = clamp(u, 0, this.n), e = u - v, f = a * Math.cos(h) - b * Math.sin(h) - e; d = a * Math.sin(h) + b * Math.cos(h); u += clamp(f, -20, 20); } return { u, x: d };
   }
@@ -58,7 +59,7 @@ const swapTrack = (W, fn) => { const T = TRK, k = [T.k, T.slope, T.bank, T.pos, 
 
 Object.assign(Game, {
   // ---- driving along a way: the same code, with the way in place of the road ----
-  along(c, fn) { const w = c.way, s = c.s, d = c.d, h = c.h; c.s = w.u; c.d = w.x; c.h = 0; try { return swapTrack(w.W, fn); } finally { w.u = c.s; w.x = c.d; c.s = s; c.d = d; c.h = h; } },
+  along(c, fn) { const w = c.way, s = c.s, d = c.d, h = c.h; c.s = w.u; c.d = w.x; c.h = w.up || 0; w.W.att = w.pitch != null ? w : null; try { return swapTrack(w.W, fn); } finally { w.W.att = null; w.u = c.s; w.x = c.d; c.s = s; c.d = d; c.h = h; } },
   drive(c, dt, inp) { if (!c.way) return wayBase.drive.call(this, c, dt, inp); c.exit = null; this.along(c, () => wayBase.drive.call(this, c, dt, inp)); },
   onRoad(s, d) { return this.onWay ? true : wayBase.onRoad.call(this, s, d); },
   roadAim(c) { return this.onWay ? clamp(-c.d * .004, -.03, .03) : wayBase.roadAim.call(this, c); },
@@ -70,14 +71,14 @@ Object.assign(Game, {
   groundY(s, d) { return this.onWay ? 0 : wayBase.groundY.call(this, s, d); },
   pit(c, dt) { if (!c.way) wayBase.pit.call(this, c, dt); },
   hitBars(c, dt) { if (!c.way) wayBase.hitBars.call(this, c, dt); },
-  bounds(c) { if (c.way) return; if (c.me && !c.air && !(c.inv > 0) && Math.abs(c.steer) > .3 && WAYS.some(W => W.door && W.door.q === Math.sign(c.steer) && c.d * W.door.q > 0 && lapGap(c.s, W.door.a) > -30 && lapGap(c.s, W.door.b) < 14)) { c.inv = .01; wayBase.bounds.call(this, c); if (c.inv === .01) c.inv = 0; return; } /* turning off a moment too early or too late only brushes the fence */ if (c.me && c.air && !c.wreck && (this.aside(c) || this.nearWay(c))) return; return wayBase.bounds.call(this, c); },
+  bounds(c) { if (c.way) return; if (c.me && !c.air && !(c.inv > 0) && Math.abs(c.steer) > .3 && WAYS.some(W => W.doors.some(g => g.q === Math.sign(c.steer) && c.d * g.q > 0 && lapGap(c.s, g.a) > -30 && lapGap(c.s, g.b) < 14))) { c.inv = .01; wayBase.bounds.call(this, c); if (c.inv === .01) c.inv = 0; return; } /* turning off a moment too early or too late only brushes the fence */ if (c.me && c.air && !c.wreck && (this.aside(c) || this.nearWay(c))) return; return wayBase.bounds.call(this, c); },
   terrain(c, dt) {
     if (c.wreck) return; /* a wreck looks after itself: see wreckRoll */ if (c.way) return c.air ? this.offWay(c) : this.wayStep(c, dt); if (!c.me || !WAYS.length || c.wreck) return wayBase.terrain.call(this, c, dt); if (!c.air && !c.onr && !c.exitWay && this.turnIn(c)) return; if ((c.air && this.flyIn(c)) || this.offEdge(c)) return; if (!c.air && c.h < 1) this.guard(c, dt); const y0 = c.air ? c.h : 0; wayBase.terrain.call(this, c, dt); if (y0 && !c.lift && !c.wreck) this.touchWay(c, y0);
   },
   guard(c, dt) { // open ground beside a cutting: its wall is something you can lean on
     for (const W of WAYS) { if (!W.guard || Math.abs(c.d) < W.rim(c.s) || Math.hypot(c.wpos.x - W.mid.x, c.wpos.z - W.mid.z) > W.mid.r + 12) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z), e = W.wide(f.u) + .9 + c.wid / 2; if (f.u < W.in || f.u > W.r0 + 1 || Math.abs(f.x) > e) continue; const q = Math.sign(f.x) || 1, h = turnBy(TRK.head(c.s) - c.psi - W.head(f.u)); const by = q * Math.min(e - Math.abs(f.x), 30 * dt); c.d += by; if (Math.abs(by) > .15) this.slideOver(c, -by); if (-h * q < 0) c.psi = damp(c.psi, turnBy(TRK.head(c.s) - W.head(f.u)), 10, dt); if (c.v > 12 && Math.random() < .4) { this.fx.sparks(c.wpos.clone().setY(c.wpos.y + .5), c.vel, 3, 5); if (Math.random() < .25) Snd.play('scrape'); } }
   },
-  doorBy(s, q) { return WAYS.some(W => W.door && W.door.q === q && lapGap(s, W.door.a) > -12 && lapGap(W.door.b, s) > 0); }, // no wall here to brush along
+  doorBy(s, q) { return WAYS.some(W => W.doors.some(g => g.q === q && lapGap(s, g.a) > -12 && lapGap(g.b, s) > 0)); }, // no wall here to brush along
   offEdge(c) { // over an open edge with something in reach below, steering for it: you fall there and not to your death
     if (!c.me || c.lift || c.wreck || c.space || c.heli || c.homing || c.ride || c.haul || c.out || c.wing > 0 || this.auto || c.v < 70) return false; const s = TRK.wrap(c.s); for (const W of WAYS) { const e = W.brink; if (!e || s < e.a || s > e.b || c.steer * e.q < .3 || c.d * e.q < TRK.W / 2 + .2 || Math.abs(c.h) > 6) continue; this.leapTo(c, { W, u: e.u, x: 0 }); Snd.noise(300, 1500, 1.2, .4, 'bandpass'); return true; } return false;
   },
@@ -90,7 +91,7 @@ Object.assign(Game, {
   },
   wants(c, W) { return c.steer * W.door.q > .3 && (c.laneOk || c.outT > .12); }, // beside a pit lane you have to mean it: steer for it, or keep holding where the two part
   turnIn(c) { // off the road and on to a way: you drive there, nobody pulls you in
-    if (c.wall || c.homing || c.haul || c.v < 1 || this.auto || c.out) return; const hw = TRK.W / 2, s = TRK.wrap(c.s); for (const W of WAYS) { const g = W.door; if (!g || lapGap(s, g.a) < 0 || lapGap(g.b, s) < 0 || c.d * g.q < (W.rim ? W.rim(s) - (W.apart ? c.laneOk ? 4.8 : 3 : 1.6) : hw - 1.5) || !(W.apart ? this.wants(c, W) : c.steer * g.q > .15 || c.psi * g.q > .04 && !(c.steer * g.q < -.2) /* or it would be sent straight back */)) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z); if (Math.abs(f.x) > W.wide(f.u) + (W.apart ? 2 : .4) || f.u > W.in) continue; const F = this.fork(c); if (F && F.t.W === W && F.side < 0 && F.k > .02) continue; /* too late: it passes the point of the fork on the side of the road */ this.onTo(c, W, f.u, f.x); return true; }
+    if (c.wall || c.homing || c.haul || c.v < 1 || this.auto || c.out) return; const hw = TRK.W / 2, s = TRK.wrap(c.s); for (const W of WAYS) for (const g of W.doors) { if (lapGap(s, g.a) < 0 || lapGap(g.b, s) < 0 || c.d * g.q < (W.rim ? W.rim(s) - (W.apart ? c.laneOk ? 4.8 : 3 : 1.6) : hw - 1.5) || !(W.apart ? this.wants(c, W) : c.steer * g.q > .15 || c.psi * g.q > .04 && !(c.steer * g.q < -.2) /* or it would be sent straight back */)) continue; const p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), f = W.find(p.x, p.z); if (Math.abs(f.x) > W.wide(f.u) + (W.apart ? 2 : .4) || (g.mid ? !W.E[clamp(Math.round(f.u), 0, W.n)] : f.u > W.in)) continue; const F = this.fork(c); if (F && F.t.W === W && F.side < 0 && F.k > .02) continue; /* too late: it passes the point of the fork on the side of the road */ this.onTo(c, W, f.u, f.x); return true; }
   },
   atFork(c, w, dt) { // it slides past the point of the fork, on the side it is heading for: see js/walls.js. True = back on the road
     const m = w.W.meet ??= TIPS.find(t => t.W === w.W && !t.go) || 0; w.led = 0; if (m) { // where the two have met, the fence begins again further on: by then it is led on to the road
@@ -112,7 +113,7 @@ Object.assign(Game, {
     const a = from ?? TRK.head(c.s) - c.psi, p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), base = TRK.long ? 0 : Math.round((c.s - W.get(W.S, u)) / TRK.LEN) * TRK.LEN; if (this.cd != null && this.P === c) this.cd += x - c.d; c.way = { W, u, x, base, off: c.h, t: 0, over: 0 }; if (!c.air && !c.lift) this.slideOver(c, 0); c.psi = clamp(turnBy(W.head(u) - a), -.6, .6); c.air = 0; c.vh = 0; c.exit = null; c.onr = null; c.breeze = 0; c.over = 0; c.updraft = 0; c.wall = null; this.follow(c);
     if (!c.wayOnce) c.wayOnce = new Set(); if (W.start) W.start(c, this);
   },
-  follow(c) { const w = c.way, W = w.W, p = W.pos(w.u, w.x, 0, this.wv2 = this.wv2 || new THREE.Vector3()), s = w.base + W.get(W.S, w.u), h = TRK.head(s), o = TRK.pos(s, 0, 0, this.wv3 = this.wv3 || new THREE.Vector3()); c.s = s; c.d = slopeD(s, (p.x - o.x) * Math.sin(h) + (p.z - o.z) * Math.cos(h)); c.h = p.y - TRK.pos(s, c.d, 0, o).y; },
+  follow(c) { const w = c.way, W = w.W, p = W.pos(w.u, w.x, 0, this.wv2 = this.wv2 || new THREE.Vector3()), s = w.base + W.get(W.S, w.u), h = TRK.head(s), o = TRK.pos(s, 0, 0, this.wv3 = this.wv3 || new THREE.Vector3()); c.s = s; c.d = slopeD(s, (p.x - o.x) * Math.sin(h) + (p.z - o.z) * Math.cos(h)); c.h = p.y + (w.up || 0) - TRK.pos(s, c.d, 0, o).y; },
   wayStep(c, dt) {
     const w = c.way, W = w.W, hw = TRK.W / 2, lim = hw - c.wid / 2 + .42; w.t += dt; c.onr = null; c.vh = 0; c.glide = 0; if (w.u < 0 && c.v < 0) { w.u = 0; c.v = 0; }
     for (const q of [1, -1]) { // the two sides
@@ -191,7 +192,7 @@ Object.assign(Game, {
   // ---- drawing ----
   place(c, dt) {
     const w = c.way; if (!w) return wayBase.place.call(this, c, dt);
-    c.wpos.y += w.off; this.along(c, () => wayBase.place.call(this, c, dt)); w.off = c.h; c.wpos.y -= w.off; // everybody else measures from the road
+    c.wpos.y += w.off; this.along(c, () => wayBase.place.call(this, c, dt)); w.off = c.h - (w.up || 0); c.wpos.y -= w.off; // everybody else measures from the road
   },
   view(dt) {
     const P = this.P, w = P.way; if (w && !P.out) { const y = P.wpos.y; P.wpos.y += w.off; this.along(P, () => wayBase.view.call(this, dt)); P.wpos.y = y; if (w.W.ceil && this.cam !== 1) { const C = this.camera.position, f = w.W.find(C.x, C.z, w.u), m = w.W.get(w.W.Y, clamp(f.u, 0, w.W.n)) + (w.W.roofAt ? w.W.roofAt(f.u) : w.W.ceil) - .45; if (C.y > m) C.y = m; } return; }
