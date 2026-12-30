@@ -5,7 +5,12 @@
 // You can come down on any roof and drive on it, and beside the road you drive back yourself. Hands off, the car heads for the road.
 // Every big jump starts on a line along the road, worked out at take-off: hands off, you come down on the road. A tap moves you over within
 // the road. Hold left or right and you leave that line: from there on you fly where you point the car.
-const HILL = TRACK === 'pass', SOAR = { city: { T: 4.2, far: 330, H: 22, past: 440 }, dirt: { T: 3.7, far: 235, H: 21, past: 1990 }, highway: { T: 3.9, far: 400, H: 20, past: 0 } }[TRACK], FREE = HILL || !!SOAR, flyBase = {}; for (const k of ['leap', 'cutting', 'eagle', 'liftStep', 'view']) flyBase[k] = Game[k];
+const HILL = TRACK === 'pass', SOAR = { city: { T: 4.2, far: 330, H: 22, past: 440 }, dirt: { T: 3.7, far: 235, H: 21, past: 1990 }, highway: { T: 3.9, far: 400, H: 20, past: 0 }, eight: { T: 3.5, far: 300, H: 15, past: 0 }, oval: { T: 3.5, far: 300, H: 15, past: 0 } }[TRACK], FREE = HILL || !!SOAR, AWAY = !ROAD ? 650 : 400 /* further from the road than this, and you are put back */, flyBase = {}; for (const k of ['leap', 'cutting', 'eagle', 'liftStep', 'view', 'terrain', 'loose']) flyBase[k] = Game[k];
+TRK.slope0 = s => TRK.slope ? TRK.slope(s) : 0; // the ovals have no hills
+if (!ROAD) { // flat ground, and beside the bends the bank that the road lies on. In the speedway also the grass bank round the infield
+  const P = []; for (let s = 0; s < TRK.LEN; s += 12) { const p = TRK.pos(s, 0, 0, new THREE.Vector3()); P.push([p.x, p.z, s]); } const V = new THREE.Vector3(), at = { x: 0, z: 0 };
+  TRK.ground = (x, z) => { let b = P[0], m = 1e9; for (const p of P) { const q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < m) { m = q; b = p; } } if (m > (TRACK === 'oval' ? 32400 : 3600)) return TRACK === 'oval' ? -.6 : -.12; at.x = x; at.z = z; const q = nearRoad(at, b[2], 3); const d = slopeD(q.s, q.d); return TRACK === 'oval' ? TRK.pos(q.s, d, 0, V).y + Game.groundY(q.s, d) : Math.max(-.12, TRK.pos(q.s, d, 0, V).y); };
+}
 
 Object.assign(Game, {
   leap(c, r) {
@@ -13,15 +18,40 @@ Object.assign(Game, {
     this.release(c, { r, v, g, vy: clamp(95 / v * g - fall, 2, 13) }); /* a fast car flies flatter: with your hands off you are down again before the bend */ this.shake = .5; Snd.play('nitro'); Snd.noise(300, 1500, 1.6, .6, 'bandpass');
   },
   cutting(c, dt) { // from an ordinary hop: steering out over the drop starts the same kind of flight
-    if (c.airT >= .1) c.hands = 1; /* being in line with a later road is not enough, on any track */ if (!HILL) return flyBase.cutting.call(this, c, dt); if (!flyBase.cutting.call(this, c, dt)) return false; const L = c.lift; if (!L?.cut) return true;
-    const p = L.p, T = p.D / 1.055 * 1.16 / L.v, y0 = p.at(0).y, y1 = p.at(1).y - y0, up = (4 * (p.at(.5).y - y0) - y1) / T, g = 2 * (up * T - y1) / T / T; this.release(c, { v: L.v, g, vy: up, at: p.at(0), tr: L.tr }); return true;
+    if (c.airT >= .1) c.hands = 1; /* being in line with a later road is not enough, on any track */ if (c.flock) return flyBase.cutting.call(this, c, dt); /* geese do know the way */ if (c.mis > 0 || c.wing > 0) return false; if (!flyBase.cutting.call(this, c, dt)) return false; const L = c.lift; if (!L?.cut) return true;
+    const p = L.p, T = p.D / 1.055 * 1.16 / L.v, y0 = p.at(0).y, y1 = p.at(1).y - y0, up = (4 * (p.at(.5).y - y0) - y1) / T, g = 2 * (up * T - y1) / T / T; this.release(c, { v: L.v, g, vy: up, at: p.at(0), tr: L.tr }); if (SOAR) c.lift.wide = 1; return true;
   },
+  // ---- out over the side: on a missile, on wings, with the rocket engine or just high enough, on every track. Above the road you move over within it.
+  // Keep the key held past the edge and you fly where you point the car. Let go, and it comes round to the road again ----
+  terrain(c, dt) { if (c.me && c.air && this.flyWide(c, dt)) return; return flyBase.terrain.call(this, c, dt); },
+  flyWide(c, dt) {
+    const q = !c.airS && Math.abs(c.airIn || 0) > .45 ? Math.sign(c.airIn) : 0; c.wideT = q && q === c.wideQ ? (c.wideT || 0) + dt : 0; c.wideQ = q; if (c.wideT < .27 || !FREE || this.auto || this.state !== 'race' || c.v < 20) return false;
+    if (c.lift || c.way || c.wreck || c.out || c.homing || c.skims || c.meteor || c.grab || c.reel > 0 || c.beam || c.tent || c.updraft || c.flock || c.dive || c.space || c.heli || c.ride || c.aimW || c.wall || this.catchAt || c.aimB || c.from?.lake || c.from?.tw && TRACK === 'oval' || c.hopI >= 0 || TRK.long && c.s > TRK.LEN - 400) return false;
+    const lim = TRK.W / 2 - c.wid / 2 + .42, [a, b] = ROAD ? this.limits(c, lim) : [TRACK === 'oval' && !(c.mis > 0 || c.wing > 0) ? BANK.lim(c.s) : -lim, lim]; if (q > 0 ? c.d < b : c.d > a) return false; const carried = c.mis > 0 || c.wing > 0, g = this.gravity(c), high = c.h - this.wallTop(c, q); if (high < .3) return false;
+    if (!carried && (c.vh + Math.sqrt(Math.max(0, c.vh * c.vh + 2 * g * high))) / g < .8) return false; /* nearly down: the hop ends on the road */ const p = this.padBeside(c); if (p && !carried && c.h + Math.max(0, c.vh) ** 2 / 2 / g > p.hgt + .3) return false; // a roof you are about to reach
+    const mis = c.mis, wing = c.wing, psi = c.psi, side = c.steer * (mis > 0 ? 13 : wing > 0 ? 12 : 5), v = Math.hypot(c.v, side); c.psi += Math.atan2(side, c.v); const at = TRK.pos(c.s, c.d + (c.sk || 0), 0, new THREE.Vector3()); at.y += c.h + this.groundY(c.s, c.d); /* straight up, as the car is drawn */ this.release(c, { v, at, g: carried ? GRAV : g, vy: c.vh + TRK.slope0(c.s) * c.v, tr: c.tr }); c.psi = psi; const L = c.lift; L.wide = 1; L.lit = carried; c.mis = mis; c.wing = wing; c.d = 0; /* no longer beside the wall */ return true;
+  },
+  heldUp(c, L, dt, inp) { // what holds it up: the missile, the wings, or nothing
+    if (c.mis > 0) { L.v = damp(L.v, inp?.nitro ? 155 : 122, 1.6, dt); L.vy = damp(L.vy, 1.2, 3, dt); L.v0 = Math.max(L.v0, L.v); return; }
+    if (c.wing > 0) { c.dive = inp?.hold ? 1 : 0; if (c.dive) { c.dived = 1; L.vy -= 95 * dt; } else { L.vy = Math.max(L.vy - 4.5 * dt, -2.5); L.v = Math.max(L.v, Math.min(92, L.v + 14 * dt)); } return; }
+    if (c.rkt > 0 && L.v < 206) { L.v = Math.min(206, L.v + 24 * dt); L.v0 = Math.max(L.v0, L.v); } L.vy -= L.g * dt;
+  },
+  roundHome(c, L, dt) { // hands off: it comes round to the road beside it, and over the road it is an ordinary flight again
+    const q = this.flyUnder(L, L.at.x, L.at.z); if (!q || q.far > AWAY) return false; const lim = TRK.W / 2 - c.wid / 2, h = TRK.head(q.s), rel = turnBy(h - L.a), up = L.at.y - q.y, V = this.flyV2 = this.flyV2 || new THREE.Vector3(), idle = L.idle > .12;
+    if (up > .3 && up < 60 && Math.abs(q.d) < lim && Math.abs(rel) < .3 && (idle || c.steer * q.d < 0) && L.t > .3) { this.backOver(c, L, q, rel); return true; }
+    if (!idle && L.lit) { const e = clamp(turnBy(Math.atan2(-Math.cos(h) * -q.d, -Math.sin(h) * q.d) - L.a), -1, 1) * 1.7 * dt * smooth(HILL ? 90 : 140, HILL ? 230 : 330, q.far); L.a += e; L.a0 += e; } // never far from the track, like the helicopter: the nose drifts back towards it
+    if (!idle || HILL && (Math.abs(up) > 45 || q.far > 160)) return false; TRK.pos(q.s + clamp(L.v * .9, 30, 110) + Math.abs(q.d) * .5, clamp(q.d, -lim + 2, lim - 2), 0, V); const e = turnBy(Math.atan2(-(V.z - L.at.z), V.x - L.at.x) - L.a); L.turn = damp(L.turn || 0, clamp(e * 2.5, -.95, .95), 6, dt); L.a += L.turn * dt; L.a0 = L.a; return false;
+  },
+  backOver(c, L, q, rel) {
+    const gain = q.s - L.s0 - L.run, d = slopeD(q.s, q.d); c.lift = null; c.s = q.s; c.d = d; c.h = Math.max(.3, L.at.y - TRK.pos(q.s, d, 0, this.flyV1).y - this.groundY(q.s, d)); c.v = L.v; c.vh = L.vy - TRK.slope0(q.s) * L.v; c.psi = rel; c.tr = L.tr; c.air = 1; c.airT = Math.max(c.airT || 0, .6); c.from = null; c.onr = null; c.noCut = 1; c.hands = 1; c.breeze = c.over = 0; c.wideT = 0; if (this.P === c) this.cd = null; /* the camera starts from where the car is */ if (gain > 150) this.award('stunt', 'Cut the corner', Math.min(2000, Math.round(gain * 5 / 50) * 50));
+  },
+  loose(c, hit) { flyBase.loose.call(this, c, hit); if (c.lift?.wide && !hit) { c.lift.vy = Math.max(c.lift.vy, 5); c.vh = 0; } },
   eagle(c) { if (HILL && !(Math.abs(c.steer) > .5 && !c.airS)) return; return flyBase.eagle.call(this, c); }, // off the mountain only if you steer for it
   eagleAim(c, s) { // only road that lies where the car points, on the side you steer to
     if (!HILL) return true; const p = TRK.pos(s, 0, 0, this.flyV2 = this.flyV2 || new THREE.Vector3()), off = turnBy(TRK.head(c.s) - c.psi - Math.atan2(-(p.z - c.wpos.z), p.x - c.wpos.x)) * Math.sign(c.steer); return off > .02 && off < .4;
   },
   release(c, o) {
-    const at = o.at || TRK.pos(c.s, c.d + (c.sk || 0), c.h, new THREE.Vector3()), a = TRK.head(c.s) - c.psi, R = []; for (let s = c.s - 150, V = new THREE.Vector3(); s < (SOAR && !TRK.long ? Math.min(c.s + 1000, Math.ceil(c.s / TRK.LEN) * TRK.LEN + 200) : Math.min(c.s + 2600, TRK.LEN + 200)); s += 6) { TRK.pos(s, 0, 0, V); R.push([V.x, V.z, V.y, s]); }
+    const at = o.at || TRK.pos(c.s, c.d + (c.sk || 0), c.h, new THREE.Vector3()), a = TRK.head(c.s) - c.psi, R = []; for (let s = c.s - 150, V = new THREE.Vector3(); s < (SOAR && !TRK.long ? Math.min(c.s + (ROAD ? 1000 : 1300), Math.ceil(c.s / TRK.LEN) * TRK.LEN + (ROAD ? 200 : 600)) : Math.min(c.s + 2600, TRK.LEN + 200)); s += 6) { TRK.pos(s, 0, 0, V); R.push([V.x, V.z, V.y, s]); }
     c.lift = { sim: 1, own: 1, r: { s: c.s, d: c.d, leap: o.r?.leap || { s: c.s, name: '', pay: 0 } }, jump: o.r, R, s0: c.s, a, a0: a, v: o.v, v0: o.v, vy: o.vy, g: o.g, at, dir: new THREE.Vector3(Math.cos(a), .1, -Math.sin(a)), k: 0, t: 0, tr: o.tr || 0, down: 0, look: 0 };
     c.air = 0; c.from = null; c.onr = null; c.exit = null; c.h = Math.max(c.h, 1); c.vh = 0; c.breeze = c.drift = c.over = 0; c.wing = 0; if (o.r) this.flyLine(c, c.lift);
   },
@@ -71,8 +101,8 @@ Object.assign(Game, {
     L.g = g; L.owe = 0; L.astray = 0; L.holdT = 0; this.lineSet(L, P, best.s, best.dL, lim); if (ROAD) this.makeRoom(c, best.s, T);
   },
   flyUnder(L, x, z, y = 1e9, from = L.down ? L.s0 - 150 : L.s0) { // the piece of road nearest to this point, no higher than y. d = metres right of its middle
-    let b = null, m = 1e9; for (const r of L.R) { if (r[3] < from || r[2] > y) continue; const q = (r[0] - x) ** 2 + (r[1] - z) ** 2; if (q < m) { m = q; b = r; } } if (!b) return null;
-    let s = b[3]; const V = this.flyV1 = this.flyV1 || new THREE.Vector3(); for (let i = 0; i < 2; i++) { const h = TRK.head(s); TRK.pos(s, 0, 0, V); s += clamp((x - V.x) * Math.cos(h) - (z - V.z) * Math.sin(h), -5, 5); } const h = TRK.head(s); TRK.pos(s, 0, 0, V); const d = (x - V.x) * Math.sin(h) + (z - V.z) * Math.cos(h);
+    let b = null, m = 1e9; const last = !ROAD ? L.s0 + (L.run || 0) * 1.5 + 150 : 1e9; /* the two ovals only have the other side of the lap: there you have to fly the distance */ for (const r of L.R) { if (r[3] < from || r[2] > y || r[3] > last) continue; const q = (r[0] - x) ** 2 + (r[1] - z) ** 2; if (q < m) { m = q; b = r; } } if (!b) return null;
+    let s = b[3]; const V = this.flyV1 = this.flyV1 || new THREE.Vector3(); for (let i = 0; i < 2; i++) { const h = TRK.head(s); TRK.pos(s, 0, 0, V); s += clamp((x - V.x) * Math.cos(h) - (z - V.z) * Math.sin(h), -5, 5); } const h = TRK.head(s); TRK.pos(s, 0, 0, V); let d = (x - V.x) * Math.sin(h) + (z - V.z) * Math.cos(h); const off = Math.hypot(x - V.x, z - V.z); if (off > Math.abs(d) + 12) d = off * (Math.sign(d) || 1); /* beyond the end of the piece it knows: that is not on the road */
     return { s, d, y: Math.abs(d) < 14 ? TRK.pos(s, d, 0, V).y : V.y, far: Math.hypot(x - V.x, z - V.z) };
   },
   flyFloor(L, x, z, y) { // what is under the car: road, a roof or the mountain
@@ -84,21 +114,32 @@ Object.assign(Game, {
     let x = L.at.x, y = L.at.y, z = L.at.z, vy = L.vy; for (let t = 0; t < 8; t += .06) { x += Math.cos(L.a) * L.v * .06; z -= Math.sin(L.a) * L.v * .06; vy -= L.g * .06; y += vy * .06; const F = this.flyFloor(L, x, z, y); if (y <= F.f) return { s: F.q?.s, d: F.q?.d, on: F.on, t }; } return null;
   },
   liftStep(c, dt, inp) {
-    const L = c.lift; if (L.sim) return this.freeStep(c, dt, inp); flyBase.liftStep.call(this, c, dt, inp); if (L.backTo == null) return;
+    const L = c.lift; if (L.sim) return this.freeStep(c, dt, inp); if (L.fall && !ROAD) return this.fallDown(c, L, dt); flyBase.liftStep.call(this, c, dt, inp); if (L.backTo == null) return;
     if (!c.lift) { c.s = L.backTo; return; } const f = TRK.ground(L.at.x, L.at.z) + .6; if (L.at.y < f) { L.at.y = f; L.vy = Math.abs(L.vy) * .35; L.go.multiplyScalar(.75); this.dust(c, L, 6); } // it tumbles down the slope, not through it
+  },
+  ditch(c, L, dt) { // the lake: fast enough and it skips on the way it was going, otherwise it goes under
+    if (c.mis > 0) this.loose(c, 1); c.wing = c.dive = c.dived = 0;
+    if (L.v >= SKIP_V) {
+      L.down = 0; L.met = 1; L.at.y = this.flyFloor(L, L.at.x, L.at.z, L.at.y).f + .1; L.vy = 4.6 + (L.v - SKIP_V) * .06; L.g = GRAV; L.v *= .984; L.v0 = L.v; L.a0 = L.a; this.shake = Math.max(this.shake, .5); Snd.noise(3200, 500, .5, .7); for (let i = 0; i < 46; i++) this.fx.p(0, L.at, { x: c.vel.x * .45 + (Math.random() - .5) * 14, y: 3 + Math.random() * 10, z: c.vel.z * .45 + (Math.random() - .5) * 14 }, .7 + Math.random() * .7, .8, 3.6, [.78, .88, .95], .7, 15, .5);
+      L.skips = (L.skips || 0) + 1; this.award('stunt', L.skips > 1 ? `Water skip x${L.skips}` : 'Water skip', 300 * Math.min(6, L.skips)); return this.flyAlong(c, dt, L, this.flyFloor(L, L.at.x, L.at.z, L.at.y), false);
+    }
+    const q = nearRoad(L.at, c.s, 16); c.lift = null; c.fl = c.tr = 0; c.s = q.s; c.d = q.d; c.h = 0; c.v = L.v; c.psi = turnBy(TRK.head(q.s) - L.a); this.splash(c);
+  },
+  fallDown(c, L, dt) { // the same as in js/roadplay.js, for the tracks without it
+    L.t = (L.t || 0) + dt; L.vy -= 22 * dt; L.at.addScaledVector(L.go, dt); L.at.y = Math.max(TRK.ground(L.at.x, L.at.z) + .6, L.at.y + L.vy * dt); L.tr += dt * 3.2 * L.fall; c.v = damp(c.v, 0, .6, dt); if (L.t < 1.7) return; c.lift = null; c.h = c.vh = 0; c.d = 0; c.psi = 0; c.v = 22; c.inv = 2.6; c.wrecks++; c.hp = Math.max(c.hpMax * .25, c.hp - c.hpMax * .25); this.camPos = null; this.cd = null; c.s = L.backTo;
   },
   freeStep(c, dt, inp) {
     const L = c.lift, st = inp?.steer || 0, rolling = inp?.roll || inp?.hold && Math.abs(st) > .3; L.t += dt; c.steer = damp(c.steer, st, 8, dt); c.psi = c.ax = c.yaw = c.slip = 0; if (inp?.nitro) L.v = Math.min(L.v0 * 1.3, L.v + 24 * dt); else if (!L.down) c.nitro = Math.min(1, c.nitro + dt * .1);
     if (!L.down) { // in the air
       if (inp?.roll) L.tr += st * 5.4 * dt; else L.tr = damp(L.tr, Math.round(L.tr / TAU) * TAU + (L.line ? c.steer * .2 + L.line.bank : c.steer * .45), 5, dt); this.tumbling(c, dt, inp?.flip);
-      this.lineHands(c, L, rolling ? 0 : st, dt); if (c.lift !== L) return; if (!rolling && !L.line) L.a = clamp(L.a - c.steer * .62 * dt, L.a0 - 1.5, L.a0 + 1.5); if (c.wing > 0) c.wing -= dt; L.vy -= (c.wing > 0 ? L.g * .4 : L.g) * dt;
+      this.lineHands(c, L, rolling ? 0 : st, dt); if (c.lift !== L) return; if (c.mis > 0 && rolling) this.loose(c); if (L.wide && this.roundHome(c, L, dt)) return; if (!rolling && !L.line) L.a = clamp(L.a - c.steer * .62 * dt, L.a0 - 1.5, L.a0 + 1.5); this.heldUp(c, L, dt, inp);
     }
     const x = L.at.x, y = L.at.y, z = L.at.z; L.run = (L.run || 0) + L.v * dt; if (L.line && !L.down) this.lineStep(c, L, dt); else { L.at.x += Math.cos(L.a) * L.v * dt; L.at.z -= Math.sin(L.a) * L.v * dt; } if (L.down) L.vy -= 24 * dt; L.at.y += L.vy * dt; let F = this.flyFloor(L, L.at.x, L.at.z, L.at.y);
     if (L.line) L.line.y = F.f; if (F.wall) L.line = null; if (F.wall && SOAR) { this.alongWall(c, L, F.wall, x, z); F = this.flyFloor(L, L.at.x, L.at.z, L.at.y); }
-    const up = (10 + L.v * .9) * dt + .3; L.rockT = (L.rockT || 0) - dt; if (F.wall || F.f - L.at.y > up + (L.down ? 0 : 1)) F = this.alongRock(c, L, F, x, z, up + (L.down ? 0 : 1), dt);
+    const up = (10 + L.v * .9) * dt + .3; L.rockT = (L.rockT || 0) - dt; if (TRACK === 'oval' && L.at.y <= F.f + .3 && L.vy <= 0 && !F.on && !F.way && !F.roof && LAKE.inside(L.at.x, L.at.z) && !this.icy() && !FLOATS[c.id]) return this.ditch(c, L, dt); if (F.wall || F.f - L.at.y > up + (L.down ? 0 : 1)) F = this.alongRock(c, L, F, x, z, up + (L.down ? 0 : 1), dt);
     if (SOAR && L.down > .1 && !L.hop && !F.on && !F.way && !F.roof) this.overKerb(L, F.q); if (HILL && L.down > .1 && !F.on && !F.way && !L.hop && F.q && F.q.far < 36 && L.v < 40 && F.q.y < L.at.y + 3 && ((L.hops || 0) < 2 || L.t - L.hopAt > 2)) this.overRim(L, F.q);
     if (L.down && L.at.y > F.f + (SOAR ? .9 : 1.5)) { L.down = 0; L.a0 = L.a; L.v0 = Math.max(L.v, 30); L.to = null; L.g = 24; L.vy = Math.min(L.vy, 0); L.met = 1; } // the ground drops away under it: flying again, and yours to steer
-    const hit = L.at.y <= F.f; if (hit) {
+    const hit = L.at.y <= F.f; if (hit) { if (c.mis > 0) this.loose(c, 1); if (c.wing > 0) { if (c.dived) this.diveBomb(c); c.wing = c.dive = c.dived = 0; }
       L.line = null;       if (L.touch == null) L.touch = F.q?.s ?? c.s; if (!L.down) { L.down = 1e-3; this.shake = clamp(-L.vy / 40, .3, 1); Snd.play('crash', .6); L.hop = 0; if (F.on) this.fx.sparks(L.at, c.vel, 22, 9); L.bad = L.bad || Math.max(offTurn(L.tr), offTurn(c.fl || 0)) > 1.1; L.rolls = Math.round(L.tr / TAU); L.flips = Math.round((c.fl || 0) / TAU); this.dust(c, L, 14); }
       L.at.y += L.down > .05 ? Math.min(F.f - L.at.y, (10 + L.v * .9) * dt) : F.f - L.at.y; L.vy = clamp((L.at.y - y) / dt, -L.v, 3); /* it follows the slope */ if (L.at.y > y && !F.on && !F.way && !F.roof) L.v = Math.max(Math.min(L.v, 22), L.v - 14 * (L.at.y - y) / Math.max(L.v, 22)); /* uphill costs speed */
     }
@@ -109,7 +150,7 @@ Object.assign(Game, {
       if (F.on) { const lim = TRK.W / 2 - c.wid / 2, h = TRK.head(F.q.s), rel = turnBy(h - L.a), out = Math.abs(F.q.d) - lim; if (out > 0 && hit && L.v * Math.sin(rel) * Math.sign(F.q.d) > 0) { const n = Math.sign(F.q.d) * out; L.at.x -= Math.sin(h) * n; L.at.z -= Math.cos(h) * n; if (!L.rail) { L.rail = 1; L.v *= .8; this.shake = .7; Snd.play('crash', .6); this.fx.sparks(L.at, c.vel, 20, 8); } } if (hit && Math.abs(rel) < .4) return this.settleDown(c, L, F.q, rel); }
       if (L.down > 6 || L.gnd > 12) return to.far < 9 ? this.settleDown(c, L, to, 0) : this.lost(c, L, F.q);
     }
-    if (!L.down && !L.line && L.vy < 0 && (L.lowT = (L.lowT || 0) - dt) < 0) { L.lowT = .1; const b = this.flyUnder(L, L.at.x, L.at.z, L.at.y + 4); if (!b || b.far > (L.met || SOAR ? 400 : 240)) return this.lost(c, L, F.q); } // no road left that it could still reach
+    if (!L.down && !L.line && L.vy < 0 && (L.lowT = (L.lowT || 0) - dt) < 0) { L.lowT = .1; const b = this.flyUnder(L, L.at.x, L.at.z, L.at.y + 4); if (!b || b.far > (L.met || SOAR ? AWAY : 240)) return this.lost(c, L, F.q); } // no road left that it could still reach
     this.flyAlong(c, dt, L, F, hit);
   },
   flyAlong(c, dt, L, F, hit) { // where the race thinks you are, and how the car is drawn
@@ -118,12 +159,16 @@ Object.assign(Game, {
   },
   view(dt) { // over the edge: the camera stays behind and watches you go down
     flyBase.view.call(this, dt); const L = this.P.lift; if (L?.sim && !this.P.out) { const C = this.camera, up = TRK.ground(C.position.x, C.position.z) + 1.4 - C.position.y; L.rise = Math.max(up, damp(L.rise || 0, Math.max(0, up), 5, dt), 0); if (L.rise > .01) { const far = Math.max(4, C.position.distanceTo(L.at)); C.position.y += L.rise; C.rotateX(-Math.atan(L.rise / far)); } } // never inside the mountain
+    if (!ROAD) { // the two ovals: from the camera on the road to the one in the air, and back again, without a jump
+      const P = this.P, C = this.camera, g = P.G.position, W = P.camWas = P.camWas || { p: new THREE.Vector3(0, 1e9, 0), q: new THREE.Quaternion() }; if (L?.sim && !P.out) { if (L.camT == null) { L.camT = W.p.length() < 40 ? 0 : 9; L.camP = W.p.clone(); L.camQ = W.q.clone(); } if (L.camT < .9) { L.camT += dt; const e = smooth(0, .9, L.camT), a = C.position.clone().sub(g), q = C.quaternion.clone(); C.position.lerpVectors(L.camP, a, e).add(g); C.quaternion.slerpQuaternions(L.camQ, q, e); } }
+      W.p.copy(C.position).sub(g); W.q.copy(C.quaternion); if (L?.sim && P.eye) { P.eye.p.copy(W.p); P.eye.q.copy(W.q); }
+    }
     if (!L?.eye || this.P.out) return; const C = this.camera; L.eye.y = Math.max(L.eye.y, TRK.ground(L.eye.x, L.eye.z) + 3); C.position.copy(L.eye); C.up.set(0, 1, 0); C.lookAt(L.at);
   },
   ownWay(c, dt, inp, L, F, hit) { // on a roof, or on open ground beside the road: you drive. With your hands off on the ground, the car heads back to the road
     const st = inp?.steer || 0, brk = inp?.hold ? 26 : 0, q = F.q, w = clamp(80 / Math.max(L.v, 15), .8, 2.6), low = q ? L.at.y - TRK.pos(q.s, 0, 0, this.flyV1).y : 0; if (!brk) L.out = (L.out || 0) + dt * (Math.abs(st) > .2 ? .35 : 1); /* as long as you steer yourself you get far more time */ if (hit && !F.roof && TRACK === 'highway' && low < -9) return this.lost(c, L, q); // down in the river bed
     if (F.roof) { const p = q && this.padAt(q.s, q.d), rel = q ? turnBy(TRK.head(q.s) - L.a) : 9; if (hit && p && !p.over && Math.abs(rel) < .5) return this.toPad(c, L, q, p, rel); L.a -= c.steer * w * dt; L.v = Math.max(L.v - ((inp?.thr > 0 || inp?.nitro ? 1.5 : 7) + brk) * dt, Math.min(L.v, brk ? 0 : 14)); if (!brk && L.v < 14) L.v += 12 * dt; if (hit && L.v > 12 && (L.roofM = (L.roofM || 0) + L.v * dt) > 45) { L.roofM = 0; this.award('stunt', 'Roof run', 300, false); } if (hit) this.dust(c, L, Math.random() < .3 ? 1 : 0); }
-    else { if (hit) L.dirty = 1; L.seek = (L.seek || 0) - dt; if (L.seek < 0 || !L.go) { L.seek = .1; L.go = this.openWay(L); } L.to = q; if (!q || q.far > 400 || L.out > 16) return this.lost(c, L, q); const V = L.go || TRK.pos(q.s + 20, 0, 0, this.flyV2 = this.flyV2 || new THREE.Vector3()), e = turnBy(Math.atan2(-(V.z - L.at.z), V.x - L.at.x) - L.a); const own = Math.abs(st) > .2, turn = own ? -c.steer * w * dt : clamp(e, -w * dt, w * dt); if (!(L.rockT > (own ? .4 : 0) && turn * L.rockS < 0) && !this.intoWall(L, turn, dt)) L.a += turn; /* not back into the rock or the wall it is passing */ const v = brk ? 0 : 50 * (Math.abs(st) > .2 ? 1 : 1 - .72 * smooth(.35, 1.3, Math.abs(e))); /* it slows down for a sharp turn */ L.v = L.v > v ? Math.max(v, L.v - (3 + brk + L.v * .07 + (50 - v) * .9) * dt) : L.v + 14 * dt; if (hit) { this.dust(c, L, Math.random() < .5 ? 1 : 0); if (L.v > 15) this.shake = Math.max(this.shake, .1); } }
+    else { if (hit) L.dirty = 1; L.seek = (L.seek || 0) - dt; if (L.seek < 0 || !L.go) { L.seek = .1; L.go = this.openWay(L); } L.to = q; if (!q || q.far > AWAY || L.out > 16) return this.lost(c, L, q); const V = L.go || TRK.pos(q.s + 20, 0, 0, this.flyV2 = this.flyV2 || new THREE.Vector3()), e = turnBy(Math.atan2(-(V.z - L.at.z), V.x - L.at.x) - L.a); const own = Math.abs(st) > .2, turn = own ? -c.steer * w * dt : clamp(e, -w * dt, w * dt); if (!(L.rockT > (own ? .4 : 0) && turn * L.rockS < 0) && !this.intoWall(L, turn, dt)) L.a += turn; /* not back into the rock or the wall it is passing */ const v = brk ? 0 : 50 * (Math.abs(st) > .2 ? 1 : 1 - .72 * smooth(.35, 1.3, Math.abs(e))); /* it slows down for a sharp turn */ L.v = L.v > v ? Math.max(v, L.v - (3 + brk + L.v * .07 + (50 - v) * .9) * dt) : L.v + 14 * dt; if (hit) { this.dust(c, L, Math.random() < .5 ? 1 : 0); if (L.v > 15) this.shake = Math.max(this.shake, .1); } }
     this.flyAlong(c, dt, L, F, hit);
   },
   openWay(L) { // the quickest way back to the race from here, round the buildings: worked out once, when you touch the ground
@@ -144,10 +189,10 @@ Object.assign(Game, {
     if (!(L.t - L.wallAt < .5) || turn * L.wallS >= 0) return false; const a = L.a + turn, m = Math.max(L.v * dt * 4, 1.5); if (!this.flyFloor(L, L.at.x + Math.cos(a) * m, L.at.z - Math.sin(a) * m, L.at.y).wall) return false; L.wallAt = L.t; return true;
   },
   overKerb(L, q) { // back over the low wall or fence along the road, with a hop
-    if (!q || L.v < 9) return; const edge = TRK.W / 2 + .4, x = Math.abs(q.d) - edge, in_ = Math.sin(turnBy(TRK.head(q.s) - L.a)) * -Math.sign(q.d) * L.v; if (in_ < 1.5 || x < .3 || x > in_ * .34 + 1) return; L.hop = 1; L.down = 0; L.met = 1; L.g = 24; L.vy = 8.6; L.a0 = L.a; L.v0 = Math.max(L.v, 30); this.shake = Math.max(this.shake, .3); Snd.play('crash', .3);
+    if (!q || L.v < 9 || TRACK === 'oval' && q.d < 0) return; /* there it is all grass */ const edge = TRK.W / 2 + .4, x = Math.abs(q.d) - edge, in_ = Math.sin(turnBy(TRK.head(q.s) - L.a)) * -Math.sign(q.d) * L.v; if (in_ < 1.5 || x < .3 || x > in_ * .34 + 1) return; L.hop = 1; L.down = 0; L.met = 1; L.g = 24; L.vy = (TRACK === 'oval' || TRACK === 'eight' && Math.abs(TRK.k(q.s)) > .001) && wallSide(q.s) === Math.sign(q.d) ? 18.5 : 8.6; /* there is a high fence round the outside of its bends */ L.a0 = L.a; L.v0 = Math.max(L.v, 30); this.shake = Math.max(this.shake, .3); Snd.play('crash', .3);
   },
   toPad(c, L, q, p, rel) { // the roofs of the shops along the street: you drive there as you always do
-    const flips = L.flips, rolls = L.rolls; c.lift = null; c.fl = c.tr = 0; c.s = q.s; c.d = q.d; c.v = L.v; c.psi = clamp(rel, -.45, .45); c.steer = 0; c.air = 1; c.airT = .3; c.from = null; c.onr = null; c.h = Math.max(p.hgt + .15, L.at.y - this.gnd(q.s, q.d)); c.vh = -2; c.noCut = 1; c.hands = 1; c.inv = Math.max(c.inv, 1); if (L.bad) { UI.msg('Bad landing!'); c.v *= .78; this.hurt(c, 24, null, 1); } else { if (rolls) this.award('stunt', Math.abs(rolls) > 1 ? `${Math.abs(rolls)} barrel rolls` : 'Barrel roll', 800 * trick(Math.abs(rolls))); this.flipped(Math.abs(flips), Math.abs(rolls)); this.spun(rolls); }
+    const flips = L.flips, rolls = L.rolls; c.lift = null; c.fl = c.tr = 0; c.s = q.s; c.d = TRACK === 'eight' ? slopeD(q.s, q.d) : q.d; this.tune(c); c.v = L.v; c.psi = clamp(rel, -.45, .45); c.steer = 0; c.air = 1; c.airT = .3; c.from = null; c.onr = null; c.h = Math.max(p.hgt + .15, L.at.y - this.gnd(q.s, q.d)); c.vh = -2; c.noCut = 1; c.hands = 1; c.inv = Math.max(c.inv, 1); if (L.bad) { UI.msg('Bad landing!'); c.v *= .78; this.hurt(c, 24, null, 1); } else { if (rolls) this.award('stunt', Math.abs(rolls) > 1 ? `${Math.abs(rolls)} barrel rolls` : 'Barrel roll', 800 * trick(Math.abs(rolls))); this.flipped(Math.abs(flips), Math.abs(rolls)); this.spun(rolls); }
     this.leapDone(c, L, q.s);
   },
   leapDone(c, L, s) { // the big jump itself, once you are past it. True if it counted
@@ -173,10 +218,10 @@ Object.assign(Game, {
   },
   dust(c, L, n) { const T = this.T; for (let i = 0; i < n; i++) this.fx.smoke(L.at, { x: c.vel.x * .4 + (Math.random() - .5) * 9, y: 1, z: c.vel.z * .4 + (Math.random() - .5) * 9 }, 1.2, T.snow ? .8 : .5, .35); },
   lost(c, L, q) { // flown past the last road there is: over the edge, and back to the road between the bends. A bad aim is no way to skip them
-    const go = new THREE.Vector3(Math.cos(L.a) * L.v * .6, 0, -Math.sin(L.a) * L.v * .6); c.s = Math.max(L.s0, q?.s ?? c.s); c.h = 3; c.fl = 0; c.lift = { eye: L.at.clone().addScaledVector(L.dir, -12).add(new THREE.Vector3(0, 7, 0)), backTo: L.jump ? L.jump.leap.lose.s + (TRK.long ? 0 : Math.floor(L.s0 / TRK.LEN) * TRK.LEN) : L.s0, fall: Math.sign(q?.d || 1), at: L.at, go, vy: 4, tr: L.tr, dir: go.clone().normalize() }; this.chainT = 0; UI.msg(SOAR ? TRACK === 'highway' && L.at.y < (q ? q.y : 0) - 9 ? 'Into the river bed!' : L.out > 4 ? 'Back to the race!' : 'Bad landing!' : 'Over the edge!', 1); Snd.noise(900, 120, 1.6, .7);
+    const go = new THREE.Vector3(Math.cos(L.a) * L.v * .6, 0, -Math.sin(L.a) * L.v * .6); c.s = Math.max(L.s0, q?.s ?? c.s); c.h = 3; c.fl = 0; c.lift = { eye: L.at.clone().addScaledVector(L.dir, -12).add(new THREE.Vector3(0, 7, 0)), backTo: L.jump ? L.jump.leap.lose.s + (TRK.long ? 0 : Math.floor(L.s0 / TRK.LEN) * TRK.LEN) : L.s0, fall: Math.sign(q?.d || 1), own: ROAD ? 0 : 1, at: L.at, go, vy: 4, tr: L.tr, dir: go.clone().normalize() }; this.chainT = 0; UI.msg(SOAR ? TRACK === 'highway' && L.at.y < (q ? q.y : 0) - 9 ? 'Into the river bed!' : L.out > 4 ? 'Back to the race!' : 'Bad landing!' : 'Over the edge!', 1); Snd.noise(900, 120, 1.6, .7);
   },
   settleDown(c, L, q, rel) { // wheels on the road, and off you go
-    const lim = TRK.W / 2 - c.wid / 2 + .42, gain = q.s - L.s0 - Math.hypot(L.at.x - L.R[25][0], L.at.z - L.R[25][1]); c.lift = null; c.fl = 0; c.tr = 0; c.h = c.vh = 0; c.air = 0; c.s = q.s; c.d = clamp(slopeD(q.s, q.d), -lim, lim); this.slideOver(c, slopeD(q.s, q.d) - c.d); c.psi = clamp(rel, -.45, .45); c.noCut = 1; c.inv = Math.max(c.inv, 1); c.v = Math.min(L.v, Math.max(30, this.cornerV(c, 14)));
+    const lim = TRK.W / 2 - c.wid / 2 + .42, gain = q.s - L.s0 - Math.hypot(L.at.x - L.R[25][0], L.at.z - L.R[25][1]); c.lift = null; c.fl = 0; c.tr = 0; c.h = c.vh = 0; c.air = 0; c.s = q.s; c.d = clamp(slopeD(q.s, q.d), -lim, lim); this.slideOver(c, slopeD(q.s, q.d) - c.d); c.psi = clamp(rel, -.45, .45); c.noCut = 1; c.inv = Math.max(c.inv, 1); c.v = ROAD ? Math.min(L.v, Math.max(30, this.cornerV(c, 14))) : L.v;
     if (L.bad) { UI.msg('Bad landing!'); c.v *= .78; this.hurt(c, 24, null, 1); return; }
     if (this.leapDone(c, L, q.s)); else if (L.astray !== 0 && gain > 150) this.award('stunt', 'Cut the corner', Math.min(2000, Math.round(gain * 5 / 50) * 50));
     if (L.rolls) this.award('stunt', Math.abs(L.rolls) > 1 ? `${Math.abs(L.rolls)} barrel rolls` : 'Barrel roll', 800 * trick(Math.abs(L.rolls))); this.flipped(Math.abs(L.flips), Math.abs(L.rolls)); this.spun(L.rolls); if (c.charged > 0) this.discharge(c);

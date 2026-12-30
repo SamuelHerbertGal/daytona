@@ -193,7 +193,7 @@ Object.assign(Game, {
   extraStep(dt) {
     const F = []; for (const P of this.players) if (!P.lift && !P.space && !P.heli) { const m = TRK.basis(P.s, P.d, this.M).elements; F.push({ x: P.wpos.x, y: P.wpos.y + (P.onr ? P.h : 0), z: P.wpos.z, nx: m[4], ny: m[5], nz: m[6] }); } this.fx.hot.floor = F; /* the road that sparks bounce on */ skillBase.extraStep.call(this, dt); if (this.state !== 'race') return; for (const c of this.cars) if (!c.wreck) c.warm = 0;
     this.each(P => {
-      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.onWall(P, dt); this.rod(P); if (P.v * 2.237 > (Save.mph || 0)) Save.mph = Math.floor(P.v * 2.237); this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); this.visitor(P); if (!(P.mis > 0)) return; if (!P.air) { P.mis = 0; P.misM.visible = false; return; }
+      if (P.wreck) return; if (!P.air && !P.lift) P.fl = P.fs = 0; this.onWall(P, dt); this.rod(P); if (P.v * 2.237 > (Save.mph || 0)) Save.mph = Math.floor(P.v * 2.237); this.sliding(P, dt); if (P.reel > 0) this.reelIn(P, dt); this.gliding(P, dt); this.visitor(P); if (!(P.mis > 0)) return; if (!P.air && !P.lift?.wide) { P.mis = 0; P.misM.visible = false; return; }
       P.mis -= dt; const p = P.body.localToWorld(new THREE.Vector3(0, -.28, -2.7)); for (let i = 0; i < 2; i++) this.fx.p(1, p, { x: P.vel.x * .6, y: 0, z: P.vel.z * .6 }, .28, 1.5, .3, i ? [4, 1.8, .4] : [5, 3.4, 1.4], .9); if (Math.random() < .6) this.fx.smoke(p, { x: 0, y: 0, z: 0 }, .9, .55, .4, 1.4); if (P.mis <= 0) this.loose(P);
     }); this.gooseStep(dt);
   },
