@@ -192,7 +192,7 @@ function carAtlas(id, S, C) {
       const GR = '#2a2d31', HB = 'rgba(0,0,0,.45)';
       door(.37, .565, .06); door(.57, .74, .06); for (const t of [.54, .72]) { sides(poly([[Z(t) - .12, 1.045], [Z(t) + .1, 1.045], [Z(t) + .1, 1.1], [Z(t) - .12, 1.1]], .02), 'rgba(0,0,0,.3)', { r: .4 }); handle(t, 1.075, '#0a0a0a'); }
       sides(line([[Z(.335), 1.16], [Z(1), 1.16]], .007), 'rgba(0,0,0,.28)', { r: .4 });
-      sides(text('MANGLER', Z(.225), 1.105, .1, '800', 1.55), '#1c2b45', bk); if (REAL) sides(text('jeep', Z(.342), .9, .12, '800', 1.2), '#101214', bk); sides(poly([[Z(.31), .98], [Z(.33), 1.06], [Z(.345), 1.05], [Z(.325), .97]], .008), '#08090a', bk);
+      sides(text('MANGLER', Z(.225), 1.105, .1, '800', 1.55), '#1c2b45', bk); if (REAL) sides(text('jeep', Z(.3475), .9, .085, '800', 1.2), '#101214', bk); sides(poly([[Z(.31), .98], [Z(.33), 1.06], [Z(.345), 1.05], [Z(.325), .97]], .008), '#08090a', bk);
       paint('T', poly([[Z(.12), -.34], [Z(.33), -.47], [Z(.33), .47], [Z(.12), .34]], .05), '#1f4a9a', bk); paint('T', poly([[Z(.13), -.315], [Z(.33), -.445], [Z(.33), .445], [Z(.13), .315]], .05), '#0c0d0f', bk); for (const s of [1, -1]) paint('T', poly([[Z(.22), .5 * s], [Z(.29), .53 * s], [Z(.29), .6 * s], [Z(.23), .56 * s]], .02), '#000', bk);
       // the face: seven slots between two round lamps, on one painted panel
       paint('F', line([[-.6, 1.135], [.6, 1.135]], .009), SEAM, bk);
