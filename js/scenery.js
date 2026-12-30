@@ -117,15 +117,15 @@ Object.assign(Game, {
   grabbing(c) { // true if there was something to hold on to
     if (c.reel > 0 || c.grab || c.wreck || c.heli || c.space || c.ride || c.roof || c.meteor || this.state !== 'race') return !!(c.reel > 0 || c.grab); const L = c.lift; if (L ? !L.at || L.fall || L.eagle : !c.air || c.h < 1) return false; const G = [], put = (k, q, g, lo, hi) => { if (g > lo && g < hi) G.push({ k, q, g }); };
     if (!L) {
-      for (const q of SWINGS) put('swing', q, lapGap(q.s, c.s), 10, 150); for (const q of this.mills()) if (!q.k) put('swing', q, lapGap(q.s, c.s), 12, 150); for (const b of this.balls || []) if (b.m.visible && !(b.gone > 0)) put('ball', b, lapGap(b.s, c.s), 14, 190);
-      if (TRACK === 'oval' && this.world.blimp && !this.rider) { const up = Math.sqrt(2 * GRAV * Math.max(4, DECK + 2 - c.h)), at = TRK.wrap(c.s) + c.v * (up / GRAV + .4); if (at > 2130 && at < 2480) G.push({ k: 'blimp', up, g: 200 }); }
+      for (const q of SWINGS) put('swing', q, lapGap(q.s, c.s), 10, 150); for (const q of this.mills()) if (!q.k) put('swing', q, lapGap(q.s, c.s), 12, 150); for (const b of this.balls || []) if (this.hopTo({ __proto__: c, wing: 0 }, b)) put('ball', b, lapGap(b.s, c.s), 14, 190);
+      if (TRACK === 'oval' && this.world.blimp && !this.rider) { const up = Math.sqrt(2 * GRAV * Math.max(4, DECK + 2 - c.h)), at = TRK.wrap(c.s) + c.v * (up / GRAV + .4); const q = Math.abs(c.d - BLIMP.d) < 60 && this.hopTo({ __proto__: c, wing: 0 }, BLIMP); if (q || (at > 2130 && at < 2480)) G.push({ k: 'blimp', up: q ? q.up : up, still: q ? 1 : 0, g: 200 }); }
       if (this.wild) { const d = this.wild.p.distanceTo(c.wpos), h = TRK.head(c.s), g = (this.wild.p.x - c.wpos.x) * Math.cos(h) - (this.wild.p.z - c.wpos.z) * Math.sin(h); if (g > 0 && d < 330) G.push({ k: 'geese', g: 210 }); }
     }
     const b = G.sort((a, b) => a.g - b.g)[0], T = c.h > 2.5 || L ? null : this.target(c, false, 150); if (!b && T && !T.civ) return false; Snd.tone(300, 1500, .4, .25, 'sawtooth');
     if (!b) { if (this.players.some(p => p.heli || p.reel > 0) || this.time < (this.heliT || 0)) { const m = this.muzzle(c); this.fx.rope(m, m.clone().addScaledVector(c.vel, .5).setY(m.y + 22), .2, 3 + this.players.indexOf(c), c.vel); UI.msg(this.time < (this.heliT || 0) ? `The helicopter is back in ${Math.ceil(this.heliT - this.time)} seconds` : 'The helicopter is busy'); return true; } c.reel = L ? 1.4 : 1.6; c.reelO = null; c.mis = 0; if (c.misM) c.misM.visible = false; UI.msg('Got the helicopter!', 1); return true; }
     c.wing = 0; c.dive = 0; c.onr = null; c.noCut = 1; c.grab = { ...b, t: 0, T: 2.6 }; const Q = c.grab;
-    if (b.k === 'ball') { Q.T = clamp(b.g / c.v, 1, 1.9); c.vh = (b.q.top - c.h) / Q.T + GRAV * Q.T / 2; c.hopI = b.q.i; c.hopS = c.s + c.v * Q.T; c.from = null; c.balls = 0; UI.msg('Hooked the balloon!'); }
-    if (b.k === 'blimp') { c.from = { lake: 1 }; c.vh = b.up; this.catchAt = c.s + c.v * this.predict(c, DECK); this.catchD = c.d; this.catchT = 5; Q.T = b.up / GRAV + .6; UI.msg('Hooked the blimp!', 1); }
+    if (b.k === 'ball') { const q = this.hopTo(c, b.q); Q.T = q.T; c.vh = q.up; c.hopI = b.q.i; c.from = null; c.balls = 0; UI.msg('Hooked the balloon!'); }
+    if (b.k === 'blimp') { c.from = { lake: 1 }; c.vh = b.up; this.catchAt = c.s + c.v * this.predict(c, DECK); this.catchD = c.d; this.catchT = 5; if (b.still) { c.aimB = 1; this.catchAt = BLIMP.s; this.catchD = BLIMP.d; } Q.T = b.up / GRAV + .6; UI.msg('Hooked the blimp!', 1); }
     if (b.k === 'geese') { c.vh = Math.max(c.vh, 15); c.wing = 6; c.dived = 0; c.guest = 'geese'; c.glT = 1; Q.T = 1; this.wild.t = 0; UI.msg('Hooked the geese!', 1); }
     return true;
   },
@@ -134,7 +134,7 @@ Object.assign(Game, {
     if (Q.k === 'swing') { // down, under and up again, like a rope swing
       const g = lapGap(Q.q.s, c.s), low = Q.q.rotor ? 24 : Math.max(1.8, Q.q.h - 5); if (g < -1 || Q.t > Q.T || (Q.q.rotor && Q.t > 1.3)) { c.grab = null; c.noCut = 0; c.vh = Math.max(c.vh, Q.q.rotor ? 15 : 17); c.v = Math.max(c.v, Math.min(c.v + 13, 125)); c.from = null; Snd.noise(400, 1600, .7, .5, 'bandpass'); this.award('stunt', Q.q.rotor ? 'Turbine sling' : TRACK === 'pass' ? 'Rock arch swing' : 'Traffic light swing', 1500); this.secret('swing'); }
       else c.vh = Math.max(c.h < 1.6 ? 1 : -30, damp(c.vh, clamp((low - c.h) * (Q.q.rotor ? 2 : 3), -13, 19), Q.q.rotor ? 5 : 7, dt));
-    } else if (Q.k === 'ball') { c.d = damp(c.d, Q.q.d, 3.2, dt); if (c.hopI !== Q.q.i || Q.t > Q.T + .5) c.grab = null; } else if (Q.k === 'roof') { c.d = damp(c.d, Q.to, 2.6, dt); if (Q.t > Q.T) c.grab = null; } else if (Q.t > Q.T) c.grab = null;
+    } else if (Q.k === 'ball') { c.d = damp(c.d, Q.q.d, 3.2, dt); if (c.hopI !== Q.q.i || Q.t > Q.T + .5) c.grab = null; } else if (Q.k === 'blimp' && c.aimB) { c.d = damp(c.d, BLIMP.d, 3.2, dt); if (Q.t > Q.T + 1.5) c.grab = null; } else if (Q.k === 'roof') { c.d = damp(c.d, Q.to, 2.6, dt); if (Q.t > Q.T) c.grab = null; } else if (Q.t > Q.T) c.grab = null;
     return sceneBase.fly.call(this, c, dt, inp, ...r);
   },
   grabRope(c) { // the cable

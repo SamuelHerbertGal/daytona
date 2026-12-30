@@ -11,6 +11,7 @@ const KILLS = { gun: ['Shot down', 1500], blast: ['Blown up', 1500], crush: ['Cr
 const EARN = { purse: 'Finishing place', time: 'Beat the target time', margin: 'Winning margin', clean: 'Never wrecked', kill: 'Wrecks and takedowns', bounty: 'Bounty', truck: 'Money truck', stunt: 'Jumps and stunts', pass: 'Overtakes', cash: 'Cash picked up', smash: 'Things smashed', weather: 'Bad weather bonus' };
 const BOUNTY = 8000, TRUCK_PAY = 10000, LAKE_PAY = [6000, 4000, 2500, 2500], PAR = TRK.par, GRAV = 20;
 const SKIP_V = 87, SONIC_V = 134.1, DECK = 31; // metres per second: 195 mph to skip on water, 300 mph for the sonic boom. DECK is the height of the blimp's back.
+const BLIMP = { s: 2200, d: -71, top: DECK }; // where it hangs
 const FEATS = [
   { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph. Rocket engine, nitro and a tow from another car, or a very fast car.', pay: 15000 },
   { id: 'skip', name: 'Stone skipper', how: 'Hit the lake at 195 mph or more and skip off the water three times.', pay: 10000 },
@@ -101,10 +102,9 @@ Object.assign(Game, {
   groundY(s, d) { // the grass sits lower than the raised roads
     if (ROAD || d > -19 || (foldS(s) < PIT.half && d < -41)) return 0; const y = TRK.pos(s, d, 0, this.gv = this.gv || new THREE.Vector3()).y, m = TRK.wrap(s); let e = 99; if (m > DIRT.s0 && m < DIRT.s3) e = Math.abs(d - DIRT.d(m)); else if (foldS(s) < PIT.end) e = Math.abs(d - PIT.c(s)); return (-.6 - y) * smooth(-19, -29, d) * smooth(6.5, 9, e) + BANK.y(s, d);
   },
-  airPush(c, dt) { // nitro in the air. The blimp and the balloons wait where you will come down, so they move along with it
+  airPush(c, dt) { // nitro in the air. If the blimp is on its way to you, it moves along with it
     const v = c.v; c.v = Math.min(Math.max(v, this.airTop(c)), v + 13 * dt); const dv = c.v - v; if (!c.me || !(dv > 0)) return;
-    if (this.catchAt && !this.rider && (c.from?.lake || c.from?.tw)) this.catchAt = Math.min(2480, this.catchAt + dv * Math.max(0, this.predict(c, DECK)));
-    const b = c.hopI >= 0 && this.balls?.[c.hopI]; if (b) c.hopS += dv * Math.max(0, this.predict(c, b.top));
+    if (this.catchAt && !c.aimB && !this.rider && (c.from?.lake || c.from?.tw)) this.catchAt = Math.min(2480, this.catchAt + dv * Math.max(0, this.predict(c, DECK)));
   },
   fly(c, dt, inp) {
     if (inp.nitro) this.airPush(c, dt); else c.v = Math.max(0, c.v - 1.5 * dt); c.steer = damp(c.steer, inp.steer, 9, dt); const aim = c.me && !c.homing && !inp.roll ? c.steer * .08 : 0; c.psi = damp(c.psi, aim, aim * c.psi < 0 ? 5 : aim ? 3 : 1.5, dt); c.slip = c.ax = c.yaw = 0; c.drift = 0; c.slide = damp(c.slide || 0, 0, 6, dt); c.brk = 0; c.thr = inp.thr;
@@ -237,13 +237,16 @@ Object.assign(Game, {
   },
 
   // ---- the blimp: hovers past the lake ramp, too high for a normal jump. Land on it and it carries you round the last turns ----
-  blimpSpot(s, d, y, dt, k = 3) { const b = this.world.blimp, p = TRK.pos(s, d, 0, this.bv = this.bv || new THREE.Vector3()); p.y += y - 10.4; b.userData.busy = 1; if (dt) b.position.lerp(p, 1 - Math.exp(-k * dt)); else b.position.copy(p); const w = TRK.head(s), q = b.rotation.y; b.rotation.set(0, q + Math.atan2(Math.sin(w - q), Math.cos(w - q)) * (dt ? 1 - Math.exp(-k * dt) : 1), 0); b.scale.setScalar(1.6); },
+  blimpSpot(s, d, y, dt, k = 3) { const R = !dt && this.rider?.ride; if (R?.bs != null) { const q = Math.exp(-R.t * 1.5); s += R.bs * q; d += R.bd * q; } /* you may land a little off its middle: it moves under you gently */ const b = this.world.blimp, p = TRK.pos(s, d, 0, this.bv = this.bv || new THREE.Vector3()); p.y += y - 10.4; b.userData.busy = 1; if (dt) b.position.lerp(p, 1 - Math.exp(-k * dt)); else b.position.copy(p); const w = TRK.head(s), q = b.rotation.y; b.rotation.set(0, q + Math.atan2(Math.sin(w - q), Math.cos(w - q)) * (dt ? 1 - Math.exp(-k * dt) : 1), 0); b.scale.setScalar(1.6); },
   callBlimp(c, grav = GRAV) { // it swings round to where a fast enough jump will come down
-    if (!this.world.blimp || !(c.from?.lake || c.from?.tw) || this.rider) return; const up = c.vh * c.vh - 2 * grav * (DECK - c.h); this.catchAt = up > 0 ? clamp(c.s + c.v * (c.vh + Math.sqrt(up)) / grav, c.from.tw ? 2060 : 2140, 2480) : 0; this.catchD = c.d; this.catchT = 5;
+    c.aimB = 0; if (!this.world.blimp || !(c.from?.lake || c.from?.tw) || this.rider) return; if (c.from.lake && grav === GRAV) { if (!this.aimBlimp(c)) this.catchAt = 0; return; } const up = c.vh * c.vh - 2 * grav * (DECK - c.h); this.catchAt = up > 0 ? clamp(c.s + c.v * (c.vh + Math.sqrt(up)) / grav, c.from.tw ? 2060 : 2140, 2480) : 0; this.catchD = c.d; this.catchT = 5;
+  },
+  aimBlimp(c) { // the blimp hangs still, and the jump is made as strong as it takes to come down on it. False if that would change the jump too much
+    const q = this.hopTo(c, BLIMP); if (!q || q.up - c.vh > 8 || q.up - c.vh < -14 || Math.abs(c.d - BLIMP.d) > 12) return false; c.vh = q.up; c.aimB = 1; this.catchAt = BLIMP.s; this.catchD = BLIMP.d; this.catchT = 5; return true;
   },
   boardBlimp(c) {
-    if (!this.catchAt || this.rider || !(c.from?.lake || c.from?.tw) || c.vh > 0 || c.h > DECK || c.h < DECK - 3) return false; if (Math.abs(lapGap(c.s, this.catchAt)) > 40) return false;
-    if (c.from.tw) this.feat('twist'); c.ride = { t: 0, d0: c.d, cash: 0 }; this.rider = c; c.air = 0; c.h = DECK; c.vh = 0; c.psi = 0; c.from = null; const a = c.tr; c.tr = 0; if (Math.abs(a - Math.round(a / TAU) * TAU) < 1.1 && Math.abs(Math.round(a / TAU)) >= 3) this.feat('roll');
+    if (!this.catchAt || this.rider || !(c.from?.lake || c.from?.tw) || c.vh > 0 || c.h > DECK || c.h < DECK - 3) return false; if (Math.abs(lapGap(c.s, this.catchAt)) > 40 || (c.aimB && Math.abs(c.d - this.catchD) > 9)) return false; const x = clamp(c.d - this.catchD, -4, 4);
+    if (c.from.tw) this.feat('twist'); c.ride = { t: 0, d0: c.d - x, x, cash: 0, bs: lapGap(this.catchAt, c.s), bd: this.catchD - c.d + x }; c.aimB = 0; this.rider = c; c.air = 0; c.h = DECK; c.vh = 0; c.psi = 0; c.from = null; const a = c.tr; c.tr = 0; if (Math.abs(a - Math.round(a / TAU) * TAU) < 1.1 && Math.abs(Math.round(a / TAU)) >= 3) this.feat('roll');
     this.shake = .7; Snd.play('crash', .6); UI.msg(this.T === TIMES.fog ? 'Above the fog! You can see everything' : this.T.snow ? 'Icy blimp! Careful' : 'You are riding the blimp!', 1); this.award('stunt', 'Landed on the blimp', 10000); this.feat('blimp'); return true;
   },
   riding(c, dt, inp) {
