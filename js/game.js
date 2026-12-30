@@ -235,7 +235,7 @@ const Game = {
   },
   peek() { return !!(this.keys.back || this.touch.back); }, // looking in the mirror: the camera turns around, and so does your aim
   film(dt) { // aim the camera, and keep it out of cars: a crash is always seen from behind, and a car that rolls or drives over the camera is left out of the picture
-    const P = this.P, cam = this.cam, C = this.camera.position, was = P.hid || [], p = this.v[0]; if (P.wreck > 0) this.cam = 0; try { this.view(dt); } finally { this.cam = cam; }
+    const P = this.P, cam = this.cam, C = this.camera.position, was = P.hid || [], p = this.v[0]; if (P.wreck > 0) this.cam = 0; for (const c of this.players) if (c.fit && c.S.only) c.fit.visible = c !== P || this.cam !== 1 || this.peek() || !!P.out || !!this.orbit; /* in the Saucer you sit inside the hull, and would see its plates from below */ try { this.view(dt); } finally { this.cam = cam; }
     return P.hid = this.cars.filter(c => { if (c === P || !c.G.visible || c.G.position.distanceToSquared(C) > 400) return false; c.chassis.updateWorldMatrix(true, false); c.chassis.worldToLocal(p.copy(C)); const m = was.includes(c) ? .9 : .6; /* no flicker at the edge */ if (Math.abs(p.x) > c.wid / 2 + m || Math.abs(p.z) > c.len / 2 + m || p.y < -m || p.y > c.top + m) return false; c.G.visible = false; return true; });
   },
   view(dt) {
