@@ -74,7 +74,7 @@ Object.assign(Game, {
   },
   passes() { // overtakes, worth more when you squeeze through
     const P = this.P, M = P.seen = P.seen || new Map(); for (const o of this.cars) { if (o === P || o.npc) continue; const g = this.gap(o, P), was = M.get(o); M.set(o, g); if (was == null || !(was > 0 && g <= 0 && g > -8) || o.wreck || P.wreck || this.time < (M.get(o.name) || 0)) continue; M.set(o.name, this.time + 15);
-      const side = Math.abs(o.d - P.d) - (o.wid + P.wid) / 2, close = side < .8 && this.time - (o.touchT || -9) > 1.5; this.award('pass', P.h > 1.5 ? 'Flew over a rival' : close ? 'Close pass' : 'Overtake', P.h > 1.5 ? 900 : close ? 400 : 150); }
+      const side = Math.abs(o.d - P.d) - (o.wid + P.wid) / 2, close = side < .8 && this.time - (o.touchT || -9) > 1.5; const aside = P.lift?.sim && P.lift.down, over = P.h > 1.5 && !aside; this.award('pass', over ? 'Flew over a rival' : close && !aside ? 'Close pass' : 'Overtake', over ? 900 : close && !aside ? 400 : 150); }
   },
 
   // ---- drifting: more grip and a tighter turn while sliding, then a kick of speed on the way out ----

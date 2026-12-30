@@ -188,7 +188,7 @@ const Game = {
   // ---- one simulation step ----
   step(dt0) {
     const dt = dt0, P = this.P, racing = this.state === 'race', grid = this.state === 'grid'; if (racing) this.time += dt;
-    for (const c of this.cars) { c.draft = 0; for (const o of this.cars) if (o !== c && !o.wreck) { const g = this.gap(o, c); if (g > 4 && g < 34 && Math.abs(o.d - c.d) < 1.7) c.draft = 1; } }
+    for (const c of this.cars) { c.draft = 0; for (const o of this.cars) if (o !== c && !o.wreck) { const g = this.gap(o, c); if (g > 4 && g < 34 && Math.abs(o.d - c.d) < 1.7 && Math.abs(o.h - c.h) < 2) c.draft = 1; } }
     for (const c of this.cars) {
       const dt = this.players.some(p => p.slow > 0 && p !== c) && !(c.slow > 0) || c.frozen > 0 ? dt0 * .4 : dt0; if (c.frozen > 0) c.frozen -= dt0; // time warp
       c.inv = Math.max(0, c.inv - dt);
