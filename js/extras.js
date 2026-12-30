@@ -359,7 +359,7 @@ Object.assign(Game, {
   grab(q) {
     const P = this.P; q.m.visible = false; Snd.play(q.k === 'cash' ? 'cash' : 'pick'); q.t = { cash: 40, crate: 60 }[q.k] || 16;
     if (q.k === 'cash') this.award('cash', 'Cash', 100, false); else if (q.k === 'crate') { this.giveSpecial(); this.moveCrate(q); if (TRACK !== 'oval') { q.t = 1e9; q.wait = 25; } }
-    else if (q.k === 'ammo') { P.arms.forEach(a => { a.left = Math.min(a.ammo, a.left + Math.ceil(a.ammo * .4)); a.told = 0; }); UI.msg(P.arms.length ? 'Ammo +40%' : 'Ammo: buy a weapon in the shop'); UI.ammo(P); } else if (q.k === 'repair') { P.hp = Math.min(P.hpMax, P.hp + P.hpMax * .3); UI.msg('Repaired +30%'); } else { P.nitro = Math.min(1, P.nitro + .5); UI.msg('Nitro +50%'); }
+    else if (q.k === 'ammo') { P.arms.forEach(a => { a.left = Math.min(a.ammo, a.left + Math.ceil(a.ammo * .4)); a.told = 0; }); UI.msg(P.arms.length ? 'Ammo +40%' : 'Ammo, but no weapon yet'); UI.ammo(P); } else if (q.k === 'repair') { P.hp = Math.min(P.hpMax, P.hp + P.hpMax * .3); UI.msg('Repaired +30%'); } else { P.nitro = Math.min(1, P.nitro + .5); UI.msg('Nitro +50%'); }
   },
 
   // ---- weather ----
