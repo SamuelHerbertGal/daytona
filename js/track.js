@@ -68,7 +68,7 @@ const ENV = { tint: { value: new THREE.Color(1, 1, 1) }, amt: { value: 0 }, wet:
 function fenced(a, b, q, min = 1) { // the parts of a wall from a to b that stay when the openings of the little detours are taken out
   let L = [[a, b]]; for (const o of TRK.openings || []) if (o.q === q) for (const m of TRK.long ? [0] : [-TRK.LEN, 0, TRK.LEN]) L = L.flatMap(([x, y]) => o.b + m <= x || o.a + m >= y ? [[x, y]] : [[x, o.a + m], [o.b + m, y]].filter(p => p[1] - p[0] > min)); return L;
 }
-const nearWays = (x, z, r) => (TRK.ways || []).some(W => { if (Math.hypot(x - W.mid.x, z - W.mid.z) > W.mid.r + r + 8) return false; const f = W.find(x, z); return f.u > -r && f.u < W.n + r && Math.abs(f.x) < W.wide(clamp(f.u, 0, W.n)) + r; }); // is there a detour here?
+const nearWays = (x, z, r, calm = 1) => (TRK.ways || []).some(W => { if (!calm && W.calm) return false; if (Math.hypot(x - W.mid.x, z - W.mid.z) > W.mid.r + r + 8) return false; const f = W.find(x, z); return f.u > -r && f.u < W.n + r && Math.abs(f.x) < W.wide(clamp(f.u, 0, W.n)) + r; }); // is there a detour here?
 function trackStrip(s0, s1, step, cols, uvf) { // ribbon following the track; cols = list of [d, up]
   const p = [], uv = [], ix = [], v = new THREE.Vector3(), n = Math.round((s1 - s0) / step), c = cols.length;
   for (let i = 0; i <= n; i++) { const s = lerp(s0, s1, i / n); cols.forEach((q, j) => { TRK.pos(s, q[0], q[1] || 0, v); p.push(v.x, v.y, v.z); const u = uvf ? uvf(s, q[0], j) : [q[0], s]; uv.push(u[0], u[1]); }); }
