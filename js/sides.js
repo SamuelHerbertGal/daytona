@@ -10,7 +10,7 @@ const easeRound = (W, c, dt, G, w) => { for (const p of W.posts) { const du = p.
 // open ground: as wide as the land itself, from the edge of the road out to something you can see (here a field wall). It runs straight along the road, so nothing turns you back:
 // you drive where you like, and you are on the road again when you steer there. At its two ends the wall comes in to the road
 const openGround = (id, q, s0, s1, FAR = 38) => {
-  const IN = 8, k = s => smooth(s0, s0 + 62, s) * smooth(s1, s1 - 110, s), half = s => 2 + ((FAR - IN) / 2 - 2) * k(s), mid = s => q * (IN + half(s) - 3.5 * (1 - smooth(0, .25, k(s))) /* at its two ends it lies on the road, inside the wall there */), P = []; for (let s = s0; s < s1 - 6; s += 12) P.push([s, mid(s)]); P.push([s1, mid(s1)]);
+  const IN = TRACK === 'highway' ? TRK.W / 2 - 1 : 8, k = s => smooth(s0, s0 + 62, s) * smooth(s1, s1 - 110, s), half = s => 2 + ((FAR - IN) / 2 - 2) * k(s), mid = s => q * (IN + half(s) - 3.5 * (1 - smooth(0, .25, k(s))) /* at its two ends it lies on the road, inside the wall there */), P = []; for (let s = s0; s < s1 - 6; s += 12) P.push([s, mid(s)]); P.push([s1, mid(s1)]);
   return new Way({ id, side: 1, open: 1, shapes: 1, calm: 1, name: '', w(u) { return half(this.S ? this.get(this.S, u) : s0 + u); }, soft: 9, carve: 18, deep: .6, pts: path(P) });
 };
 const fieldWall = (W, g, q, from, to, side = 1) => { // dry stones along the far side, except between from and to, where something else stands
@@ -124,31 +124,33 @@ Object.assign(Build, {
   coins(W, L) { const k = Game.picks.find(p => p.k === 'cash')?.m; if (k) for (const [u, x] of L) { const m = k.clone(), p = W.pos(u, x), q = nearRoad(p, W.get(W.S, u)), d = slopeD(q.s, q.d); Game.scene.add(m); Game.picks.push({ k: 'cash', m, s: q.s, d, h: p.y - TRK.pos(q.s, d).y, t: 0 }); } },
 });
 
-if (TRACK === 'dirt') {
+if (TRACK === 'dirt' || TRACK === 'highway') {
+  const DIRT = TRACK === 'dirt', edge = TRK.W / 2;
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
-  // Each: side, from, to, how far out the fence stands. On the right it stands nearer, in front of the barn
-  for (const [id, side, s0, s1, far] of [['home', 1, 30, 505, 36], ['paddock', -1, 72, 505, 33] /* from behind the grandstand */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2465, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]]) {
+  // Each: side, from, to, how far out the fence stands. On the right of the dirt road it stands nearer, in front of the barn. On the highway only the right side (the left is the middle barrier and the oncoming lanes), and a wider road, so everything stands further out
+  for (const [id, side, s0, s1, far] of DIRT ? [['home', 1, 30, 505, 36], ['paddock', -1, 72, 505, 33] /* from behind the grandstand */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2465, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]] : [['farm1', 1, 960, 1540, 39] /* a tower block stands near its end */, ['farm2', 1, 2115, 2750, 44], ['farm3', 1, 3480, 4240, 44], ['farm4', 1, 5080, 5640, 44], ['farm5', 1, 7300, 8690, 44]]) {
     const W = openGround(id, side, s0, s1, far), L = W.n; W.carve = 0; // the ground stays as it is
-    const lumps = []; for (let u = 95, i = 0; u < L - (L < 500 ? 70 : 140) /* a short field has something up to nearer its end */; u += 85, i++) lumps.push([u, i % 3, 16.5 + (i * 5.3) % (far - 22)]); /* how far along, what, and how far out a heap lies */ // something every second or two: by turns a heap of earth to fly off, hay, crows
+    const lumps = []; for (let u = 95, i = 0; u < L - (L < 500 ? 70 : 140) /* a short field has something up to nearer its end */; u += 85, i++) lumps.push([u, i % 3, DIRT ? 16.5 + (i * 5.3) % (far - 22) : edge + 10 + (i * 5.3) % (far - edge - 15)]); /* how far along, what, and how far out a heap lies */ // something every second or two: by turns a heap of earth to fly off, hay, crows
     const at = (u, d) => side * d - W.get(W.D, u); // d metres out from the middle of the road, as a place across the field
-    W.bump = (u, x) => { const d = side * (W.get(W.D, u) + x); let y = -.62 * smooth(9, 12.5, d); for (const [a, kind, c] of lumps) if (!kind && u > a - 1 && u < a + 24) y += 1.6 * kicker(u, a, 16, 6) * smooth(5, 1.2, Math.abs(d - c)); return y; };
-    if (side > 0 && s0 < 1738 && s1 > 1738) { const r = RAMPS.find(r => r.s === 1738); let a = 0; while (W.S[a] < r.s) a++; let b = a; while (W.S[b] < r.s + r.len) b++; // the hay ramp on the road reaches a little way into the field: a car eases past its side
+    W.bump = (u, x) => { const d = side * (W.get(W.D, u) + x); let y = DIRT ? -.62 * smooth(9, 12.5, d) : -.6 * clamp((d - edge - .2) / 3.8, 0, 1) /* down the bank of the road */; for (const [a, kind, c] of lumps) if (!kind && u > a - 1 && u < a + 24) y += 1.6 * kicker(u, a, 16, 6) * smooth(5, 1.2, Math.abs(d - c)); return y; };
+    if (DIRT && side > 0 && s0 < 1738 && s1 > 1738) { const r = RAMPS.find(r => r.s === 1738); let a = 0; while (W.S[a] < r.s) a++; let b = a; while (W.S[b] < r.s + r.len) b++; // the hay ramp on the road reaches a little way into the field: a car eases past its side
       W.posts = [{ u: (a + b) / 2, x: at((a + b) / 2, r.d), r: r.w / 2, l: (b - a) / 2 + 1, h: r.hgt }]; W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
       for (const [u, kind, c] of lumps) {
-        if (!kind) Build.show(Build.grid(23, 14, (i, j) => { const v = W.pos(u + i, at(u + i, c - 5 + j / 14 * 10), .03); return [v.x, v.y, v.z]; }, { col: (i, j, p) => turf.clone().lerp(soil, smooth(.15, .7, kicker(u + i, u, 16, 6) * smooth(5, 1.2, Math.abs(j / 14 * 10 - 5)) + .25 * wob(p[0] * .7, p[2] * .7) - .1)).multiplyScalar((i > 16 ? .6 : .8 + .4 * i / 16) * (.85 + .3 * wob(p[0], p[2]))) }), earth, { cast: true }); // the heap of earth: grown over at its foot, bare and lighter up to its crest, dark behind it
-        const d = lerp(15, far - 6, q()), x = at(u, d);
+        if (!kind) Build.show(Build.grid(23, 14, (i, j) => { const half = 2.6 + 2.4 * Math.sqrt(Math.max(0, Math.sin(Math.PI * i / 22))), v = W.pos(u + i, at(u + i, c + (j / 7 - 1) * half), .03); /* rounded at both ends */ return [v.x, v.y, v.z]; }, { col: (i, j, p) => turf.clone().lerp(soil, smooth(.15, .7, kicker(u + i, u, 16, 6) * smooth(5, 1.2, Math.abs(j / 7 - 1) * (2.6 + 2.4 * Math.sqrt(Math.max(0, Math.sin(Math.PI * i / 22))))) + .25 * wob(p[0] * .7, p[2] * .7) - .1)).multiplyScalar((i > 16 ? .6 : .8 + .4 * i / 16) * (.85 + .3 * wob(p[0], p[2]))) }), earth, { cast: true }); // the heap of earth: grown over at its foot, bare and lighter up to its crest, dark behind it
+        const d = lerp(DIRT ? 15 : edge + 7, far - 6, q()), x = at(u, d);
         if (kind === 1) { Build.bales(W, u, x); Build.bales(W, u + 9, at(u + 9, d + (q() - .5) * 6)); }
         else if (kind === 2) { Build.crows(W, [0, 1, 2, 3, 4, 5].map(i => [u + i * 1.3 + q(), at(u, d + (q() - .5) * 6)])); Build.coins(W, [0, 1, 2].map(i => [u + 22 + i * 12, at(u + 22 + i * 12, far - 4)])); }
         else Build.coins(W, [[u + 30, at(u + 30, d)]]);
       }
       const e = u => side * (W.wide(u) + .5), wood = [0x8a6a44, 0x7a5c3a, 0x6a4e30]; // the fence at the far side, and at both ends in to the road
       for (let u = 1; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
-      for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (far - 13); if (d < 11.5) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
+      for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (far - 13); if (d < (DIRT ? 11.5 : edge + 4.5)) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
       Build.show(g);
     });
   }
+  if (DIRT) {
   // the shoulder: from the hump round the outside of the bend, past an opening half way, to just before the hay wagon
   const W = new Way({ id: 'shoulder', side: 1, shapes: 1, name: '', w: (u, L) => Math.min(flare(7.2, 8.5, 40, 40)(u, L), 6 + Math.min(u, L - u) * .12), soft: 9, carve: 15, deep: .5, tilt: (u) => .13 * smooth(80, 125, u) * smooth(235, 195, u), pts: path([[558, .6], [588, 9], [616, 18, -.7], [645, 24, -.6], [690, 26, .1], [735, 25, .2], [765, 20.5, -.3], [790, 14.6, -.1], [822, 14.4, -.1], [850, 22.5, -.8], [885, 24, -.6], [915, 18.5, -.5], [940, 8.5], [970, .6]]) });
   const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, jump = U(768) - 24, tab = U(858);
@@ -163,6 +165,7 @@ if (TRACK === 'dirt') {
     Build.fieldGate(W, g, U(842)); Build.bales(W, U(898), -3.2); Build.bales(W, U(906), 3); Build.crows(W, [[886, -1.5], [888, 1.8], [889.5, -3.4], [891, .4], [893, 3.1], [894.5, -1], [898, -3.9, 1.6], [898.1, -2.6, 1.6]].map(([s, x, y]) => [U(s), x, y])); Build.coins(W, [[130, 5], [144, 5.3], [158, 5]]); Build.nose(W, g, q, 'hay'); Build.show(g);
     W.step = (c, dt, G, w) => { const wet = !w.up && w.u > jump + 17 && w.u < jump + 26, mud = !w.up && w.u > tab && w.u < tab + 28 && w.x < -1; if (mud) { c.v -= c.v * .12 * dt; c.mud = Math.min(1, (c.mud || 0) + dt * .5); } if ((wet || mud) && c.v > 8) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .2, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, mud ? [.2, .13, .07] : [.72, .8, .82], .6, 14); };
   });
+  }
 }
 if (TRACK === 'pass') {
   // the ledge: after the first jump, up on to the shoulder of the mountain above the road, leaning out over it, down to an opening half way and up again to a rock step. Lean over its open side and you drop back on to the road
