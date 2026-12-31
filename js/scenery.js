@@ -205,7 +205,7 @@ Object.assign(Game, {
       F.along = 1; F.t += dt; const X = L.dir.x, Z = L.dir.z, n = Math.hypot(X, Z) || 1, x = X / n, z = Z / n; for (const g of this.geese) { const a = Math.sin(this.time * 7 + g.p), G = g.G; G.visible = true; G.position.set(L.at.x + x * g.z - z * g.x * 1.15, L.at.y + 1 + a * .12, L.at.z + z * g.z + x * g.x * 1.15); G.up.set(0, 1, 0); G.lookAt(G.position.x + x, G.position.y + L.dir.y * .6, G.position.z + z); g.w[0].rotation.z = a * .55; g.w[1].rotation.z = -a * .55; } return;
     }
     if (F.along) { F.along = 0; F.go = .01; F.s = c.s; F.d = 0; F.d0 = c.d; F.y = 5; F.h = 0; F.v = c.v; }
-    if (!F.go && ROAD && F.near > .8) { c.flock = 1; F.look = (F.look || 0) - dt; if (F.look <= 0) { F.look = .25; const B = this.shortcut(c); F.lean = B ? Math.sign(B.side) || -Math.sign(TRK.k(c.s + 60)) : 0; if (F.lean && !F.said) { F.said = 1; this.as(c, () => UI.msg('The geese know a short cut. Follow them into the bend')); } } }
+    if (!F.go && ROAD && F.near > .8) { c.flock = 1; F.look = (F.look || 0) - dt; if (F.look <= 0) { F.look = .25; const B = this.shortcut(c); F.lean = B ? Math.sign(B.side) || -Math.sign(TRK.k(c.s + 60)) : 0; if (F.lean && !F.said) { F.said = 1; this.as(c, () => UI.msg('The geese are turning off. Follow them!')); } } }
     sceneBase.gooseStep.call(this, dt); if (this.vee === F && !F.go) F.d0 = damp(F.d0, (F.lean || 0) * 4.5, F.lean ? 4 : 0, dt);
   },
   wildStep(dt) { // now and then a flock crosses the sky ahead, on its own business

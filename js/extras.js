@@ -13,32 +13,32 @@ const BOUNTY = 8000, TRUCK_PAY = 10000, LAKE_PAY = [6000, 4000, 2500, 2500], PAR
 const SKIP_V = 87, SONIC_V = 134.1, DECK = 31; // metres per second: 195 mph to skip on water, 300 mph for the sonic boom. DECK is the height of the blimp's back.
 const BLIMP = { s: 2200, d: -71, top: DECK }; // where it hangs
 const FEATS = [
-  { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph. Rocket engine, nitro and a tow from another car, or a very fast car.', pay: 15000 },
-  { id: 'skip', name: 'Stone skipper', how: 'Hit the lake at 195 mph or more and skip off the water three times.', pay: 10000 },
-  { id: 'water', name: 'Walk on water', how: 'Skip 120 metres across the lake and reach dry land. Or clear both big jumps on the highway in one race.', pay: 30000 },
-  { id: 'blimp', name: 'Stowaway', how: 'Hit the lake jump at about 270 mph and land on the blimp. Anything over 245 can bounce up onto it. Rocket engine plus nitro will do it. Or make both cliff jumps on the Himalayan pass in one race.', pay: 40000 },
-  { id: 'drop', name: 'Death from above', how: 'Drop off the blimp and land on a rival.', pay: 60000 },
+  { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph.', pay: 15000 },
+  { id: 'skip', name: 'Stone skipper', how: 'Skip off the lake three times, like a stone.', pay: 10000 },
+  { id: 'water', name: 'Walk on water', how: 'Skip all the way across the lake.', pay: 30000 },
+  { id: 'blimp', name: 'Stowaway', how: 'Land on the blimp.', pay: 40000 },
+  { id: 'drop', name: 'Death from above', how: 'Drop off the blimp onto a rival.', pay: 60000 },
   { id: 'hop', name: 'Hopscotch', how: 'Bounce off two cars without touching the ground.', pay: 25000 },
   { id: 'roll', name: 'Corkscrew', how: 'Land three barrel rolls in one jump.', pay: 20000 },
   { id: 'chain', name: 'Unstoppable', how: 'Build a chain all the way to triple pay.', pay: 10000 },
   { id: 'truck', name: 'Bank robber', how: 'Bust open a money truck.', pay: 10000 },
-  { id: 'vault', name: 'Bank heist', how: 'Smash through the steel vault. You need speed plus a heavy car, a strong shield or Juggernaut.', pay: 40000 },
-  { id: 'surf', name: 'Truck surfer', how: 'Drive up the catapult truck, brake to match its speed and stay on top for five seconds.', pay: 15000 },
-  { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof. Get there up the service ramp in the last turn, from the blimp by steering right when told to, or break the bank vault and use the lift it opens. Or fly over the city rooftops three times in one race.', pay: 75000 },
-  { id: 'boom', name: 'Boomtown', how: 'Wreck two cars with one set of exploding barrels. Rivals and police cars both count.', pay: 20000 },
-  { id: 'zap', name: 'Thunderbolt', how: 'In a thunderstorm, barrel roll in the air and lightning finds you. Then land near two rivals or police cars, on any track. Lightning on the road, a water skip or a blimp ride also charge you up.', pay: 40000 },
-  { id: 'twist', name: 'Twister', how: 'In the desert, let the tornado at the speedway throw you onto the blimp. Or let the one on the dirt road throw you, and land in one piece.', pay: 50000 },
-  { id: 'ice', name: 'Ice dancer', how: 'In the snow, drive down the dirt road onto the frozen lake, then hold S and steer to drift for four seconds. Or hold one drift on the snowy Himalayan pass until you have spent six seconds in its bends.', pay: 20000 },
+  { id: 'vault', name: 'Bank heist', how: 'Smash through the steel vault. Bring something heavy.', pay: 40000 },
+  { id: 'surf', name: 'Truck surfer', how: 'Stay on top of the catapult truck for five seconds.', pay: 15000 },
+  { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof.', pay: 75000 },
+  { id: 'boom', name: 'Boomtown', how: 'Wreck two cars with one set of red barrels.', pay: 20000 },
+  { id: 'zap', name: 'Thunderbolt', how: 'Catch lightning in the air, then land beside two rivals.', pay: 40000 },
+  { id: 'twist', name: 'Twister', how: 'Let a desert tornado carry you to the blimp.', pay: 50000 },
+  { id: 'ice', name: 'Ice dancer', how: 'Hold a long drift on the frozen lake.', pay: 20000 },
   { id: 'snow', name: 'Snow king', how: 'Win a race in the snow.', pay: 15000 },
   // These four open the locked roads, and the four after them are done on those roads
-  { id: 'getaway', name: 'Getaway driver', how: 'Win a race with the police still after you at three stars or more.', pay: 15000 },
+  { id: 'getaway', name: 'Getaway driver', how: 'Win with three police stars or more.', pay: 15000 },
   { id: 'copper', name: 'Cop trouble', how: 'Wreck five police cars in one race.', pay: 15000 },
-  { id: 'marathon', name: 'Sideways', how: 'Hold one drift for five seconds. Only the bends count.', pay: 10000 },
-  { id: 'high', name: 'Mountain air', how: 'Get 100 feet up in the air and come down in one piece.', pay: 15000 },
-  { id: 'grain', name: 'Against the grain', how: 'On the highway, drive a whole mile on the wrong side without a break.', pay: 30000 },
-  { id: 'heist', name: 'Clean getaway', how: 'In the city, rob the bank and then win the race with the police still after you.', pay: 40000 },
-  { id: 'barn', name: 'Over the barn', how: 'On the dirt road, drive fast up the big hay stack, steer right over the barn and land on the road behind it.', pay: 25000 },
-  { id: 'faith', name: 'Leap of faith', how: 'On the Himalayan pass, jump off the cliff and land two roads below.', pay: 40000 },
+  { id: 'marathon', name: 'Sideways', how: 'Hold one drift for five seconds, in the bends.', pay: 10000 },
+  { id: 'high', name: 'Mountain air', how: 'Fly 100 feet high and land in one piece.', pay: 15000 },
+  { id: 'grain', name: 'Against the grain', how: 'Drive a whole mile on the wrong side of the highway.', pay: 30000 },
+  { id: 'heist', name: 'Clean getaway', how: 'Rob the city bank, then win with the police still after you.', pay: 40000 },
+  { id: 'barn', name: 'Over the barn', how: 'Jump over the barn on the dirt road.', pay: 25000 },
+  { id: 'faith', name: 'Leap of faith', how: 'Jump off the Himalayan cliff and land two roads below.', pay: 40000 },
 ];
 const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' }, gate: { need: 45, h: 1.5, pay: 400, back: 1e9, label: 'Road opened', soft: 1 }, hay: { need: 30, h: 1.7, pay: 200, back: 1e9, label: 'Hay bale', soft: 1 }, rock: { need: 60, h: 2.4, pay: 600, back: 1e9, label: 'Rock smashed' }, hydrant: { need: 20, h: 1, pay: 300, back: 1e9, label: 'Fire hydrant', soft: 1 } };
 const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
@@ -139,7 +139,7 @@ Object.assign(Game, {
     if (off > 1.1 && !r?.jump) { UI.msg('Bad landing!'); c.v *= .78; this.hurt(c, 24, null, 1); return; }
     if (c.peak > 30.5) this.feat('high'); if (ROAD && r?.tw) this.feat('twist'); c.peak = 0; if (off > 1.1) return; /* a small bump just settles */ if (rolls >= 3) this.feat('roll'); if (fell) this.award('stunt', 'Sky dive', 2500);
     if (!r || (r.jump && T < 1.3 && !rolls)) return; if (T > .7) this.award('stunt', `Air time ${T.toFixed(1)}s`, T * 300); if (rolls) this.award('stunt', rolls > 1 ? `${rolls} barrel rolls` : 'Barrel roll', 800 * trick(rolls));
-    if (r.lake && TRK.wrap(c.s) > DIRT.b + (c.loft ? c.loft < 14 ? 1e9 : 30 : 0)) { /* carried over: no prize, unless your own nitro took you well past the bank */ this.award('stunt', 'Lake jump', LAKE_PAY[Math.min(3, this.lakes++)]); UI.msg('You cleared the lake! 245 mph gets you onto the blimp'); }
+    if (r.lake && TRK.wrap(c.s) > DIRT.b + (c.loft ? c.loft < 14 ? 1e9 : 30 : 0)) { /* carried over: no prize, unless your own nitro took you well past the bank */ this.award('stunt', 'Lake jump', LAKE_PAY[Math.min(3, this.lakes++)]); UI.msg('You cleared the lake! The blimp is only a little higher'); }
   },
   // Fast enough and the car skips off the water like a stone, losing a little speed each time. Too slow and it sinks.
   water(c) {
@@ -338,9 +338,9 @@ Object.assign(Game, {
     if (TRACK === 'oval') for (let s = -420; s <= 420; s += 20) for (const d of [-42.2, -56.5]) { const a = pt(s, d, .08); g.box(.5, .1, .5, { at: a, color: 0x20e070, glow: 1.6 }); }
     const mesh = new THREE.Mesh(g.build(), dbl); mesh.castShadow = mesh.receiveShadow = true; S.add(mesh);
     // overhead signs
-    const sign = (s, d, w, lines, bg, fg, y = 6.2, up) => { const t = canvasTex(1024, 256, (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = fg; c.lineWidth = 12; c.strokeRect(14, 14, W - 28, H - 28); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 128px "Saira Condensed",Arial'; c.fillText(lines[0], W / 2, 92, W - 80); c.font = '800 62px "Saira Condensed",Arial'; c.fillText(lines[1], W / 2, 192, W - 80); }), m = put(new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, color: 0xdddddd })), s, d, y); const q = new Geo(); for (const x of [-w / 2, w / 2]) q.box(.3, y + (up ? 4.6 : 1.6), .3, { at: [x, -y / 2 + (up ? -.9 : .6), -.2], color: 0x4a4e54, metal: .6, rough: .4 }); const post = new THREE.Mesh(q.build(), vmat()); post.castShadow = true; m.add(post); if (up) m.rotation.set(0, TRK.head(s) - Math.PI / 2, 0); /* beside a banked bend it still stands straight */ };
-    if (ROAD) this.roadSigns(sign); else if (TRACK === 'eight') { for (const r of RAMPS) if (r.hoop) sign(r.s - 60, r.d, 6.6, ['RAMP', 'JUMP THE CROSSING'], '#111318', '#ffd21f', 5.6); for (const r of RAMPS) if (r.roofs) sign(r.s - 46, 15.6, 5.6, ['ROOF PARKING', 'KEEP RIGHT'], '#0b4a8a', '#ffffff', 5.4, 1); for (const c of TRK.cross) sign(c - 150, 9, 6, ['CROSSING', 'LOOK BOTH WAYS'], '#b3140c', '#ffffff', 5.4); } else {
-    sign(DIRT.s0 + 70, DIRT.d(DIRT.s0 + 70), 15, ['LAKE JUMP', 'NEEDS NITRO'], '#7a1410', '#ffd21f'); sign(TRK.LEN - 560, PIT.c(560), 14, ['PIT LANE', 'GOOD AS NEW'], '#0b5a3c', '#ffffff'); sign(240, -12.6, 6.6, ['RAMP', '200 MPH?'], '#111318', '#ffd21f', 5.6); }
+    const sign = (s, d, w, lines, bg, fg, y = 6.2, up) => { const t = canvasTex(1024, 256, (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = fg; c.lineWidth = 12; c.strokeRect(14, 14, W - 28, H - 28); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 128px "Saira Condensed",Arial'; c.fillText(lines[0], W / 2, 84, W - 80); c.font = '800 82px "Saira Condensed",Arial'; c.fillText(lines[1], W / 2, 190, W - 80); }), m = put(new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, color: 0xdddddd })), s, d, y); const q = new Geo(); for (const x of [-w / 2, w / 2]) q.box(.3, y + (up ? 4.6 : 1.6), .3, { at: [x, -y / 2 + (up ? -.9 : .6), -.2], color: 0x4a4e54, metal: .6, rough: .4 }); const post = new THREE.Mesh(q.build(), vmat()); post.castShadow = true; m.add(post); if (up) m.rotation.set(0, TRK.head(s) - Math.PI / 2, 0); /* beside a banked bend it still stands straight */ };
+    if (ROAD) this.roadSigns(sign); else if (TRACK === 'eight') { for (const r of RAMPS) if (r.hoop) sign(r.s - 60, r.d, 6.6, r.look === 'tyres' ? ['USED TIRES', 'HELP YOURSELF'] : ['NO UNLOADING', 'ON THE TRACK'], '#111318', '#ffd21f', 5.6); for (const r of RAMPS) if (r.roofs) sign(r.s - 46, 15.6, 5.6, ['ROOF PARKING', 'KEEP RIGHT'], '#0b4a8a', '#ffffff', 5.4, 1); for (const c of TRK.cross) sign(c - 150, 9, 6, ['CROSSING', 'LOOK BOTH WAYS'], '#b3140c', '#ffffff', 5.4); } else {
+    sign(DIRT.s0 + 70, DIRT.d(DIRT.s0 + 70), 15, ['BOAT RAMP', 'LAUNCH SLOWLY'], '#7a1410', '#ffd21f'); sign(TRK.LEN - 560, PIT.c(560), 14, ['PIT LANE', 'GOOD AS NEW'], '#0b5a3c', '#ffffff'); sign(240, -12.6, 6.6, ['DELIVERIES', 'KEEP CLEAR'], '#111318', '#ffd21f', 5.6); }
     // cash: lines of it wherever driving is harder
     const cg = new Geo(); cg.cyl(.55, .55, .12, 24, { rot: [Math.PI / 2, 0, 0], color: 0xffc21a, rough: .25, metal: .6, glow: .5 }); cg.box(.14, .62, .16, { color: 0x2a8a3a, glow: .6 }); const coin = cg.build(), pm = this.picks[0].m.material, add = (s, d, h = 0) => { const m = new THREE.Mesh(coin, pm); S.add(m); this.picks.push({ k: 'cash', m, s, d, h, t: 0 }); };
     if (ROAD) for (const [s, d] of RD.cash) add(s, d); else if (TRACK === 'eight') for (let i = 0; i < 4; i++) { add(TRK.cross[0] + 330 + i * 14, 9.5); add(TRK.cross[1] + 330 + i * 14, -9.5); } else
@@ -359,7 +359,7 @@ Object.assign(Game, {
   grab(q) {
     const P = this.P; q.m.visible = false; Snd.play(q.k === 'cash' ? 'cash' : 'pick'); q.t = { cash: 40, crate: 60 }[q.k] || 16;
     if (q.k === 'cash') this.award('cash', 'Cash', 100, false); else if (q.k === 'crate') { this.giveSpecial(); this.moveCrate(q); if (TRACK !== 'oval') { q.t = 1e9; q.wait = 25; } }
-    else if (q.k === 'ammo') { P.arms.forEach(a => { a.left = Math.min(a.ammo, a.left + Math.ceil(a.ammo * .4)); a.told = 0; }); UI.msg(P.arms.length ? 'Ammo +40%' : 'Ammo: buy a weapon in the shop'); UI.ammo(P); } else if (q.k === 'repair') { P.hp = Math.min(P.hpMax, P.hp + P.hpMax * .3); UI.msg('Repaired +30%'); } else { P.nitro = Math.min(1, P.nitro + .5); UI.msg('Nitro +50%'); }
+    else if (q.k === 'ammo') { P.arms.forEach(a => { a.left = Math.min(a.ammo, a.left + Math.ceil(a.ammo * .4)); a.told = 0; }); UI.msg(P.arms.length ? 'Ammo +40%' : 'Ammo, but no weapon yet'); UI.ammo(P); } else if (q.k === 'repair') { P.hp = Math.min(P.hpMax, P.hp + P.hpMax * .3); UI.msg('Repaired +30%'); } else { P.nitro = Math.min(1, P.nitro + .5); UI.msg('Nitro +50%'); }
   },
 
   // ---- weather ----
@@ -405,14 +405,14 @@ Object.assign(Game, {
     const P = this.P; this.weatherStep(dt); if (this.state !== 'race' || !P) return; this.each(P => { this.chainT = Math.max(0, this.chainT - dt); this.specials(dt); this.passes(); this.sonic(P, dt); if (P.air || P.space) P.peak = Math.max(P.peak || 0, P.h); else if (!P.ride && !P.roof && !P.heli && !P.lift) P.peak = 0; }); this.blimpStep(dt); this.crateStep(dt); this.barrelStep(dt); this.weatherStunts(dt); this.secretStep(dt); this.comboStep(dt); if (!this.hauler && !this.noHaul && this.players[0].lap >= this.haulLap) this.spawnHauler(); this.haulStep(); for (const q of this.bars) if (q.t > 0) { q.t -= dt; if (q.t <= 0) q.m.visible = true; } this.intenseStep?.(dt);
     if (this.truckLap && P.lap === this.truckLap && !P.out) { this.truckLap = 0; this.spawnTruck(); }
     const gone = this.cars.filter(c => c.gone || (c.truck && (this.time - c.bornT > 50 && Math.abs(this.gap(c, P)) > 60))); if (gone.length) { gone.forEach(c => this.dropCar(c)); this.cars = this.cars.filter(c => !gone.includes(c)); }
-    if (TRACK === 'oval') this.each(P => { const at = TRK.wrap(P.s), tip = (k, a, t) => { if (!this.tips[k] && at > a && at < a + 60) { this.tips[k] = 1; UI.msg(t); } }; if (P.lap < 2 && Save.races < 3 && !P.wreck && P.h < 3) { tip('v', 2480, this.force(P) * 1.05 >= BARS.vault.need ? 'Vault ahead on the inside: you are tough enough!' : 'Bank vault ahead on the inside. Needs more speed or weight'); tip('r', 60, 'Ramp ahead: keep left, off the banking'); tip('l', 1200, P.sp === 'rocket' && !this.icy() ? 'Rocket plus nitro off the lake ramp reaches the blimp!' : 'Lake jump: dirt road on the left. Save nitro!'); } if (P.hp < P.hpMax * .55) tip('p' + P.lap, 3130, 'Pit lane on the left makes you good as new'); });
+    if (TRACK === 'oval') this.each(P => { const at = TRK.wrap(P.s), tip = (k, a, t) => { if (!this.tips[k] && at > a && at < a + 60) { this.tips[k] = 1; UI.msg(t); } }; if (P.lap < 2 && Save.races < 3 && !P.wreck && P.h < 3) { tip('v', 2480, this.force(P) * 1.05 >= BARS.vault.need ? 'Bank vault ahead on the inside. That door looks flimsy' : 'Bank vault ahead on the inside. That door looks solid'); tip('r', 60, 'Car transporter ahead on the left, with its ramp down'); tip('l', 1200, P.sp === 'rocket' && !this.icy() ? 'Dirt road on the left. That blimp over the lake looks close...' : 'Dirt road on the left, straight at the lake. Save your nitro'); } if (P.hp < P.hpMax * .55) tip('p' + P.lap, 3130, 'Pit lane on the left makes you good as new'); });
     for (const r of this.rings) if (Math.abs(lapGap(r.r.s + r.r.hoop.x, P.s)) < 260) for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, q = r.r.hoop.r + .35, p = r.m.localToWorld(new THREE.Vector3(Math.cos(a) * q, Math.sin(a) * q, 0)); this.fx.p(1, p, { x: Math.random() - .5, y: 1.5 + Math.random() * 2.5, z: Math.random() - .5 }, .35 + Math.random() * .35, .8, 1.5, [3.4, 1.1, .2], .7, -2); if (i < 1 && Math.random() < .4) this.fx.hot.add(p.x, p.y, p.z, Math.random() * 2 - 1, 2 + Math.random() * 4, Math.random() * 2 - 1, .8, .006); }
   },
 
   // ---- game controllers: written into the same fields the touch buttons use ----
   pads() {
-    const L = [...(navigator.getGamepads?.() || [])].filter(Boolean); if (!L.length) return; const i = this.players.indexOf(this.P), g = this.players.length > 1 && L.length === 1 ? (i ? L[0] : null) : L[i]; if (!g) return; const b = n => g.buttons[n]?.pressed || g.buttons[n]?.value > .3, T = this.touch, x = g.axes[0] || 0, was = this.P.padWas || {}, now = { sp: b(1) || b(3), w: b(5), st: b(9) };
-    T.on = 1; T.steer = b(14) ? -1 : b(15) ? 1 : Math.abs(x) > .15 ? x : 0; T.drift = b(4); T.brk = b(6); T.nitro = b(7); T.fire = b(0); T.back = b(2); if (now.sp && !was.sp) this.useSpecial(); if (now.w && !was.w && this.P.arms.length) this.setWeapon((this.P.wi + 1) % this.P.arms.length); this.P.padWas = now; if (now.st && !was.st) UI.pause(true);
+    const L = [...(navigator.getGamepads?.() || [])].filter(Boolean), T = this.touch, i = this.players.indexOf(this.P), g = this.players.length > 1 && L.length === 1 ? (i ? L[0] : null) : L[i]; if (!g) { if (T.pad) this.P.gasN = 0, Object.assign(T, { pad: 0, on: 0, steer: 0, drift: 0, brk: 0, nitro: 0, fire: 0, back: 0 }); return; } /* the controller is gone: let go of everything, and the gas setting counts again */ const b = n => g.buttons[n]?.pressed || g.buttons[n]?.value > .3, x = g.axes[0] || 0, was = this.P.padWas || {}, now = { sp: b(1) || b(3), w: b(5), st: b(9) };
+    T.on = T.pad = 1; T.steer = b(14) ? -1 : b(15) ? 1 : Math.abs(x) > .15 ? x : 0; T.drift = b(4); T.brk = b(6); T.nitro = b(7); T.fire = b(0); T.back = b(2); if (now.sp && !was.sp) this.useSpecial(); if (now.w && !was.w && this.P.arms.length) this.setWeapon((this.P.wi + 1) % this.P.arms.length); this.P.padWas = now; if (now.st && !was.st) UI.pause(true);
   },
 
   // ---- saving a race part-way ----
