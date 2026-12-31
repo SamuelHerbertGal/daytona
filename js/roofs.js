@@ -25,10 +25,16 @@ Object.assign(Game, {
   combo(id, P, at) { roofBase.combo.call(this, id, P, at); if (at === 'roof' && TRACK !== 'oval') P.homing = 0; }, // nothing pulls you back to the road from up here
   onRoad(s, d) { return this.P?.onr?.perch && !this.P.air ? true : roofBase.onRoad.call(this, s, d); },
   terrain(c, dt) {
-    this.tune(c); if (!c.me || !PADS.length || c.wreck || !(c.onr?.perch || (c.h > 2 && this.padAt(c.s, c.d, 3)))) return roofBase.terrain.call(this, c, dt);
+    if (TRACK === 'city' && c.me) this.roofEnd(c, dt); this.tune(c); if (!c.me || !PADS.length || c.wreck || !(c.onr?.perch || (c.h > 2 && this.padAt(c.s, c.d, 3)))) return roofBase.terrain.call(this, c, dt);
     const keep = this.ramps, was = c.air, on = c.onr, p = this.padAt(c.s, c.d); if (p?.over && c.air && c.h < p.hgt - 1.2 && c.h > p.hgt - 2.4 && c.vh > 0) c.vh = 0; /* under it there is a ceiling */ if (c.onr?.perch || (p && c.h > p.hgt - 1.2) || (c.air && c.h > 4)) this.ramps = PADS; try { roofBase.terrain.call(this, c, dt); } finally { this.ramps = keep; }
     if (!was && c.air && on?.up && lapGap(c.s, on.s) >= on.flat) c.vh = c.v * on.up / on.L; // off the high end of a sloping roof: a little hop
     if (was && !c.air && p && c.h > p.hgt - .5) { c.onr = p; c.exit = null; c.breeze = 0; c.psi *= .5; if (!(c.perchT > this.time)) { this.shake = .4; Snd.play('crash', .4); c.perched = c.s; this.as(c, () => { this.award('stunt', p.train ? 'Landed on the train' : p.over ? 'On top of the gallery' : p.stand ? 'Landed on the stands' : 'Rooftop landing', p.train ? 2500 : 1500); if (!p.row) this.secret(p.train ? 'hobo' : p.over ? 'gallery' : p.stand ? 'seats' : 'parkour'); }); } c.perchT = this.time + 6; }
+  },
+  roofEnd(c, dt) { // in the city there is nothing between the buildings: off a roof you hop across to the next one, or down on to the road
+    if (c.way || c.lift || c.wreck || (c.onr?.perch && !c.air)) { c.topOf = c.way || c.lift || c.wreck ? null : c.onr; c.roofHop = 0; return; }
+    const r = c.topOf; if (!r) return; if (!c.air) { c.topOf = null; return; } const q = Math.sign(r.d), x = c.d * q, n = x > 16 && PADS.find(p => { const g = lapGap(p.s, c.s); return p !== r && p.d * q > 0 && g > -p.flat && g < 50; });
+    if (!c.roofHop) { c.roofHop = 1; const T = n ? Math.max(.35, (lapGap(n.s, c.s) + 6) / Math.max(c.v, 20)) : 0, up = n ? (n.hgt - c.h) / T + this.gravity(c) * T / 2 : 7; c.vh = Math.max(c.vh, up); }
+    if (!n && x > 7.5) { c.hopV = Math.min(20, (c.roofHop++ > 1 ? c.hopV : 0) + 50 * dt); c.d = q * Math.max(7.5, x - Math.min(c.hopV, (x - 7.5) * 3 + 2) * dt); if (c.psi * q > 0) c.psi = damp(c.psi, 0, 8, dt); }
   },
   bounds(c) { // down between the shops and the street? The car comes back over the pavement, it does not jump there
     if (c.me && c.roof && !c.air && !c.wreck) return; /* on the grandstand it has its own edges */ const d0 = c.d; this.tune(c); this.headOn(c, 1 / 60); this.edge2(c); const j = c.d - d0; if (TRACK === 'eight' && c.me) { const g = this.gnd(c.s, c.d); if (c.air && c.gp != null && !c.space && !c.heli && !c.lift && (c.updraft || this.nearPad(c))) c.h = Math.max(.1, c.h + clamp(c.gp - g, -.7, .7)); c.gp = g; } /* over sloping ground, sideways is still level */ if (c.me && TRACK !== 'oval' && !c.wreck && !c.lift && !c.heli && !c.air && Math.abs(j) > .6) { c.d = d0 + Math.sign(j) * .5; c.inv = Math.max(c.inv || 0, .1); }
