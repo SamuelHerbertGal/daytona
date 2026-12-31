@@ -127,12 +127,12 @@ Object.assign(Build, {
 if (TRACK === 'dirt') {
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
   // Each: side, from, to, how far out the fence stands. On the right it stands nearer, in front of the barn
-  for (const [id, side, s0, s1, far] of [['stubble', 1, 1215, 2465, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36]]) {
+  for (const [id, side, s0, s1, far] of [['home', 1, 30, 505, 36], ['paddock', -1, 72, 505, 33] /* from behind the grandstand */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2465, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]]) {
     const W = openGround(id, side, s0, s1, far), L = W.n; W.carve = 0; // the ground stays as it is
-    const lumps = []; for (let u = 95, i = 0; u < L - 140; u += 85, i++) lumps.push([u, i % 3, 16.5 + (i * 5.3) % (far - 22)]); /* how far along, what, and how far out a heap lies */ // something every second or two: by turns a heap of earth to fly off, hay, crows
+    const lumps = []; for (let u = 95, i = 0; u < L - (L < 500 ? 70 : 140) /* a short field has something up to nearer its end */; u += 85, i++) lumps.push([u, i % 3, 16.5 + (i * 5.3) % (far - 22)]); /* how far along, what, and how far out a heap lies */ // something every second or two: by turns a heap of earth to fly off, hay, crows
     const at = (u, d) => side * d - W.get(W.D, u); // d metres out from the middle of the road, as a place across the field
     W.bump = (u, x) => { const d = side * (W.get(W.D, u) + x); let y = -.62 * smooth(9, 12.5, d); for (const [a, kind, c] of lumps) if (!kind && u > a - 1 && u < a + 24) y += 1.6 * kicker(u, a, 16, 6) * smooth(5, 1.2, Math.abs(d - c)); return y; };
-    if (side > 0) { const r = RAMPS.find(r => r.s === 1738); let a = 0; while (W.S[a] < r.s) a++; let b = a; while (W.S[b] < r.s + r.len) b++; // the hay ramp on the road reaches a little way into the field: a car eases past its side
+    if (side > 0 && s0 < 1738 && s1 > 1738) { const r = RAMPS.find(r => r.s === 1738); let a = 0; while (W.S[a] < r.s) a++; let b = a; while (W.S[b] < r.s + r.len) b++; // the hay ramp on the road reaches a little way into the field: a car eases past its side
       W.posts = [{ u: (a + b) / 2, x: at((a + b) / 2, r.d), r: r.w / 2, l: (b - a) / 2 + 1, h: r.hgt }]; W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
