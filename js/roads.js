@@ -356,7 +356,7 @@ const ROADSIDE = {
       for (let i = -4; i <= 4; i++) bx(8 + i * 3.2, 3.9, 3.6, 1.2, 1.8, .2, i ? 0x2a2018 : 0xb0281c, { glow: 0 }); for (const a of [-33, 27.5]) for (const b of [-19.1, 18.5]) { bx(a, b, 1.2, 1.6, 2.4, 1.6, W); bx(a, b, 2.7, 1, .8, 1, Y, { glow: .5 }); }
       for (const [a, c] of [[-22, 0x2a5ad8], [-18, 0xf4f2ea], [-14, 0xd8281e], [-10, 0x2a9a4a]]) { bx(a, 17.5, 4, .16, 8, .16, 0x6a4a30); bx(a + .9, 17.5, 5.6, 1.6, 4, .06, c); }
     }
-    shrine(250, -hw - 17, 1.3); shrine(LEN - 260, -hw - 18, .8);
+    shrine(250, -hw - 17, 1.3); shrine(LEN - 376, -hw - 21, .8);
     for (const s of [pm, pm + RD.twin]) { const d = LANE.c + 10; on(g, s, d, 1.9, 20, 4, 6, { color: 0x857a6c, rough: 1 }); on(g, s, d, 4.2, 21.4, .4, 7.4, { color: 0x4d3a2a, rough: 1 }); on(g, s, d - 3.2, 5.2, 12, 1, .2, { color: 0xffc21a, glow: 1.1 }); } // a lonely stone hut: the pit stop
     // a far wall of white peaks
     { const Q = []; for (let s = S0; s <= S1; s += 60) { const p = TRK.pos(s, 0); Q.push([p.x, p.z]); } const sunk = (x, z) => { let b = 1e12; for (const q of Q) b = Math.min(b, (q[0] - x) ** 2 + (q[1] - z) ** 2); return 900 * smooth(1000, 790, Math.sqrt(b)); }; // their feet go under where the real mountains stand, or they would cut through them
@@ -364,7 +364,7 @@ const ROADSIDE = {
     // bare rock near the top, then pine woods, and a village where the road comes out
     for (let i = 0; i < 2600; i++) { const s = 3600 + Math.sqrt(R()) * (S1 - 3600), d = (R() < .5 ? -1 : 1) * (19 + R() * R() * 230); TRK.pos(s, d, 0, V); tr0(V.x, V.z, 2, 5 + R() * 9, 23); }
     for (const W of WAYS) if (W.pines) { const q = rng(941), p = new THREE.Vector3(); for (let i = 0; i < W.pines; i++) { const u = 30 + q() * (W.n - 60), k = q() < .72 ? -1 : 1, x = k * (W.wide(u) + 3 + q() * q() * (k < 0 ? 38 : 9)), h = 6 + q() * 8; W.pos(u, x, 0, p); if (Math.abs(nearRoad(p, W.get(W.S, u), 4).d) > hw + 6.5) tr0(p.x, p.z, 2, h, 0); } } // a wood on both sides of a side path
-    const hut = (s, d, w = 9) => { for (let k = 0; k < 14 && nearWays(TRK.pos(s, d, 0, V).x, V.z, w / 2 + 2.5); k++) d += Math.sign(d) * 3; /* not on a side path */ on(g, s, d, 1.9, w, 4, 7, { color: 0xb8a488, rough: .95 }); on(g, s, d, 4.2, w + 1.4, .5, 8.4, { color: 0x6a3a26, rough: .9 }); on(g, s, d - Math.sign(d) * 3.55, 1.6, 1.2, 2.2, .15, { color: 0x2a5a9a }); for (const e of [-w / 3, w / 3]) on(g, s + e, d - Math.sign(d) * 3.55, 2.1, 1.1, 1.1, .15, { color: 0xffd890, glow: .7 }); };
+    const hut = (s, d, w = 9) => { for (let k = 0; k < 14 && nearWays(TRK.pos(s, d, 0, V).x, V.z, w / 2 + 2.5); k++) d += Math.sign(d) * 3; /* not on a side path */ const face = -Math.sign(d); TRK.pos(s, d, 0, V); const x = V.x, z = V.z, y = Math.min(V.y, hAt(x, z)) + .1; Build.house(g, new THREE.Matrix4().makeRotationY(TRK.head(s)).setPosition(x, y, z), { w, l: 7, h: 3.8, face, q: () => .5, load: 1 + Math.floor(s) % 4 }); { const h = TRK.head(s); TRK.solids.push({ x, z, c: Math.cos(h), s: Math.sin(h), w: w / 2, l: 3.5, top: y + 4 }); } };
     for (let i = 0; i < 26; i++) hut(LEN - 330 + i * 34 + R() * 12, (i % 2 ? 1 : -1) * (hw + 13 + R() * 34)); stand(LEN - 30, 3, 1, 4, 0x9a8468); arch(LEN, -hw - 1.6, hw + 1.6, 8, 0xd8231c);
   },
 };
