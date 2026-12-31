@@ -332,8 +332,8 @@ if (TRACK === 'pass') {
 }
 if (TRACK === 'pass') {
   // the valley floor on the right, open ground all the way (see openGround). First the summer pasture: over two swells, along an old dyke that crosses from right to left and breaks off, through a camp of herders with their rugs out to dry, and through the bed of a lake that has dried up and off its bank, between mounds of gravel that a glacier left
-  const W = openGround('valley', 1, 8768, 9912);
-  const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, r0 = U(8824), K0 = U(8864), K1 = K0 + 66, P0 = U(9084), P1 = P0 + 46, PL = P1 + 8, M0 = U(9156), DYKE = 1.45; 
+  const W = openGround('valley', 1, 7990, 9912, s => lerp(20, 38, smooth(8450, 8720, s))); // from just after the pit lane: at first a narrow slope with the river far below, then the wide valley floor
+  const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, b0 = U(8768) /* where the wide valley floor begins */, r0 = U(8824), K0 = U(8864), K1 = K0 + 66, P0 = U(9084), P1 = P0 + 46, PL = P1 + 8, M0 = U(9156), DYKE = 1.45; 
   const crown = u => lerp(4.4, -3.6, smooth(K0 + 8, K1 - 8, u)); // where the top of the dyke is
   W.bump = (u, x) => { let y = .5 * hump(u - x * .5, r0, r0 + 18) + .7 * hump(u - x * .5, r0 + 18, r0 + 38); y += (DYKE * smooth(K0, K0 + 18, u) * (1 - smooth(0, 2.6, u - K1)) + .35 * kicker(u, K1 - 12, 12, 2.6)) * smooth(4.4, 1.4, Math.abs(x - crown(u))); /* the dyke: ride along the top of it, or cross it */
     const in_ = smooth(P0, P0 + 14, u) * smooth(P1, P1 - 14, u); y += in_ * (.75 * smooth(4.4, 8.6, Math.abs(x)) - 1.15); /* the lake was here */ y += kicker(u, P1 - 6, 14, 2.6) * (.45 + .95 * smooth(-1.6, 2.4, x)); /* its bank, high on the right */
@@ -348,8 +348,8 @@ if (TRACK === 'pass') {
     for (const [at, a, b] of [[K1, -7.4, .4], [PL, -9, 15]]) for (let x = a; x < b; x += .84) { const top = W.pos(at - .2, x).y, foot = W.pos(at + 2.7, x).y, h = top - foot; if (h < .3) continue; const k = Math.max(1, Math.round(h / .42)); for (let j = 0; j < k; j++) { const u = at + .35 + j * .36, y = foot + h * (k - j - .5) / k - .07 - W.pos(u, x).y; Build.box(g, W, u, x + (j % 2) * .4 + q() * .1, y, .75, h / k * 1.05, .8, { color: tones[q() * 4 | 0], rough: 1, yaw: (q() - .5) * .16 }); } }
     for (let i = 0; i < 70; i++) { const u = K0 + 12 + q() * (K1 - K0 - 14), s = q() < .5 ? 1 : -1, x = crown(u) + s * (3.9 + q() * .7), r = .12 + q() * .13; if (Math.abs(x) > e(u) - .4) continue; Build.rock(g, W.pos(u, x, 0), r, tones[q() * 4 | 0], q, .6); } // small stones that rolled off it
     // grass, and stones that lie about: many more of them where the glacier was
-    for (let i = 0; i < 900; i++) { const u = 14 + q() * (n - 28), s = q() < .6 ? 1 : -1, p = lie(W.pos(u, s * (e(u) + .2 + q() * q() * 9))); if (onRoadside(p, u, 2.2) || u > P0 + 4 && u < P1 - 4 && q() < .6) { q(); continue; } p.y -= .06; Build.grass(blades, p, [0x5f7a34, 0x7c8a44, 0x8c8a4c][i % 3], .35 + q() * .45, q); }
-    for (let i = 0; i < 260; i++) { const far = q() < .6, u = far ? M0 - 8 + q() * 74 : 18 + q() * (n - 36), s = q() < .6 ? 1 : -1, r = .16 + q() * q() * (far ? 1.15 : .5), p = lie(W.pos(u, W.wide(u) + 1.1 + r * 1.2 + q() * (far ? 9 : 4) + (s < 0 ? 4 : 0))); if (onRoadside(p, u, 2.6 + r)) continue; Build.rock(g, p, r, tones[q() * 4 | 0], q, .75); }
+    for (let i = 0; i < 900; i++) { const u = b0 + 14 + q() * (n - b0 - 28), s = q() < .6 ? 1 : -1, p = lie(W.pos(u, s * (e(u) + .2 + q() * q() * 9))); if (onRoadside(p, u, 2.2) || u > P0 + 4 && u < P1 - 4 && q() < .6) { q(); continue; } p.y -= .06; Build.grass(blades, p, [0x5f7a34, 0x7c8a44, 0x8c8a4c][i % 3], .35 + q() * .45, q); }
+    for (let i = 0; i < 260; i++) { const far = q() < .6, u = far ? M0 - 8 + q() * 74 : b0 + 18 + q() * (n - b0 - 36), s = q() < .6 ? 1 : -1, r = .16 + q() * q() * (far ? 1.15 : .5), p = lie(W.pos(u, W.wide(u) + 1.1 + r * 1.2 + q() * (far ? 9 : 4) + (s < 0 ? 4 : 0))); if (onRoadside(p, u, 2.6 + r)) continue; Build.rock(g, p, r, tones[q() * 4 | 0], q, .75); }
     // black tents of yak hair, held up by ropes over poles outside. local: x along, z across
     const tent = (s, x, yaw, k) => { const u = U(s), p = lie(W.pos(u, e() + x + 11)), h = W.head(u) + yaw, F = new THREE.Matrix4().makeRotationY(h).setPosition(p.x, p.y - .05, p.z).multiply(new THREE.Matrix4().makeScale(k, k, k)), P = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(F), M = (x, y, z) => F.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)), R = [[1.3, 2.35, .07], [2, 1.72, .9], [2.7, 1.2, 1.8], [3.35, .72, 2.7]], hair = [0x2c2521, 0x352c26, 0x29221e];
       for (let r = 1; r < 4; r++) { const [X0, Y0, Z0] = R[r - 1], [X1, Y1, Z1] = R[r]; for (const [a, b] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]]) g.quad([a[0] * X1, Y1, a[1] * Z1], [b[0] * X1, Y1, b[1] * Z1], [b[0] * X0, Y0, b[1] * Z0], [a[0] * X0, Y0, a[1] * Z0], { m: F, color: hair[r - 1], rough: 1 }); }
@@ -392,6 +392,31 @@ if (TRACK === 'pass') {
     const stook = (() => { const b = new Geo(); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; b.cyl(.13, .24, 1.35, 7, { at: [Math.cos(a) * .3, .66, Math.sin(a) * .3], rot: [Math.sin(a) * -.28, 0, Math.cos(a) * .28], color: i % 2 ? 0xa8905a : 0x97804c, rough: 1 }); } b.cyl(.3, .3, .1, 12, { at: [0, .95, 0], color: 0x8a6a2a, rough: 1 }); return b.build(); })(); for (const [s, x] of [[9757, -3], [9764, 3.2], [9784, 0]]) Build.smash(W, { u: U(s), x, l: .8, w: 1.9, h: 1.5, name: 'Hay!', pay: 100, dust: [.75, .6, .28] }, [-1.3, 0, 1.3].map((d, i) => [stook, (i % 2) * .5, d, 0, [0, i * 1.3, 0], .1])); // sheaves drying in the lane
     Build.crows(W, [[9748, -1.6], [9749, 2.2], [9751, .5], [9752, -3.2], [9753.5, 3.6], [9755, 1]].map(([s, x]) => [U(s), x])); Build.coins(W, [[LIPS[1] + 5, 4], [LIPS[1] + 13, 4], [S0 + 34, 5.6], [S0 + 46, 5.8], [S0 + 58, 5.6]]); Build.show(g); Build.show(blades, null, { cast: false }); /* so much grass is too much for the shadows */
     const step = W.step; W.step = (c, dt, G, w) => { step?.(c, dt, G, w); if (w.up > 0 || w.u < S0 + 10 || w.u > S1 - 10 || w.x > .4 || w.x < -9.5 || Math.abs(c.v) < 8) return; const bar = W.bump(w.u, w.x) > -.32; c.v -= c.v * (bar ? .02 : .07) * dt; if (!bar) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.72, .82, .86], .6, 14); };
+  } });
+}
+if (TRACK === 'pass') {
+  // before the valley floor: the slope between the road and the drop to the river. It leans away from the road, ribs of rock and turf cross it, heaps to fly off, a stream that runs over the edge, hay, yaks, crows
+  const W = WAYS.find(W => W.id === 'valley'), was = W.bump;
+  const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, A = U(8040), B = U(8720), BR = U(8404), RIBS = [[8098, 1], [8124, -1], [8150, 1], [8500, -1], [8524, 1]].map(([s, k]) => [U(s), k]), HEAPS = [[8206, 15.5, 1.5], [8318, 11.5, 1.3], [8356, 15, 1.7], [8610, 14, 1.6]].map(([s, d, h]) => [U(s), d, h]);
+  W.bump = (u, x) => {
+    let y = was(u, x); if (u >= B + 40) return y; const d = W.get(W.D, u) + x, k = smooth(A - 30, A + 20, u) * (1 - smooth(B - 40, B + 40, u));
+    y -= k * clamp((d - 9.5) * .2, 0, 2.1); /* the lean of the slope */
+    for (const [a, s] of RIBS) y += .5 * hump(u + s * x * .7, a, a + 9); // slanting ribs
+    for (const [a, c, h] of HEAPS) y += h * kicker(u, a, 15, 4) * smooth(4.6, 1.4, Math.abs(d - c));
+    return y - .55 * hump(u, BR - 7, BR + 7); // the bed of the stream
+  };
+  PLACES.push({ W, look: (W, g, q) => {
+    const at = (u, d) => d - W.get(W.D, u), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], blades = new Geo();
+    for (let i = 0; i < 150; i++) { const d = 8.6 + q() * 11, u = BR + (q() - .5) * 7 + (d - 14) * .25; Build.rock(g, W.pos(u, at(u, d), -.02), .09 + q() * .16, [0x9aa4a8, 0x6f7a80, 0xc9d6da][i % 3], q, .4); }
+    for (const [a, s] of RIBS) for (let i = 0; i < 26; i++) { const x = (i / 25 * 2 - 1) * W.wide(a), u = a + 4.5 - s * x * .7 + (q() - .5) * 1.6; if (W.get(W.D, u) + x > 9.5) Build.rock(g, W.pos(u, x, -.04), .14 + q() * .16, tones[q() * 4 | 0], q, .55); }
+    for (const [a, c, h] of HEAPS) for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const u = a + 5 + i * 1.2; Build.rock(g, W.pos(u, at(u, c + e * 3), -.1), .18 + q() * .2, tones[q() * 4 | 0], q, .7); }
+    for (let i = 0; i < 650; i++) { const u = A + q() * (B - A), x = (q() * 2 - 1) * (W.wide(u) + 1.6); if (W.get(W.D, u) + x < 9.2) continue; Build.grass(blades, W.pos(u, x, -.06), [0x5f7a34, 0x7c8a44, 0x8c8a4c][i % 3], .3 + q() * .45, q); }
+    for (let i = 0; i < 120; i++) { const u = A + q() * (B - A), r = .25 + q() * q() * 1.1; Build.rock(g, W.pos(u, W.wide(u) + 1.4 + r + q() * 3, -.3), r, tones[q() * 4 | 0], q, .8); } // boulders along the edge, beyond the wall
+    for (const s of [8186, 8192, 8454, 8462, 8660]) Build.bales(W, U(s), at(U(s), 12 + (s % 7)));
+    for (const [s, d, yaw, k, gr] of [[8270, 22.5, 2.2, 1, 1], [8282, 23.5, -.5, .85, 1], [8566, 24, 1.2, 1, 1]]) { const u = U(s); Build.yak(g, W, u, W.wide(u) + 2.2, yaw, k, gr); }
+    for (const s of [8246, 8540]) Build.crows(W, [0, 1, 2, 3, 4].map(i => [U(s) + i * 1.5, at(U(s) + i * 1.5, 10.5 + (i * 2.7) % 7)]));
+    Build.coins(W, [[8224, 16], [8236, 17], [8374, 16], [8386, 17], [8410, 13], [8630, 15], [8680, 18]].map(([s, d]) => [U(s), at(U(s), d)]));
+    Build.show(g); Build.show(blades, null, { cast: false });
   } });
 }
 if (TRACK === 'pass') {
