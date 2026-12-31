@@ -420,6 +420,42 @@ if (TRACK === 'pass') {
   } });
 }
 if (TRACK === 'pass') {
+  // open ground on the right from just after the start: the slope under the summit, between the road and the drop to the river. It leans away from the road; slanting ribs, heaps of rock to fly off, a long back of rock that
+  // you ride along and that breaks off, old snow, drifts to smash, cairns, prayer flags, and a chorten beyond the wall
+  const W = openGround('summit', 1, 40, 628, 21.5);
+  const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, RIBS = [[118, 1], [142, -1], [322, -1], [346, 1]].map(([s, k]) => [U(s), k]), HEAPS = [[188, 15.5, 1.4], [268, 12.5, 1.1], [300, 17, 1.6], [520, 14.5, 1.5]].map(([s, d, h]) => [U(s), d, h]), B0 = U(398), B1 = U(452), D = 14;
+  W.bump = (u, x) => {
+    const d = W.get(W.D, u) + x, k = smooth(U(60), U(130), u) * smooth(U(590), U(520), u), off = smooth(9.2, 11.5, d) /* level where it meets the road */;
+    let y = -k * clamp((d - 9.5) * .2, 0, 2.1);
+    for (const [a, s] of RIBS) y += .55 * off * hump(u + s * x * .8, a, a + 10);
+    for (const [a, c, h] of HEAPS) y += h * kicker(u, a, 14, 3.5) * smooth(4.2, 1.3, Math.abs(d - c));
+    return y + 1.6 * smooth(B0, B0 + 20, u) * (1 - smooth(0, 2.8, u - B1)) * smooth(4.2, 1.4, Math.abs(d - D));
+  };
+  place(W, (W, g, q) => {
+    const at = (u, d) => d - W.get(W.D, u), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], cols = [0x2a5ad8, 0xf4f2ea, 0xd8281e, 0x2a9a4a, 0xf2c21a], wood = { color: 0x6a4e34, rough: 1 }, blades = new Geo(), n = W.n;
+    Build.land(W, { R: 30, nx: 40, step: 1, rough: 1.1, brow: 2.6 }); fieldWall(W, g, q, U(236), U(250));
+    for (const [a, s] of RIBS) for (let i = 0; i < 30; i++) { const x = (i / 29 * 2 - 1) * W.wide(a), u = a + 5 - s * x * .8 + (q() - .5) * 1.8; if (W.get(W.D, u) + x > 10) Build.rock(g, W.pos(u, x, -.04), .2 + q() * .24, tones[1 + (q() * 3 | 0)] , q, .6); }
+    for (const [a, c, h] of HEAPS) for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const u = a + 4 + i * 1.2; Build.rock(g, W.pos(u, at(u, c + e * 2.9), -.1), .2 + q() * .24, tones[q() * 4 | 0], q, .7); }
+    // the back of rock: its flanks, and the broken end
+    for (let i = 0; i < 90; i++) { const u = B0 + 8 + q() * (B1 - B0 - 9), e = q() < .5 ? -1 : 1; Build.rock(g, W.pos(u, at(u, D + e * (2.8 + q() * .9)), -.12), .18 + q() * .3, tones[q() * 4 | 0], q, .7); }
+    for (let d = D - 3.2; d <= D + 3.2; d += .75) { const x = at(B1, d), top = W.pos(B1 - .2, x).y, foot = W.pos(B1 + 2.9, x).y, h = top - foot; for (let j = 0, k = Math.round(h / .45); j < k; j++) Build.box(g, W, B1 + .4 + j * .42, x + (q() - .5) * .2, foot + h * (k - j - .5) / k - .07 - W.pos(B1 + .4 + j * .42, x).y, .78, h / k * 1.05, .8, { color: tones[q() * 4 | 0], rough: 1, yaw: (q() - .5) * .2 }); }
+    for (let i = 0; i < 260; i++) { const u = 30 + q() * (n - 60), x = (q() * 2 - 1) * (W.wide(u) + 1.6); if (W.get(W.D, u) + x < 9.6) continue; Build.grass(blades, W.pos(u, x, -.06), [0x8c8a4c, 0x9a8a50, 0x7c7a48][i % 3], .2 + q() * .35, q); }
+    for (let i = 0; i < 170; i++) { const u = 24 + q() * (n - 48), r = .2 + q() * q() * 1; if (W.wide(u) < 4.5) continue; Build.rock(g, W.pos(u, W.wide(u) + 1.3 + r + q() * 3.5, -.3), r, tones[q() * 4 | 0], q, .8); } // boulders along the edge, beyond the wall
+    // cairns beyond the wall, and lines of prayer flags strung between poles out there
+    const out = (s, m) => W.pos(U(s), W.wide(U(s)) + m, 0);
+    for (const s of [132, 366, 556]) { const p = out(s, 1.9); let y = p.y - .2; for (let i = 0; i < 6; i++) { const r = .7 - i * .09; Build.rock(g, new THREE.Vector3(p.x, y + r * .45, p.z), r, tones[i % 4], q, .6); y += r * .7; } Build.rod(g, new THREE.Vector3(p.x, y - .3, p.z), new THREE.Vector3(p.x, y + 1.6, p.z), .05, wood); g.box(.7, .45, .03, { at: [p.x + .38, y + 1.3, p.z], color: s < 200 ? cols[2] : s < 400 ? cols[0] : cols[4], rough: .9 }); }
+    for (const [a, b] of [[170, 196], [438, 466]]) { const A = out(a, 2), B = out(b, 2); A.y += 4.6; B.y += 4.6; for (const p of [A, B]) Build.rod(g, p.clone().setY(p.y - 6), p.clone().setY(p.y + .3), .1, wood); let old = A; const N = 34, yaw = Math.atan2(-(B.z - A.z), B.x - A.x); for (let i = 1; i <= N; i++) { const t = i / N, p = A.clone().lerp(B, t); p.y -= 6 * t * (1 - t); Build.rod(g, old, p, .02, { color: 0xb09a6c, rough: 1, seg: 4 }); g.box(.5, .46, .02, { m: new THREE.Matrix4().makeRotationY(yaw).setPosition((old.x + p.x) / 2, (old.y + p.y) / 2 - .26, (old.z + p.z) / 2).multiply(new THREE.Matrix4().makeRotationX((q() - .5) * .7)), color: cols[i % 5], rough: .9 }); old = p; } }
+    // a chorten: three steps, a dome, a gilt spire
+    { const u = U(243), p = W.pos(u, W.wide(u) + 2.6, 0), M = (y) => new THREE.Matrix4().makeRotationY(W.head(u)).setPosition(p.x, p.y + y, p.z); for (const [w, h, y] of [[3.4, 2.4, -.5], [2.7, .5, .95], [2, .45, 1.42]]) g.box(w, h, w, { m: M(y), color: 0xe8e2d4, rough: .95 }); g.box(3.5, .16, 3.5, { m: M(.72), color: 0x9a3a2a, rough: 1 }); g.add(new THREE.SphereGeometry(.95, 18, 10, 0, TAU, 0, Math.PI / 2), { m: M(1.62).multiply(new THREE.Matrix4().makeScale(1, 1.15, 1)), color: 0xf2eee2, rough: .9 }); g.box(.6, .42, .6, { m: M(2.9), color: 0xd8b25a, rough: .5 }); g.cyl(.03, .3, 1.3, 10, { at: [p.x, p.y + 3.75, p.z], color: 0xc99a2e, rough: .4 }); }
+    // drifts of snow that have slid down on to it, and crows
+    const lump = r => { const b = new Geo(); Build.rock(b, new THREE.Vector3(), r, 0xeaf0f6, q, .7); return b.build(); }, L = [lump(.75), lump(.6), lump(.5)]; for (const [s, d] of [[228, 12.5], [376, 17], [486, 12.6]]) { const u = U(s); Build.smash(W, { u, x: at(u, d), l: 1, w: 2.4, h: 1.3, name: 'Snow drift', pay: 100, dust: [.92, .95, 1] }, [[0, -1.6, 0], [1, -.5, .1], [0, .5, 0], [1, 1.6, 0], [2, -1, .55], [2, .1, .7], [2, 1.1, .5]].map(([k, e, y], i) => [L[k], (i % 2) * .5, e, y + .25, [0, i * 1.1, 0], .2])); }
+    Build.crows(W, [0, 1, 2, 3, 4].map(i => [U(334) + i * 1.5, at(U(334) + i * 1.5, 11 + (i * 2.7) % 7)]));
+    Build.coins(W, [[B1 + 9, D], [B1 + 19, D], [U(314), 17], [U(325), 17.5], [U(534), 14.5], [U(545), 15]].map(([u, d]) => [u, at(u, d)]));
+    Build.show(g); Build.show(blades, null, { cast: false });
+    W.posts = [{ u: U(260), d: TRK.W / 2 + 2, r: .15, l: .2, h: 9 }]; W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); // one post of the flags that hang across the road stands in the field
+  });
+}
+if (TRACK === 'pass') {
   // the village fields, open ground out to a field wall (see openGround), with the village lane winding across them: past a water mill (over the stone causeway, or through the ford), over the roof of a stable that is dug into a mound, past trees, through the gate of the village,
   // over the threshing floor, and over the wall of the last field or round it. c(u) = where the lane lies across the field
   const W = openGround('lane', -1, 9330, 9898), E = 7.5;
