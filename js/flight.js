@@ -221,7 +221,7 @@ Object.assign(Game, {
     L.hops = L.t - (L.hopAt ?? -9) > 2 ? 1 : L.hops + 1; L.hopAt = L.t; L.hop = 1; L.down = 0; L.met = 1; L.g = 24; L.vy = Math.sqrt(48 * (h + 1.2)); L.veer = turnBy((L.veer || 0) + L.a - a); /* you see it come round, not flip */ L.a = L.a0 = a; L.v = L.v0 = Math.max(L.v, 18); L.to = null; this.shake = .6; Snd.play('crash', .5);
   },
   roadBelow(L) { // the road it slides to: the one beside it, or else one well below. Never up the mountain
-    const a = this.flyUnder(L, L.at.x, L.at.z, ROAD ? L.at.y + 4 : 1e9); if (!a || a.far < 30 || a.y < L.at.y - a.far * .15) return a; return this.flyUnder(L, L.at.x, L.at.z, L.at.y - 12) || a;
+    const a = this.flyUnder(L, L.at.x, L.at.z, ROAD ? L.at.y + 4 : 1e9); if (!a || a.far < 30 || a.y < L.at.y - a.far * .15) return a; const b = this.flyUnder(L, L.at.x, L.at.z, L.at.y - 12); return b && (b.far < 150 || a.far > 150) ? b : a; /* on a valley floor the road beside it is the one it can reach, even when it hardly lies lower */
   },
   homeTurn(c, L) { // how far it has to come round to run on to the road below and along it
     const t = L.to || this.roadBelow(L); if (!t) return 0; const V = this.flyV2 = this.flyV2 || new THREE.Vector3(), on = Math.abs(t.d) < TRK.W / 2; if (on) return turnBy(TRK.head(t.s) + clamp(t.d * .03, -.25, .25) - L.a); TRK.pos(t.s + clamp(t.far * .5, 6, 40), 0, 0, V); return turnBy(Math.atan2(-(V.z - L.at.z), V.x - L.at.x) - L.a);
