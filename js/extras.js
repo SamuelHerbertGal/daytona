@@ -165,7 +165,7 @@ Object.assign(Game, {
   },
   weaken(q, by, c) { if (q.t > 0) return; q.need = q.k === 'glass' ? 0 : q.need * by; if (q.need > 35) { this.fx.sparks(q.m.position, { x: 0, y: 0, z: 0 }, 8, 7); return; } const B = BARS[q.k]; q.t = B.back; q.need = B.need; q.m.visible = false; const p = q.m.position.clone(), v = { x: 0, y: 0, z: 0 }; if (q.k !== 'glass') this.fx.boom(p, v, 1); for (let i = 0; i < 40; i++) this.fx.p(1, p, { x: (Math.random() - .5) * 16, y: Math.random() * 13, z: (Math.random() - .5) * 16 }, 1, .3, .1, q.k === 'vault' ? [3.4, 2.3, .4] : [.8, 1.8, 2.4], .9, 13, .4); Snd.noise(5000, 900, .6, .5); this.as(c, () => this.award('smash', q.k === 'vault' ? 'Vault blown open' : B.label, B.pay * .6)); this.as(c, () => this.smashed(q.k)); },
   smashed(k) { this.broke = this.broke || {}; this.broke[k] = 1; if ((this.broke.glass || this.broke.brick) && this.broke.vault) this.secret('demo'); if (k === 'vault' && this.pad) setTimeout(() => { if (this.state === 'race') UI.msg('The vault hid a roof lift! Look for green arrows before the line', 1); }, 2400); },
-  blastProps(s, d, r, dmg, c) { if (!c.me) return; for (const q of this.barrels) if (!(q.t > 0) && !q.fuse && Math.hypot(lapGap(q.s, s), q.d - d) < r + 2) { q.fuse = .16; q.by = c; } for (const q of this.bars) if (Math.hypot(lapGap(q.s, s), Math.max(0, Math.abs(q.d - d) - q.w / 2)) < r) this.weaken(q, dmg < 60 ? .5 : .3, c); },
+  blastProps(s, d, r, dmg, c) { if (!c.me) return; for (const q of this.barrels) if (!(q.t > 0) && !q.fuse && Math.hypot(lapGap(q.s, s), q.d - d) < r + 2 && this.inReach(this.blastAt, q.m.position, r)) { q.fuse = .16; q.by = c; } for (const q of this.bars) if (Math.hypot(lapGap(q.s, s), Math.max(0, Math.abs(q.d - d) - q.w / 2)) < r && this.inReach(this.blastAt, q.m.position, r + q.w / 2 + 3)) this.weaken(q, dmg < 60 ? .5 : .3, c); },
   shotProps(q, dt) { // did a flying shot reach something breakable?
     for (const p of [...this.barrels, ...this.bars]) { if (p.t > 0 || Math.abs(lapGap(p.s, q.s)) > 1.6 + Math.abs(q.v) * dt || Math.abs(p.d - q.d) > (p.w ? p.w / 2 : 1.3) || q.h > 4) continue; if (q.w.id === 'blaster') this.hitProp(p, q.w, q.c); return true; } return false;
   },
@@ -300,7 +300,7 @@ Object.assign(Game, {
     const P = this.P; for (const k of ['jug', 'rkt', 'slow']) if (P[k] > 0) { P[k] -= dt; if (P[k] <= 0) { P[k] = 0; P.inv = Math.max(P.inv, k === 'slow' ? 0 : 1); } } if (P.wreck) P.jug = P.rkt = 0;
     P.big = damp(P.big || 1, P.jug > 0 ? 1.8 : 1, 6, dt); if (P.big < 1.01 && !P.jug) P.big = 1; P.wid = P.wid0 * P.big; P.len = P.len0 * P.big;
     if (P.rkt > 0) for (let i = 0; i < 3; i++) this.fx.p(1, P.G.localToWorld(new THREE.Vector3((Math.random() - .5) * .8, .6, -P.S.L / 2)), { x: P.vel.x * .55, y: Math.random() * 2, z: P.vel.z * .55 }, .3, 1.6, .3, i ? [4, 1.6, .3] : [1.2, 2.4, 6], .9);
-    for (const k of this.strikes) { k.t -= dt; if (k.t <= 0 && !k.done) { k.done = 1; const p = k.o.wpos.clone(); this.fx.arcs.add(p.clone().setY(p.y + 70), p.clone().setY(p.y + 1), .09, .09, null, 0, [2.6, 1.1, .3], 2); this.blast(p, k.o.s, k.o.d, P, 130, 6); } } this.strikes = this.strikes.filter(k => !k.done);
+    for (const k of this.strikes) { k.t -= dt; if (k.t <= 0 && !k.done) { k.done = 1; const p = k.o.G.position.clone(); this.fx.arcs.add(p.clone().setY(p.y + 70), p.clone().setY(p.y + 1), .09, .09, null, 0, [2.6, 1.1, .3], 2); this.blast(p, k.o.s, k.o.d, P, 130, 6); } } this.strikes = this.strikes.filter(k => !k.done);
   },
 
   // ---- money truck ----

@@ -132,7 +132,7 @@ Object.assign(Game, {
     this.fields = this.fields.filter(q => q.t > 0);
   },
   diveBomb(c) { // hit the ground hard with the wings open
-    c.wing = c.dive = 0; const p = c.wpos.clone().setY(c.wpos.y + .5); this.fx.boom(p, c.vel, 1.2); this.fx.rings[this.fx.ri].s = 4; Snd.play('boom'); this.shake = 1; this.award('stunt', 'Dive bomb', 1200); this.blastProps(c.s, c.d, 14, 80, c); for (const o of this.cars) if (o !== c && !o.wreck && !o.haul && Math.abs(this.gap(o, c)) < 22) this.hurt(o, 999, c, 0, 'stomp');
+    c.wing = c.dive = 0; const p = c.wpos.clone().setY(c.wpos.y + .5); this.fx.boom(p, c.vel, 1.2); this.fx.rings[this.fx.ri].s = 4; Snd.play('boom'); this.shake = 1; this.award('stunt', 'Dive bomb', 1200); this.blastAt = c.G.position; this.blastProps(c.s, c.d, 14, 80, c); this.blastAt = null; for (const o of this.cars) if (o !== c && !o.wreck && !o.haul && Math.abs(this.gap(o, c)) < 22 && this.inReach(c.G.position, o.G.position, 22)) this.hurt(o, 999, c, 0, 'stomp');
   },
   boating(c, dt) { // the Tidebreaker on the lake
     c.nitro = Math.min(1, c.nitro + dt * .22); c.boat = (c.boat || 0) + dt; if (c.boat > 1) { c.boat = 0; this.award('stunt', 'Driving on water', 350, false); } if (this.T.wet && !(c.charged > 0) && c.boatLap !== c.lap) { c.boatLap = c.lap; this.charge(c, 'The storm water charged you up!'); }
