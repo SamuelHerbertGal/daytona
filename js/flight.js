@@ -58,6 +58,9 @@ Object.assign(Game, {
     c.lift = { sim: 1, own: 1, r: { s: c.s, d: c.d, leap: o.r?.leap || { s: c.s, name: '', pay: 0 } }, jump: o.r, R, s0: c.s, a, a0: a, v: o.v, v0: o.v, vy: o.vy, g: o.g, at, dir: new THREE.Vector3(Math.cos(a), .1, -Math.sin(a)), k: 0, t: 0, tr: o.tr || 0, down: 0, look: 0 };
     c.air = 0; c.from = null; c.onr = null; c.exit = null; c.h = Math.max(c.h, 1); c.vh = 0; c.breeze = c.drift = c.over = 0; c.wing = 0; if (o.r) this.flyLine(c, c.lift);
   },
+  overBrink(c, q) { // over an open edge of the mountain road: from there the car really falls, on to the slope or a side path below, and drives on
+    if (!HILL || !c.me || this.auto || c.wreck) return false; const v = Math.max(c.v, 14), psi = q * clamp(c.psi * q, Math.min(.35, 4 / v), Math.max(.12, Math.asin(Math.min(1, 13 / v)))), was = c.psi; c.psi = psi; this.release(c, { v, g: 22, vy: TRK.slope0(c.s) * v + 1 }); c.psi = was; const L = c.lift; L.wide = 1; L.brink = q; L.veer = turnBy(psi - was); this.chainT = 0; Snd.noise(900, 120, 1.2, .5); return true;
+  },
   roadSeen(c, L) { // the road it knows about, a good way ahead. On a rocket it gets there and needs more
     const R = L.R, V = new THREE.Vector3(), end = SOAR && !TRK.long ? Math.min(c.s + (ROAD ? 1000 : 1300), Math.ceil(L.s0 / TRK.LEN) * TRK.LEN + (ROAD ? 200 : 600)) : Math.min(c.s + 2600, TRK.LEN + 200); for (let s = R.length ? R[R.length - 1][3] + 6 : c.s - 150; s < end; s += 6) { TRK.pos(s, 0, 0, V); R.push([V.x, V.z, V.y, s]); }
   },
@@ -223,7 +226,11 @@ Object.assign(Game, {
   roadBelow(L) { // the road it slides to: the one beside it, or else one well below. Never up the mountain
     const a = this.flyUnder(L, L.at.x, L.at.z, ROAD ? L.at.y + 4 : 1e9); if (!a || a.far < 30 || a.y < L.at.y - a.far * .15) return a; const b = this.flyUnder(L, L.at.x, L.at.z, L.at.y - 12); return b && (b.far < 150 || a.far > 150) ? b : a; /* on a valley floor the road beside it is the one it can reach, even when it hardly lies lower */
   },
-  homeTurn(c, L) { // how far it has to come round to run on to the road below and along it
+  pathUnder(c, L) { // fallen over the edge above a side path, and not steering back: the slope leads down to that path. How far to turn for it
+    const q = L.brink; if (!q || c.steer * q < -.3) { L.brink = 0; return null; } for (const W of WAYS) { if (!W.side || W.door?.q !== q || Math.hypot(L.at.x - W.mid.x, L.at.z - W.mid.z) > W.mid.r + 25) continue; const f = W.find(L.at.x, L.at.z); if (f.u < 8 || f.u > W.n - 45 || Math.abs(f.x) > 24 || W.get(W.Y, f.u) > L.at.y + 1) continue; const p = W.pos(f.u + clamp(L.v * .55, 12, 40), clamp(f.x, -3, 3), 0, this.flyV3 = this.flyV3 || new THREE.Vector3()); return turnBy(Math.atan2(-(p.z - L.at.z), p.x - L.at.x) - L.a); } return null;
+  },
+  homeTurn(c, L) {
+    const e0 = L.brink ? this.pathUnder(c, L) : null; if (e0 != null) return e0; // how far it has to come round to run on to the road below and along it
     const t = L.to || this.roadBelow(L); if (!t) return 0; const V = this.flyV2 = this.flyV2 || new THREE.Vector3(), on = Math.abs(t.d) < TRK.W / 2; if (on) return turnBy(TRK.head(t.s) + clamp(t.d * .03, -.25, .25) - L.a); TRK.pos(t.s + clamp(t.far * .5, 6, 40), 0, 0, V); return turnBy(Math.atan2(-(V.z - L.at.z), V.x - L.at.x) - L.a);
   },
   dust(c, L, n) { const T = this.T; for (let i = 0; i < n; i++) this.fx.smoke(L.at, { x: c.vel.x * .4 + (Math.random() - .5) * 9, y: 1, z: c.vel.z * .4 + (Math.random() - .5) * 9 }, 1.2, T.snow ? .8 : .5, .35); },
