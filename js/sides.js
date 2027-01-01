@@ -894,7 +894,7 @@ if (TRACK === 'pass') {
   const W = new Way({ id: 'ford', side: 1, calm: 1, name: 'The old bridge', enter: false, climb: 1, ford: 1, far: 340, w: u => lerp(9, 5, smooth(20, 90, u)), soft: 10, pts: path([[3040, 318, -130.9], [3092, 308, -133.8], [3130, 282, -135], [3153, 240, -125], [3170, 195, -109], [3186, 152, -90], [3208, 104, -72.5]]) });
   W.step = (c, dt, G, w) => {
     const C = WAYS.find(v => v.id === 'climb'), at = W.pos(w.u, w.x, 0, new THREE.Vector3()), a = W.head(w.u) - c.psi;
-    if (w.u > W.n - 8 && c.v > 0) { const f = C.find(at.x, at.z), cd = G.cd, dx = f.x - w.x; G.onTo(c, C, f.u, f.x, a); if (cd != null && G.P === c) G.cd = cd + dx; } // the far end: it runs on as the herders' track
+    if (w.u > W.n - 8 && c.v > 0) { const f = C.find(at.x, at.z); G.onTo(c, C, f.u, f.x, a); } // the far end: it runs on as the herders' track
     else if (w.u < 1 && c.v <= 0) { c.way = null; G.release(c, { at, v: 0, vy: 0, g: 24 }); c.lift.a = c.lift.a0 = a; } // backed off its foot: on to the ground, where you were
   };
   place(W, (W, g) => {

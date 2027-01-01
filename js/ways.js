@@ -113,7 +113,7 @@ Object.assign(Game, {
     if (dt > 0) w.aside = clamp((w.x - x) * q / dt, 0, 25);
   },
   onTo(c, W, u, x, from) { // from = the heading you arrive with, if that is not along the road
-    const a = from ?? TRK.head(c.s) - c.psi, p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), base = TRK.long ? 0 : Math.round((c.s - W.get(W.S, u)) / TRK.LEN) * TRK.LEN; if (this.cd != null && this.P === c) this.cd += x - c.d; c.way = { W, u, x, base, off: c.h, t: 0, over: 0 }; if (!c.air && !c.lift) this.slideOver(c, 0); c.psi = clamp(turnBy(W.head(u) - a), -.6, .6); c.air = 0; c.vh = 0; c.exit = null; c.onr = null; c.breeze = 0; c.over = 0; c.updraft = 0; c.wall = null; this.follow(c);
+    const a = from ?? TRK.head(c.s) - c.psi, p = TRK.pos(c.s, c.d, 0, this.wv = this.wv || new THREE.Vector3()), base = TRK.long ? 0 : Math.round((c.s - W.get(W.S, u)) / TRK.LEN) * TRK.LEN; if (this.cd != null && this.P === c) this.cd += x - (c.way ? c.way.x : c.d) /* from one side path straight on to the next, the view already counts from the old one */; c.way = { W, u, x, base, off: c.h, t: 0, over: 0 }; if (!c.air && !c.lift) this.slideOver(c, 0); c.psi = clamp(turnBy(W.head(u) - a), -.6, .6); c.air = 0; c.vh = 0; c.exit = null; c.onr = null; c.breeze = 0; c.over = 0; c.updraft = 0; c.wall = null; this.follow(c);
     if (!c.wayOnce) c.wayOnce = new Set(); if (W.start) W.start(c, this);
   },
   follow(c) { const w = c.way, W = w.W, p = W.pos(w.u, w.x, 0, this.wv2 = this.wv2 || new THREE.Vector3()), s = w.base + W.get(W.S, w.u), h = TRK.head(s), o = TRK.pos(s, 0, 0, this.wv3 = this.wv3 || new THREE.Vector3()); c.s = s; c.d = slopeD(s, (p.x - o.x) * Math.sin(h) + (p.z - o.z) * Math.cos(h)); c.h = p.y + (w.up || 0) - TRK.pos(s, c.d, 0, o).y; },
