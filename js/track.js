@@ -50,7 +50,7 @@ const DIRT = TRACK !== 'oval' ? { s0: 1e9, s3: -1, b: 1e9, d: () => 0, on: () =>
 // Openings in the pit wall, on both sides of the start line, so you can change your mind about a pit stop
 PIT.doors = TRACK === 'oval' ? [[100, 190], [260, 350]] : []; PIT.door = s => { const m = foldS(s); return PIT.doors.find(q => m > q[0] && m < q[1]); };
 // How far down the infield you can drive. A grassy bank runs along that line, so you can see it coming
-const BANK = { h: 3.4, w: 13, lim(s) { const m = TRK.wrap(s), far = lerp(-75, -92, smooth(PIT.half, PIT.end, foldS(s))); return m > DIRT.s0 && m < DIRT.s3 ? Math.min(far, lerp(-92, -170, smooth(1740, 1850, m) * smooth(2570, 2430, m))) : far; }, y(s, d) { if (TRACK !== 'oval' || d > -50 || foldS(s) < PIT.half) return 0; const L = this.lim(s); return d > L + this.w ? 0 : this.h * smooth(L + this.w, L - 2, d) * smooth(PIT.half, PIT.half + 40, foldS(s)); } };
+const BANK = { h: 3.4, w: 13, lim(s) { const m = TRK.wrap(s), far = lerp(-75, -92, smooth(PIT.half, PIT.end, foldS(s))); return m > DIRT.s0 && m < 2700 ? Math.min(far, lerp(-92, -264, smooth(1560, 1740, m) * smooth(2700, 2330, m))) : far; /* behind the lake, so all of it is open to you; it comes back in slowly */ }, y(s, d) { if (TRACK !== 'oval' || d > -50 || foldS(s) < PIT.half) return 0; const L = this.lim(s); return d > L + this.w ? 0 : this.h * smooth(L + this.w, L - 2, d) * smooth(PIT.half, PIT.half + 40, foldS(s)); } };
 if (TRACK === 'oval') { const v = new THREE.Vector3(); let a = 0, b = 0; for (let s = 1700; s < 2400; s++) { TRK.pos(s, DIRT.d(s), 0, v); if (LAKE.inside(v.x, v.z)) { a = a || s; b = s; } } DIRT.a = a; DIRT.b = b; } // where the road meets the water
 // every ramp has its own shape. bow above 0 is a rounded mound, below 0 curls up into a kicker; lean tips it to one side; back is the far slope
 const rampH = (r, x, d = r.d) => { const u = Math.min(1, x / r.len), f = u + (r.bow || 0) * u * (1 - u), b = r.back && !r.box && x > r.len ? Math.max(0, 1 - (x - r.len) / r.back) : 1; if (r.plank) return r.base + (r.hgt - r.base) * f * b * clamp((r.w / 2 + .5 - Math.abs(d - r.d)) / .9, 0, 1); /* planks on a roof: they start at the roof, and their sides slope too */ return Math.max(0, (r.hgt + (r.lean || 0) * (d - r.d)) * f * b); };
@@ -215,16 +215,14 @@ function gateBarriers(G, upd, streets, n, pass) {
   });
 }
 
-function infieldBank(G, add, grass, V, R, upd) { // the grassy bank round the infield, and a line of buoys where that line crosses the lake
-  const g = new Geo(), wet = s => { TRK.pos(s, BANK.lim(s) + 4, 0, V); return LAKE.inside(V.x, V.z); }, prof = [[16, 0], [13, 0], [9, 0], [5, 0], [1.5, 0], [-2, 0], [-5, .3], [-9, -.5], [-14, -2], [-20, -3.45], [-24, -3.9]];
+function infieldBank(G, add, grass, V, R, upd) { // the grassy bank round the infield. It runs behind the lake
+  const prof = [[16, 0], [13, 0], [9, 0], [5, 0], [1.5, 0], [-2, 0], [-5, .3], [-9, -.5], [-14, -2], [-20, -3.45], [-24, -3.9]];
   let p = [], uv = [], ix = [], k = 0; const n = prof.length, flush = () => { if (k > 1) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(ix); q.computeVertexNormals(); add(q, grass); } p = []; uv = []; ix = []; k = 0; };
   for (let s = PIT.half; s <= 4000 - PIT.half; s += 5) {
-    const L = BANK.lim(s); let near = 1; for (let e = -30; e <= 30; e += 5) if (wet(s + e)) { near = Math.min(near, clamp((Math.abs(e) - 5) / 25, 0, 1)); } if (near <= 0) { flush(); if (s % 25 === 0 && wet(s)) { TRK.pos(s, L, 0, V); G.userData.buoys = G.userData.buoys || []; G.userData.buoys.push([V.x, V.z]); } continue; }
-    const end = smooth(PIT.half, PIT.half + 40, foldS(s)) * near; for (const [o, y] of prof) { TRK.pos(s, L + o, 0, V); const h = y + (o > -2 ? BANK.h * smooth(BANK.w, -2, o) : BANK.h), rough = o < 9 && o > -18 ? Math.sin(s * .07 + o) * .12 : 0; p.push(V.x, -.63 + (h + rough) * end, V.z); uv.push(L + o, s); }
+    const L = BANK.lim(s);
+    const end = smooth(PIT.half, PIT.half + 40, foldS(s)); for (const [o, y] of prof) { TRK.pos(s, L + o, 0, V); const h = y + (o > -2 ? BANK.h * smooth(BANK.w, -2, o) : BANK.h), rough = o < 9 && o > -18 ? Math.sin(s * .07 + o) * .12 : 0; p.push(V.x, -.63 + (h + rough) * end, V.z); uv.push(L + o, s); }
     if (k++) for (let j = 0; j < n - 1; j++) { const a = (k - 2) * n + j, b = a + n; ix.push(a, b, a + 1, b, b + 1, a + 1); }
   } flush();
-  for (const [x, z] of G.userData.buoys || []) { g.cyl(.42, .5, .7, 14, { at: [x, -.1, z], color: 0xe8641a, rough: .5 }); g.cyl(.12, .4, .5, 14, { at: [x, .5, z], color: 0xf4f4f0, rough: .5 }); }
-  if (G.userData.buoys) { const m = add(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 })); m.matrixAutoUpdate = true; upd.push((dt, t) => { m.position.y = Math.sin(t * 1.3) * .08; }); }
 }
 function buildWorld(scene, Q) {
   const W = TRK.W, out = W / 2 + 1, G = new THREE.Group(), V = new THREE.Vector3(), R = rng(42), vm = makeVMat(), upd = []; scene.add(G);
