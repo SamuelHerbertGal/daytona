@@ -411,6 +411,13 @@ const ROADSIDE = {
         for (let i = 0; i < n; i++) { const s0 = from + i * l, inner = far(s0, s0 + l); roofHouse(1, s0, s0 + l, inner, Math.max(5.08, last.hgt - .04 - .45 * (i + 1)), (i / 2 | 0) % 4, false, Math.max(OUT, inner + 10)); } }
       // and on past it, behind the pit lane where it joins the road again: from the garage roof up in small steps to the shops
       [5.08, 5.5, 5.95, 6.4, 6.85].forEach((h, i) => roofHouse(1, 2700 + i * 16.2, 2700 + (i + 1) * 16.2, IN + 7, h, (i + 1) % 4, false, Math.max(OUT, OUT + 9 - 3 * i)));
+      // Tall buildings rise out of the back of these rows here and there. Their lower wing on the street side is the way round: a low wall slants in across the
+      // roof and leads you on to it (roofs.js holds the car inside it). [s where the tower starts, its length, side of the road, height]
+      TRK.towers = [[720, 22, -1, 27], [1160, 20, -1, 33], [1520, 24, 1, 30], [500, 22, 1, 25]].map(([s, l, q, H], i) => { const mid = s + l / 2, d = q * (IN + 9 + 5.7), k = (i + 1) % 4;
+        TRK.pos(mid, d, 0, V); block(V.x, V.z, TRK.head(mid), l, H, 11.4, k); dress(V.x, V.z, TRK.head(mid), l, 11.4, H, k);
+        const e = [0, 1].map(j => { TRK.pos(s - 36 + j * 36, 0, 0, V); let h = 0; for (const p of TRK.pads) { const x = lapGap(s - 36 + j * 36 + (j ? -.5 : .5), p.s); if (p.roof && Math.sign(p.d) === q && x >= 0 && x <= p.flat) h = Math.max(h, p.hgt); } return h; });
+        for (let n = 0; n < 12; n++) { const b = new THREE.BoxGeometry(1, 1, 1), P = b.attributes.position; for (let v = 0; v < P.count; v++) { const j = n + (P.getX(v) < 0 ? 0 : 1); TRK.pos(s - 36 + j * 3, q * lerp(OUT - .3, IN + 9, j / 12) + (P.getZ(v) < 0 ? -.22 : .22), 0, V); P.setXYZ(v, V.x, lerp(e[0], e[1], j / 12) + (P.getY(v) < 0 ? -.5 : .8), V.z); } b.computeVertexNormals(); g.add(b, { color: n % 2 ? 0x7c746a : 0x8c847a, rough: .9 }); }
+        return { s, l, q }; });
     }
     { const Q = rng(3030), corner = 30; // the closing row: side by side with no gap, the fronts a little in and out
       for (const [ax, az, dx, dz, len, rot] of [[X0, Z0, 1, 0, X1 - X0, 0], [X0, Z1, 1, 0, X1 - X0, 0], [X0, Z0, 0, 1, Z1 - Z0, Math.PI / 2], [X1, Z0, 0, 1, Z1 - Z0, Math.PI / 2]]) {
