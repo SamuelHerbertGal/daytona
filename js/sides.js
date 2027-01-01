@@ -278,6 +278,34 @@ function roughGround(W, side, seed, deep, keep, streamAt, yard) {
   };
 }
 
+// shallow water standing on a field, from a dry strip beside the road out to the fence. A floating car (see FLOATS) keeps its speed there and carves round like on the lake, and the
+// Tidebreaker fills its nitro; other cars splash through and lose speed. In snow it is ice and plain ground
+const FLOODS = []; // their water, for the weather
+function floodLook(m, T) { // muddy water with the sky of the day in it; in snow it is ice
+  m.color.set(T.ice ? 0xbfd8e4 : 0x4f7478); m.roughness = T.ice ? .35 : .07; m.metalness = T.ice ? 0 : .3; m.userData.sky.value.setRGB(...T.hor.map((v, i) => lerp(v, T.top[i], .35))); /* what it mirrors */
+}
+function floodField(W, side, [a, b], far, near = 12.8) {
+  // the two shores, metres out from the road: bays and tongues of dry land, so that it reads as water lying on a field and not as a strip
+  const lo = u => near + 1.5 * Math.sin(u * .061) + .9 * Math.sin(u * .19 + 2), hi = u => far(u) - Math.max(0, 2.4 * Math.sin(u * .047 + 1) + 1.6 * Math.sin(u * .15));
+  const half = u => Math.max(0, hi(u) - lo(u)) / 2, mid = u => side * (lo(u) + half(u)) - W.get(W.D, u), M = Object.assign(Object.create(W), { pos: (u, x, up, o) => W.pos(u, x + mid(u), up, o) });
+  const prev = W.step;
+  W.step = (c, dt, G, w) => {
+    prev?.(c, dt, G, w); if (c.way !== w) return; const d = side * (W.get(W.D, w.u) + w.x), wet = !w.up && w.u > a + 3 && w.u < b - 3 && d > lo(w.u) && d < hi(w.u) + .8 && !G.icy();
+    if (wet && !c.flood && c.v > 10 && c.me) Snd.noise(1400, 250, .45, Math.min(.5, c.v / 90)); c.flood = wet; if (!wet) return;
+    c.wadeAt = G.time; if (FLOATS[c.id]) { c.boatAt = G.time; G.carveSpray(c); } else c.v -= c.v * .05 * dt;
+    if (c.v > 8) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (i - 1) * .9, .3, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.6, [.72, .8, .82], .5, 14);
+  };
+  return (g, q) => {
+    const rim = Build.water(M, a - 4, b + 4, u => half(u) + 1.3, (u, y) => y + .055, 0x2c1e10); Object.assign(rim.material, { roughness: .9, metalness: 0 }); rim.renderOrder = 1.6; /* the soaked earth round it, always under the water */
+    const m = Build.water(M, a, b, half, (u, y) => y + .09, 0x4f7478).material, ripple = m.onBeforeCompile, sky = m.userData.sky = { value: new THREE.Color() }; FLOODS.push(m); floodLook(m, Game.T);
+    m.onBeforeCompile = s => { ripple(s); s.uniforms.uSky = sky; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSky;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n{float f=1.-abs(dot(normalize(vViewPosition),nonPerturbedNormal)),k=texture2D(tN,vT.xy*vec2(.09,.022)+uT*.012).g;gl_FragColor.rgb=mix(gl_FragColor.rgb,uSky,clamp((.16+.34*f*f*f)*(.5+k),0.,.65));}'); }; /* the sky in it, broken up by the ripples */
+    for (let i = 0; i < 70; i++) { // tufts of the drowned grass stand up out of it in clumps, thickest along the shores
+      const u = a + 8 + q() * (b - a - 16), t = q(), d = lerp(lo(u), hi(u), i % 3 ? (t < .5 ? t * t * .6 : 1 - (1 - t) * (1 - t) * .6) : t);
+      for (let k = 2 + q() * 5 | 0; k > 0; k--) { const v = u + (q() - .5) * 3.5; Build.grass(g, W.pos(v, side * (d + (q() - .5) * 1.8) - W.get(W.D, v), -.02), [0x7a8a38, 0x93883e, 0x5f7430][i % 3], .28 + q() * .36, q); }
+    }
+  };
+}
+
 // the height of the banks that lie slantwise across open ground, u metres along and d out from the road
 const slantBanks = (u, d, p) => { const crest = a => (.5 + .5 * Math.sin(a)) ** 2; return 1.15 * (.65 + .35 * Math.sin(u / 53 + p[1])) * crest((u / 37 + d / 13) * TAU + p[0]) + .36 * crest((u / 17 - d / 19) * TAU + p[2]); };
 // open fields are not level: old banks and furrows lie slantwise across them, so a car out there leans one way and then the other. Only raised above the ground that is there, and drawn
@@ -407,7 +435,7 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
   const DIRT = TRACK === 'dirt', edge = TRK.W / 2;
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
   // Each: side, from, to, how far out the fence stands. On the right of the dirt road it stands nearer, in front of the barn. On the highway only the right side (the left is the middle barrier and the oncoming lanes), and a wider road, so everything stands further out
-  for (const [id, side, s0, s1, far] of DIRT ? [['home', 1, 30, 505, 36], ['paddock', -1, 72, 505, 33] /* from behind the grandstand */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2785, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]] : [['farm0', 1, 100, 1540, s => lerp(28, 39, smooth(940, 1040, s))] /* right after the start: nearer the road in front of the tower blocks, then wider (a tower block stands near its end) */, ['farm2', 1, 2115, 2750, 44], ['farm3', 1, 3192, 4240, 44], ['farm4', 1, 5080, 6515, 44], ['farm5', 1, 7300, 8690, 44], ['farm6', 1, 9360, 10570, 44] /* up to the second rest stop */]) {
+  for (const [id, side, s0, s1, far] of DIRT ? [['home', 1, 30, 505, 36], ['paddock', -1, 72, 545, 33] /* from behind the grandstand, to just before the creek */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2785, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]] : [['farm0', 1, 100, 1540, s => lerp(28, 39, smooth(940, 1040, s))] /* right after the start: nearer the road in front of the tower blocks, then wider (a tower block stands near its end) */, ['farm2', 1, 2115, 2750, 44], ['farm3', 1, 3192, 4240, 44], ['farm4', 1, 5080, 6515, 44], ['farm5', 1, 7300, 8690, 44], ['farm6', 1, 9360, 10570, 44] /* up to the second rest stop */]) {
     const W = openGround(id, side, s0, s1, far), L = W.n, out = u => typeof far === 'function' ? far(s0 + u) : far /* how far out the fence stands, u metres along */; W.carve = 0; // the ground stays as it is
     const lumps = []; for (let u = 95, i = 0; u < L - (L < 500 ? 70 : 140) /* a short field has something up to nearer its end */; u += 85, i++) lumps.push([u, i % 3, DIRT ? 16.5 + (i * 5.3) % (out(u) - 22) : edge + 10 + (i * 5.3) % (out(u) - edge - 15)]); /* how far along, what, and how far out */ // something every second or two: hay, crows, money
     // here and there something to fly off, each one different and made of what is round it (never a row of look-alike heaps): [kind, where along the road]
@@ -422,11 +450,15 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
     // other things that stand on a field: the big barn under the jump, the piers and the crane of the unfinished bridge, the post of the speed camera (each at s, d metres from the middle of the road)
     for (const [at_, s, d, r, l, h] of [['stubble', 1944, 34, 12.5, 23, 14], ['farm3', 3340, 22, 1, 3.8, 8], ['farm3', 3364, 34, .9, .9, 36], ['farm4', 5700, edge + 2.2, .15, .15, 5]]) if (at_ === id) { let u = 0; while (u < L && W.S[u] < s) u++; (W.posts = W.posts || []).push({ u, d: side * d, r, l, h }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     // what the ground is like (dirt road only). Left alone: the jumps with what lies behind them, and what stands on the field
+    // dirt road: the meadow before the creek lies under water (the creek has come over its banks), long enough for a floating car to run down it and carve about
+    const flood = id === 'paddock' && [48, 436];
+    if (flood) for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i][1] && lumps[i][0] > flood[0] - 12 && lumps[i][0] < flood[1] + 8) lumps.splice(i, 1); // no bales or birds in the water
     const yard = id === 'stubble' ? [W.S.findIndex(s => s >= 1455), W.S.findIndex(s => s >= 1610)] : null;
     if (yard) for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i][0] > yard[0] - 30 && lumps[i][0] < yard[1]) lumps.splice(i, 1);
     const farm = yard && farmyard(W, side, yard[0], at);
-    const ground = DIRT && roughGround(W, side, 1000 + Math.round(s0) * 7, u => Math.min(out(u), side * W.get(W.D, u) + W.wide(u)), [...(jump ? [[jump[0] - 6, jump[0] + 40]] : []), ...(yard ? [yard] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 4, p.u + p.l + 4])], id === 'stubble' ? (() => { let u = 0; while (u < L && W.S[u] < 2288) u++; return u; })() : null, yard);
-    const swell = fieldSwell(W, side, 400 + Math.round(s0), DIRT ? 12.5 : edge + 6, out, [...(jump ? [[jump[0] - 8, jump[0] + 45]] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 6, p.u + p.l + 6]), ...(yard ? [yard] : []), ...(town ? town.gone : []), ...(id === 'stubble' ? [[W.S.findIndex(s => s >= 2278), W.S.findIndex(s => s >= 2300)]] : [])]);
+    const ground = DIRT && roughGround(W, side, 1000 + Math.round(s0) * 7, u => Math.min(out(u), side * W.get(W.D, u) + W.wide(u)), [...(jump ? [[jump[0] - 6, jump[0] + 40]] : []), ...(yard ? [yard] : []), ...(flood ? [[flood[0] - 6, flood[1] + 6]] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 4, p.u + p.l + 4])], id === 'stubble' ? (() => { let u = 0; while (u < L && W.S[u] < 2288) u++; return u; })() : null, yard);
+    const swell = fieldSwell(W, side, 400 + Math.round(s0), DIRT ? 12.5 : edge + 6, out, [...(jump ? [[jump[0] - 8, jump[0] + 45]] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 6, p.u + p.l + 6]), ...(yard ? [yard] : []), ...(town ? town.gone : []), ...(flood ? [flood] : []), ...(id === 'stubble' ? [[W.S.findIndex(s => s >= 2278), W.S.findIndex(s => s >= 2300)]] : [])]);
+    const pond = flood && floodField(W, side, flood, u => side * W.get(W.D, u) + W.wide(u) + .8 /* the water stands round the feet of the fence */);
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
       for (const [u, kind, c] of lumps) {
@@ -444,6 +476,7 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
       if (ground) ground(g, q);
       if (farm) farm(W, g, q);
       if (town) town.draw(W, g, q);
+      if (pond) pond(g, q);
       swell();
       Build.show(g);
     });

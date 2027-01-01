@@ -393,6 +393,7 @@ Object.assign(Game, {
   },
   setWeather(T) {
     ENV.wet.value = T.wet || 0; ENV.snow.value = T.snow || 0; ENV.amt.value = T.amt || 0; ENV.tint.value.set(T.tint || 0xffffff); this.world.trees.color.set(T.tree || 0xffffff); const w = this.world.water; w.color.set(T.ice ? 0xbfd8e4 : 0x16394a); w.roughness = T.ice ? .35 : .08; w.metalness = T.ice ? 0 : .35;
+    for (const m of typeof FLOODS === 'undefined' ? [] : FLOODS) floodLook(m, T);
     if (this.wx) { this.wx.visible = !!T.wx; const W = WX[T.wx], u = this.wx.material.uniforms; if (W) { this.wx.geometry.instanceCount = W.n; u.col.value.set(...W.col); u.size.value = W.size; u.sway.value = W.sway; } this.players?.forEach(p => { p.wxC = null; }); } if (this.stuntM) this.stuntM.userData.glow.value = 1 + (T.lamps || 0) * .6; this.boltT = 7 + Math.random() * 9; this.flash = 0; this.gust = this.gustTo = 0; this.gustT = 6;
   },
   weatherStep(dt) { // the parts that change the race
