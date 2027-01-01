@@ -259,11 +259,13 @@ function roughGround(W, side, seed, deep, keep, streamAt) {
   };
 }
 
+// the height of the banks that lie slantwise across open ground, u metres along and d out from the road
+const slantBanks = (u, d, p) => { const crest = a => (.5 + .5 * Math.sin(a)) ** 2; return 1.15 * (.65 + .35 * Math.sin(u / 53 + p[1])) * crest((u / 37 + d / 13) * TAU + p[0]) + .36 * crest((u / 17 - d / 19) * TAU + p[2]); };
 // open fields are not level: old banks and furrows lie slantwise across them, so a car out there leans one way and then the other. Only raised above the ground that is there, and drawn
 // with the ground's own material, so it is the land itself. gone = [[from, to], ...] stretches that stay flat (jumps, things that stand there, water)
 function fieldSwell(W, side, seed, from, out, gone) {
-  const R = rng(seed), p = [R(), R(), R()].map(v => v * TAU), crest = a => (.5 + .5 * Math.sin(a)) ** 2;
-  const height = (u, d) => { let k = smooth(from, from + 3.5, d) * smooth(out(u) - 1.2, out(u) - 5, d) * smooth(70, 95, u) * smooth(W.n - 120, W.n - 150, u); for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, u) * smooth(b + 12, b, u); return k && k * (1.15 * (.65 + .35 * Math.sin(u / 53 + p[1])) * crest((u / 37 + d / 13) * TAU + p[0]) + .36 * crest((u / 17 - d / 19) * TAU + p[2])); };
+  const R = rng(seed), p = [R(), R(), R()].map(v => v * TAU);
+  const height = (u, d) => { let k = smooth(from, from + 3.5, d) * smooth(out(u) - 1.2, out(u) - 5, d) * smooth(70, 95, u) * smooth(W.n - 120, W.n - 150, u); for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, u) * smooth(b + 12, b, u); return k && k * slantBanks(u, d, p); };
   const base = W.bump; W.bump = (u, x) => base(u, x) + height(u, side * (W.get(W.D, u) + x));
   return () => { // in pieces along the field, so that what is far behind is not drawn
     const mat = landMaterial(), V = new THREE.Vector3(), DD = 1.2, DU = 2;
@@ -633,7 +635,7 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { const o = x - c(u), w = W.wide(u); return (own(u, o) * smooth(E + 2.4, E - .6, Math.abs(o)) - .75 * smooth(B - 13, B - 3, u) * smooth(B + 13, B + 3, u) * smooth(.6, -2.2, o) /* the ford, and the bed of the brook out to the wall */) * smooth(w - 1.5, w - 6, x); };
   place(W, (W, g, q) => {
     const blades = new Geo(), n = W.n, P = Object.assign(Object.create(W), { pos: (u, x, up, o) => W.pos(u, x + c(u), up, o), wide: () => E }), e = P.wide, out = (u, far) => -W.wide(u) - far /* out: beyond the wall, where solid things stand */, posts = [], post = (u, x, r, l, h) => posts.push({ u, x, r, l, h }), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m, lie = p => p.setY(TRK.ground(p.x, p.z)), wood = { color: 0x6a4e34, rough: 1 }, turned = (u, yaw, p) => new THREE.Matrix4().makeRotationY(W.head(u) + yaw).setPosition(p.x, p.y, p.z), hard = (p, h, w, l, top, o) => TRK.solids.push({ x: p.x, z: p.z, c: Math.cos(h), s: Math.sin(h), w, l, top, ...o });
-    const brook = (u, x, d) => smooth(B - 9, B - 3, u) * smooth(B + 9, B + 3, u) * smooth(9, 5, d) * (x < 0 ? .75 : 0); Build.land(W, { R: 30, nx: 40, step: 1, rough: 1, dry: 1, brow: 2.6, bank: (u, x, d) => -brook(u, x, d) }); fieldWall(W, g, q, 0, 0, -1); { const L = [8, R1 - .1, R1 + 1.6, T1 - .1, T1 + 2.2, E1 - .1, E1 + 2.4, n - 8]; for (let i = 1; i < L.length; i++) Build.track(P, L[i - 1], L[i], 0x7d6d55, { rut: 0x5f503c, N: 14, fade: [8, n - 8] }); }
+    const brook = (u, x, d) => smooth(B - 9, B - 3, u) * smooth(B + 9, B + 3, u) * smooth(9, 5, d) * (x < 0 ? .75 : 0); Build.land(W, { R: 30, nx: 40, step: 1, rough: 1, dry: 1, brow: 2.6, bank: (u, x, d) => -brook(u, x, d) }); fieldWall(W, g, q, 0, 0, -1); 
     // the brook: from under the mill and through the ford, to the foot of the causeway
     const wet = P.pos(B, -5).y + .3; Build.water(Build.shift(P, -8.5), B - 6, B + 9, 15, wet, 0x3a5a58);
     for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const u = B + s * (4.5 + q() * 5), r = .15 + q() * q() * .6, p = lie(W.pos(u, out(u, 1 + r + q() * 4))); if (!onRoadside(p, u, 2 + r)) Build.rock(g, p, r, tones[q() * 4 | 0], q, .7); }
@@ -671,6 +673,22 @@ if (TRACK === 'pass') {
     { const p = TRK.pos(TRK.LEN - 376, -TRK.W / 2 - 21), f = W.find(p.x, p.z); post(f.u, f.x, 2.4, 2.4, 7); } // the white shrine of the village stands in this field (see js/roads.js)
     W.posts = posts; W.step = (car, dt, G, w) => { easeRound(W, car, dt, G, w); if (w.up > 0 || Math.abs(w.u - B) > 6 || w.x - c(w.u) > -.8 || Math.abs(car.v) < 8) return; car.v -= car.v * .07 * dt; for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: car.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, car.v / 50), z: car.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.72, .82, .86], .6, 14); };
   });
+}
+// the open fields in the Himalayas are not level either (see fieldSwell): banks lie slantwise across them. Here the ground is the field's own, so they are part of its shape.
+// Level near the road, at the ends, and over each stretch [from, to] (metres along the road) where something built, a jump or water is. The summit slope leans already, so less there
+if (TRACK === 'pass') for (const [id, seed, size, gone] of [
+  ['summit', 11, .55, [[182, 225], [262, 340], [390, 470], [514, 560]]],
+  ['wood', 12, 1.25, [[8912, 8988], [9160, 9215]]],
+  ['valley', 13, 1.25, [[8200, 8250], [8312, 8440], [8604, 8650], [8858, 8940], [9078, 9225], [9430, 9565], [9625, 9732]]],
+  ['lane', 14, 1.25, [[9420, 9535], [9680, 9805]]],
+]) {
+  const W = WAYS.find(W => W.id === id), q = Math.sign(W.D[W.n >> 1]), R = rng(seed), p = [R(), R(), R()].map(v => v * TAU), base = W.bump;
+  W.bump = (u, x) => {
+    const y = base(u, x), d = q * (W.get(W.D, u) + x), s = W.get(W.S, clamp(u, 0, W.n)); let k = size * smooth(12.5, 16.5, d) * smooth(W.wide(u) - .5, W.wide(u) - 4.5, q * x) * smooth(60, 90, u) * smooth(W.n - 60, W.n - 90, u);
+    for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, s) * smooth(b + 12, b, s);
+    for (const o of W.posts || []) if (k) k *= 1 - smooth(o.u - o.l - 14, o.u - o.l - 3, u) * smooth(o.u + o.l + 14, o.u + o.l + 3, u) * smooth(o.r + 7, o.r + 2, Math.abs(x - (o.d == null ? o.x : o.d - W.get(W.D, u))));
+    return k ? y + k * slantBanks(u, d, p) : y;
+  };
 }
 // the herders' tracks up out of the valley, one after each big jump: from the floor, where a car that flew far out over the drop comes down, across the slope and back to the road (change 18). You cannot turn into them from the road
 if (TRACK === 'pass') for (const o of [
