@@ -15,7 +15,7 @@ const ROADS = {
     bars: [['gate', 3102, 17, 6.6], ['gate', 6842, 17, 6.6]], barrels: [[1300, 10.5], [5500, 10.5], [9100, 10.5], [13500, 10.5]], cash: [[900, -21.8], [930, -21.8], [960, -21.8], [5300, -32.8], [5330, -32.8], [5360, -32.8], [10300, -21.8], [10330, -21.8], [10360, -21.8], [15500, -32.8], [15530, -32.8], [15560, -32.8]] },
   city: { name: 'City streets', hold: 3.2, slide: 1.6, rival: 3.6, soft: .5, W: 20, laps: 3, par: 126, ease: 9, mid: 0, flat: 40,
     pts: [[0, 0, 60], [600, 0, 62], [600, 180, 62], [1000, 180, 64], [1000, 680, 60], [470, 680, 62], [470, 460, 62], [0, 460, 64]], el: [[0, 0]],
-    pit: { at: [2462, 2575, 2718, 2778], c: 19, w: 8, lim: 33 }, zebra: [232, 868, 1345, 1838, 2466, 2884], streets: [190, 650, 985, 1085, 1450, 1650, 1885, 2185, 2290, 3010], busy: [1085, 1450, 2290, 3010] /* cars drive across these; at the others they wait at the light */,
+    pit: { at: [2462, 2575, 2718, 2778], c: 19, w: 8, lim: 33 }, zebra: [232, 868, 1345, 1838, 2466, 2884], streets: [190, 650, 985, 1085, 1450, 1650, 1885, 2185, 2290, 3010], busy: [1085, 1450, 2290, 3010] /* cars drive across these; at the others they wait at the light */, decks: [985] /* a crane holds planks across these */,
     ramps: [{ s: 148, d: -6.6, w: 5.4, len: 28, hgt: 5.6, look: 'carpark', leap: { s: 575, d: -1, need: 76, arc: 34, id: 'rooftop', pay: 9000, name: 'Over the rooftops', lose: { s: 405, d: 0 } } }, { s: 930, d: -6.8, w: 3.8, len: 12, hgt: 2.1, back: 3, box: 1, look: 'tow', kick: 1 }, { s: 2090, d: 6.4, w: 5, len: 15, hgt: 1.8, bow: .1, back: 8, look: 'sand', kick: 1 }, { s: 556, d: 7, w: 4, len: 12, hgt: 2, look: 'skip', kick: 1 }, { s: 1748, d: -5.6, w: 6, len: 13, hgt: 1.8, bow: -.15, lean: -.05, look: 'heave', kick: 1 }],
     bars: [['vault', 1560, 8, 3.6], ['hydrant', 700, 9, 1], ['hydrant', 2230, 9, 1]], barrels: [[1130, -8.6], [2380, -8.6]], cash: [[1000, 8], [1016, 8], [1032, 8], [2120, -8], [2136, -8], [2152, -8]] },
   dirt: { name: 'Dirt road', W: 18, laps: 3, par: 146, ease: 16, mid: 0, flat: 26, grip: .9, hold: 3.2, slide: 1.7, rival: 3.5, soft: .4, dust: 1, trees: 'farm',
@@ -418,6 +418,24 @@ const ROADSIDE = {
         const e = [0, 1].map(j => { TRK.pos(s - 36 + j * 36, 0, 0, V); let h = 0; for (const p of TRK.pads) { const x = lapGap(s - 36 + j * 36 + (j ? -.5 : .5), p.s); if (p.roof && Math.sign(p.d) === q && x >= 0 && x <= p.flat) h = Math.max(h, p.hgt); } return h; });
         for (let n = 0; n < 12; n++) { const b = new THREE.BoxGeometry(1, 1, 1), P = b.attributes.position; for (let v = 0; v < P.count; v++) { const j = n + (P.getX(v) < 0 ? 0 : 1); TRK.pos(s - 36 + j * 3, q * lerp(OUT - .3, IN + 9, j / 12) + (P.getZ(v) < 0 ? -.22 : .22), 0, V); P.setXYZ(v, V.x, lerp(e[0], e[1], j / 12) + (P.getY(v) < 0 ? -.5 : .8), V.z); } b.computeVertexNormals(); g.add(b, { color: n % 2 ? 0x7c746a : 0x8c847a, rough: .9 }); }
         return { s, l, q }; });
+      // One street is crossed on a deck of planks that hangs from a building crane, on the side where builders' planks would be
+      for (const x of RD.decks) { const q = RD.streets.indexOf(x) % 2 ? 1 : -1, d = q * (IN + 6), A = (s, o, y) => TRK.pos(s, d + q * o, y, new THREE.Vector3()), roofAt = s => TRK.pads.reduce((h, p) => { const u = lapGap(s, p.s); return p.roof && u >= 0 && u <= p.flat && Math.abs(d - p.d) < p.w / 2 ? Math.max(h, p.hgt) : h; }, 0), h = (roofAt(x - 10) + roofAt(x + 10)) / 2, half = 9.3;
+        TRK.pads.push({ s: x - half, len: .001, flat: half * 2, d, w: 8, hgt: h + .04, roof: 1, perch: 1, backed: 1, deck: 1 }); TRK.pos(x, d, 0, V); o.solid(V.x, V.z, TRK.head(x), half * 2, 8, h - .1, { low: h - .7 });
+        const rod = (a, b, r, color) => { const u = b.clone().sub(a), c = new THREE.CylinderGeometry(r, r, u.length(), 6); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), u.normalize())); g.add(c, { at: [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], color, metal: .5, rough: .5 }); }, steel = 0x4a4e54, yellow = 0xe0a81c;
+        for (let i = 0, e = -half; e < half - .1; i++, e += .62) on(g, x + e + .31, d, h - .06, .58, .12, 8, { road: 1, color: [0xa8804e, 0x92693c, 0xb48f5c][i * 7 % 3], rough: .95 });
+        for (const a of [-3.8, 0, 3.8]) on(g, x, d + a, h - .3, half * 2 + .2, .36, .3, { road: 1, color: steel, metal: .5, rough: .5 });
+        for (const e of [-1, 1]) on(g, x + e * (half - .25), d, h + .025, .45, .02, 7.6, { road: 1, color: yellow });
+        for (const y of [.5, .95]) rod(A(x - 7, 4.1, h + y), A(x + 7, 4.1, h + y), .06, yellow); for (let e = -7; e <= 7; e += 2.8) rod(A(x + e, 4.1, h), A(x + e, 4.1, h + .95), .05, yellow); // a hand rail at the back
+        for (const a of [-4.25, 4.25]) { rod(A(x - 7, a, h + 5.6), A(x + 7, a, h + 5.6), .16, yellow); for (const e of [-7, 7]) { rod(A(x + e, a, h - .3), A(x + e, a, h + 5.6), .06, 0x22252a); rod(A(x + e, a, h + 5.6), A(x, 0, h + 11), .05, 0x22252a); } }
+        for (const e of [-7, 7]) rod(A(x + e, -4.25, h + 5.6), A(x + e, 4.25, h + 5.6), .16, yellow);
+        // the crane: its mast rises out of the house behind the corner
+        const ms = x + 12, mo = 22, top = h + 22, hook = A(x, 0, top), mast = A(ms, mo, top), arm = (k, y = 0) => hook.clone().lerp(mast, k).setY(hook.y + y);
+        rod(A(x, 0, h + 11), hook, .07, 0x22252a); on(g, x, d, h + 11, .6, .8, .5, { road: 1, color: 0xb3140c });
+        for (const a of [-.7, .7]) for (const b of [-.7, .7]) { rod(A(ms + a, mo + b, 0), A(ms + a, mo + b, top), .11, yellow); }
+        for (let y = 0; y < top - 2; y += 2) for (const [a, b, c, e] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) rod(A(ms + a * .7, mo + b * .7, y), A(ms + c * .7, mo + e * .7, y + 2), .05, yellow);
+        for (const y of [0, 1.6]) rod(arm(-.2, y), arm(1.4, y), .16, yellow); for (let i = 0; i < 16; i++) rod(arm(-.2 + i * .1, i % 2 ? 1.6 : 0), arm(-.1 + i * .1, i % 2 ? 0 : 1.6), .06, yellow);
+        rod(arm(1, 5), arm(-.1, 1.6), .05, 0x22252a); rod(arm(1, 5), arm(1.4, 1.6), .05, 0x22252a); rod(mast, arm(1, 5), .2, yellow); rod(arm(1.25, -.5), arm(1.42, -.5), .8, 0x77746c); on(g, ms - .2, d + q * (mo - 1.5), top - 1.2, 1.6, 1.6, 1.6, { road: 1, color: 0xd8d4c8, rough: .6 });
+        TRK.pos(ms, d + q * mo, 0, V); o.solid(V.x, V.z, TRK.head(ms), 1.8, 1.8, top); }
     }
     { const Q = rng(3030), corner = 30; // the closing row: side by side with no gap, the fronts a little in and out
       for (const [ax, az, dx, dz, len, rot] of [[X0, Z0, 1, 0, X1 - X0, 0], [X0, Z1, 1, 0, X1 - X0, 0], [X0, Z0, 0, 1, Z1 - Z0, Math.PI / 2], [X1, Z0, 0, 1, Z1 - Z0, Math.PI / 2]]) {
