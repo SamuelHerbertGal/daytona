@@ -148,9 +148,12 @@ function untame(W, seed, keep = []) {
   W.spill = { q, high, x: (u, e) => q * (hw + e) - D(u) };
   W.wild = 1;
 }
+// what such ground is made of: rock on the mountain (broken asphalt lies along the road's edge), clods and field stones on the farm
+const ROCK = { bank: [0x6a6159, 0x5d5650, 0x4e463e, 0x7d7268], stone: [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650, 0x4e463e], soil: [0x6f604f, 0x4c3f32], edge: [0x45433f, 0x6b6963], big: 1, flat: [.24, .2] }; // flat = how squashed its ledges and road-edge pieces are
+const FARM_EARTH = { bank: [0x6e4f30, 0x5c3f24, 0x4a321e, 0x7a5a38], stone: [0x6e4f30, 0x5c3f24, 0x8a7a62, 0x4a321e, 0x9a8a70], soil: [0x74522f, 0x452d19], edge: [0x5c3f24, 0x7a5a38], big: .6, flat: [.6, .65] };
 // the broken bank of that spill, its stones, and pieces of the road's edge that have broken off into it
-function rockSpill(W, g, R) {
-  const { high, x } = W.spill, tones = [0x6a6159, 0x5d5650, 0x4e463e, 0x7d7268], inside = (u, v) => Math.abs(v) < W.wide(u) + .8, on = u => high(u) > .1 && inside(u, x(u, 1.6));
+function rockSpill(W, g, R, M) {
+  const { high, x } = W.spill, tones = M.bank, inside = (u, v) => Math.abs(v) < W.wide(u) + .8, on = u => high(u) > .1 && inside(u, x(u, 1.6));
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide }), col = new THREE.Color();
   for (let a = 8, b; a < W.n - 8; a = b + 1) { // torn-up ground, every corner at its own height and shade
     b = a; if (!on(a)) continue; while (b < W.n - 8 && on(b + 1)) b++; if (b - a < 3) continue; const nu = Math.round((b - a) / .8), nv = 7, K = [];
@@ -159,16 +162,16 @@ function rockSpill(W, g, R) {
     Build.show(Build.grid(nu, nv, (i, j) => { const [u, e, up] = at(i, j), p = W.pos(u, x(u, e), up); return [p.x, p.y, p.z]; }, { col: (i, j) => col.setHex(tones[at(i, j)[3] * 4 | 0]) }), mat, { cast: true });
   }
   for (let u = 9; u < W.n - 9; u += 1.5 + R() * R() * 7) { const mid = .6 + R() * 2.8; for (let k = 2 + R() * 6 | 0; k > 0; k--) { const a = u + (R() - .5) * 2.2, e = Math.max(.25, mid + (R() - .5) * 1.8), v = x(a, e), h = high(a); if (h < .12 || !inside(a, v)) continue; const r = (.12 + R() * R() * .42) * Math.min(1, h * 2.4); Build.rock(g, W.pos(a, v, r * .1), r, tones[R() * 4 | 0], R, .7); } }
-  for (let u = 10; u < W.n - 10; u += .8 + R() * 2.4) { const e = -.15 + R() * 1.1, v = x(u, e), h = high(u); if (h < .12 || !inside(u, v)) continue; Build.rock(g, W.pos(u, v, .04), .3 + R() * .45, R() < .5 ? 0x45433f : 0x6b6963, R, .2); }
+  for (let u = 10; u < W.n - 10; u += .8 + R() * 2.4) { const e = -.15 + R() * 1.1, v = x(u, e), h = high(u); if (h < .12 || !inside(u, v)) continue; Build.rock(g, W.pos(u, v, .04), (.3 + R() * .45) * M.big, R() < .5 ? M.edge[0] : M.edge[1], R, M.flat[1]); }
 }
 
 // what lies on such ground: patches of bare earth showing through, slabs of rock standing a little out of it and loose stones, all small enough to drive over. No track is painted on it
-function scree(W, g, seed) {
-  const R = rng(seed), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650, 0x4e463e], soil = Build.soil(0x6f604f, 0x4c3f32);
-  rockSpill(W, g, rng(seed + 7));
+function scree(W, g, seed, M = ROCK) {
+  const R = rng(seed), tones = M.stone, soil = Build.soil(...M.soil);
+  rockSpill(W, g, rng(seed + 7), M);
   for (let u = 20; u < W.n - 30; u += 3.5 + R() * 5) { const x = (R() * 2 - 1) * (W.wide(u) - 2.2), L = 6 + R() * 11, w = 1.1 + R() * 2.4, off = R() * 6, S = Build.shift(W, x), m = Build.track(Object.assign(Object.create(S), { pos: (a, b, up, o) => S.pos(a, b + .9 * Math.sin(a * .45 + off), up + .01, o) }), u, u + L, 0x6f604f, { N: 5, w: a => w * Math.sin(clamp((a - u) / L, .04, .96) * Math.PI) * (1 + .3 * Math.sin(a * 1.7 + off)) }); m.material = soil; m.renderOrder = 1.5; }
   for (let u = 18; u < W.n - 22; u += .55 + R() * .8) { const x = (R() * 2 - 1) * (W.wide(u) - .3), r = .06 + R() * R() * .13; Build.rock(g, W.pos(u, x, r * .2), r, tones[R() * 5 | 0], R, .6); }
-  for (let u = 30; u < W.n - 34; u += 5 + R() * 8) { const x = (R() * 2 - 1) * (W.wide(u) - 1.5); for (let k = 0; k < 4; k++) { const r = .3 + R() * .55, a = u + (R() - .5) * 2.6, b = x + (R() - .5) * 2.2; Build.rock(g, W.pos(a, b, -r * .08), r, tones[R() * 5 | 0], R, .24); } } // ledges of bare rock that break through
+  for (let u = 30; u < W.n - 34; u += 5 + R() * 8) { const x = (R() * 2 - 1) * (W.wide(u) - 1.5); for (let k = 0; k < 4; k++) { const r = (.3 + R() * .55) * M.big, a = u + (R() - .5) * 2.6, b = x + (R() - .5) * 2.2; Build.rock(g, W.pos(a, b, -r * .08), r, tones[R() * 5 | 0], R, M.flat[0]); } } // ledges of bare rock that break through
 }
 
 // a jump on the open fields: a fallen tree with earth washed against it, a farm's loading ramp with bales behind it, or the spoil bank of a water ditch. It is the ground's own height, so it is solid from every side
@@ -297,8 +300,9 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
   const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, jump = U(768) - 24, tab = U(858);
   W.bump = (u, x) => { let y = 0; for (let i = 0; i < 3; i++) y += (.42 + i * .13) * hump(u, U1 + i * 15, U1 + 15 + i * 15) * lerp(.35, 1, smooth(-5, 1, x)); y += 1.5 * kicker(u, jump, 13) * smooth(5.2, 3.4, x) - .95 * hump(u, jump + 16, jump + 27); y += 1.25 * smooth(tab, tab + 11, u) * smooth(tab + 27, tab + 19, u) * smooth(-1.2, .6, x) - .3 * hump(u, tab - 2, tab + 30) * smooth(.5, -1.5, x); return y; };
   const U1 = U(622);
+  untame(W, 61, [[jump - 2, jump + 28], [tab - 2, tab + 30]]); // farm ground that nobody levelled: dips, humps and a lean that keeps changing. The jump and the mud hole stay as they are
   place(W, (W, g, q) => {
-    Build.land(W, { R: 30, nx: 32, step: 1.5, rough: 1.2, bank: (u, x, e) => x > 0 ? 1.3 * smooth(0, 2.6, e) * smooth(9, 4.5, e) : 0 }); Build.track(W, 4, W.n - 4, 0x7a5836, { rut: 0x4a321e, N: 12, faint: 1 });
+    Build.land(W, { R: 30, nx: 32, step: 1.5, rough: 1.2, bank: (u, x, e) => x > 0 ? 1.3 * smooth(0, 2.6, e) * smooth(9, 4.5, e) : 0 }); scree(W, g, 55, FARM_EARTH); // no track painted on it: on open ground the ground itself is the way
     Build.water(W, jump + 17.5, jump + 25.5, 9, W.pos(jump + 21.5, 0).y + .4); Build.water(Build.shift(W, -4), tab, tab + 28, 2.8, W.pos(tab + 14, -4).y + .12, 0x2c1d10);
     for (const [y, r, u] of [[1.32, .19, .1], [.95, .2, .35], [.55, .21, .55]]) { const a = W.pos(jump + 13 + u, -W.wide(jump) - .2), b = W.pos(jump + 13 + u, 3.9), h = W.pos(jump + 13, -2).y - W.bump(jump + 13, -2); a.y = h + y; b.y = h + y; Build.rod(g, a, b, r, { color: [0x8a6a44, 0x7a5c3a, 0x6a4e30][r * 100 - 19 | 0], rough: .95 }); } // logs hold up the end of the jump
     const e = u => W.wide(u); for (let u = 24; u < W.n - 26; u += 4.2) { const p = W.pos(u, e(u) + 2.9, 1.1); if (W.E[Math.round(u)] < 0) continue; Build.box(g, W, u, e(u) + 2.9, 1.45, .14, 1.1, .14, { color: 0x6a5236, rough: .95, roll: (q() - .5) * .16 }); if (q() < .86) Build.box(g, W, u + 2.1, e(u) + 2.9, 1.75, 4.25, .1, .05, { color: 0x8a7a5c, rough: .95, pitch: Math.atan(W.get(W.G, u)) }); } // an old fence on top of the bank
