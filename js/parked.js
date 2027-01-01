@@ -6,21 +6,9 @@ if (TRACK === 'eight') {
   const HL = 2.15, HB = .9, EDGE = 10.5, HORNS = [[520, 520], [660, 440], [440, 430], [780, 760]], _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pp = new THREE.Vector3(), _p1 = new THREE.Vector3(1, 1, 1), _px = new THREE.Vector3(1, 0, 0), _py = new THREE.Vector3(0, 1, 0), _pf = new THREE.Quaternion(), _pc = new THREE.Color();
   const wideOf = q => { const c = Math.abs(Math.cos(q.yaw)), s = Math.abs(Math.sin(q.yaw)); return [c * HL + s * HB, s * HL + c * HB]; }; // how far it reaches along the deck and across it
 
-  const slab = (L, w, y = 0, bev = .05) => { const s = new THREE.Shape(); L.forEach((p, i) => p.length > 2 ? s.absarc(...p) : i ? s.lineTo(...p) : s.moveTo(...p)); const g = new THREE.ExtrudeGeometry(s, { depth: w - bev * 2, bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 9 }); return g.translate(0, y, -(w - bev * 2) / 2); };
-  const model = () => { // an ordinary family car, nose towards +x: the painted part and the rest
-    const a = new Geo(), b = new Geo(), W = { color: 0xffffff, rough: .28, metal: .3 }, glass = { color: 0x0d1216, rough: .08, metal: .5 }, dark = { color: 0x16181a, rough: .8 }, arc = x => [x, .33, .41, 0, Math.PI, false];
-    a.add(slab([[2.08, .3], [2.1, .62], [1.95, .78], [.95, .92], [-1.45, .95], [-2.02, .9], [-2.1, .7], [-2.06, .3], [-1.72, .3], ...[Math.PI, 2.5, 2, 1.571, 1.1, .6, 0].map(t => [-1.31 + .41 * Math.cos(t), .33 + .41 * Math.sin(t)]), [-.9, .26], [.9, .26], ...[Math.PI, 2.5, 2, 1.571, 1.1, .6, 0].map(t => [1.31 + .41 * Math.cos(t), .33 + .41 * Math.sin(t)]), [1.72, .3]], 1.74), W);
-    a.add(slab([[1, .88], [.2, 1.38], [-.95, 1.4], [-1.62, .92]], 1.42, 0, .06), W);
-    for (const s of [1, -1]) { a.box(.16, .1, .2, { at: [.62, .98, s * .88], ...W }); for (const L of [[[.74, .96], [.17, 1.31], [-.36, 1.32], [-.36, .96]], [[-.43, .96], [-.43, 1.32], [-.9, 1.32], [-1.36, .96]]]) b.add(slab(L, .02, 0, 0), { at: [0, 0, s * .708], ...glass }); }
-    const pane = (x0, y0, x1, y1, w) => b.box(Math.hypot(x1 - x0, y1 - y0), .02, w, { at: [(x0 + x1) / 2, (y0 + y1) / 2, 0], rot: [0, 0, Math.atan2(y1 - y0, x1 - x0)], ...glass }); pane(1, .95, .28, 1.4, 1.26); pane(-1.62, .985, -1.03, 1.41, 1.24);
-    b.box(3.9, .16, 1.5, { at: [0, .3, 0], ...dark }); for (const x of [2.1, -2.09]) { b.rbox(.1, .16, 1.6, .04, { at: [x, .42, 0], ...dark }); b.box(.03, .1, .42, { at: [x * 1.028, .47, 0], color: 0xdedcd0, rough: .5 }); }
-    b.box(.04, .11, .8, { at: [2.1, .62, 0], ...dark }); for (const s of [1, -1]) { b.rbox(.1, .13, .38, .03, { at: [2.06, .64, s * .62], color: 0xe4ebee, rough: .1, glow: .12 }); b.rbox(.07, .13, .4, .03, { at: [-2.09, .72, s * .62], color: 0x9a1212, rough: .2, glow: .25 }); for (const x of [1.31, -1.31]) { b.cyl(.325, .325, .2, 20, { at: [x, .325, s * .76], rot: [1.571, 0, 0], color: 0x121315, rough: .85 }); b.cyl(.205, .205, .21, 14, { at: [x, .325, s * .765], rot: [1.571, 0, 0], color: 0x9aa0a5, metal: .7, rough: .35 }); b.cyl(.06, .06, .22, 8, { at: [x, .325, s * .767], rot: [1.571, 0, 0], color: 0x2a2c2f }); } }
-    return [a.build(), b.build()];
-  };
-
   Object.assign(Game, {
     lotReady() { // built once, set back in its place for every race
-      if (!this.lotM) { const n = DECK.lot.length; this.lotM = model().map(g => { const m = new THREE.InstancedMesh(g, makeVMat(), n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); return m; }); this.lot = DECK.lot.map((p, i) => ({ i, p })); }
+      if (!this.lotM) { const n = DECK.lot.length; this.lotM = familyCar().map(g => { const m = new THREE.InstancedMesh(g, makeVMat(), n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); return m; }); this.lot = DECK.lot.map((p, i) => ({ i, p })); }
       for (const q of this.lot) { Object.assign(q, { u: q.p.u, x: q.p.x, y: 0, yaw: q.i * 7 % 5 < 2 ? -1.571 : 1.571, vu: 0, vx: 0, vy: 0, w: 0, tr: 0, spin: 0, on: 0, alarm: 0, beep: 0, fuse: 0, dead: 0, burn: 0, gone: 0, at: null, vel: null, t: -9, by: null, need: 3 }); this.lotM[0].setColorAt(q.i, _pc.set(q.p.color)); this.lotM[1].setColorAt(q.i, _pc.set(0xffffff)); this.lotDraw(q); }
       for (const m of this.lotM) m.instanceColor.needsUpdate = true; this.lotRow = null; this.lotFx = 0;
     },
