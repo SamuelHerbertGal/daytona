@@ -25,14 +25,21 @@ Object.assign(Game, {
   combo(id, P, at) { roofBase.combo.call(this, id, P, at); if (at === 'roof' && TRACK !== 'oval') P.homing = 0; }, // nothing pulls you back to the road from up here
   onRoad(s, d) { return this.P?.onr?.perch && !this.P.air ? true : roofBase.onRoad.call(this, s, d); },
   terrain(c, dt) {
-    if (TRACK === 'city' && c.me) { this.roofEnd(c, dt); this.shopFront(c, dt); } this.tune(c); if (!c.me || !PADS.length || c.wreck || !(c.onr?.perch || (c.h > 2 && this.padAt(c.s, c.d, 3)))) return roofBase.terrain.call(this, c, dt);
+    if (TRACK === 'city' && c.me) { if (this.ontoGarden(c)) return; this.roofEnd(c, dt); this.shopFront(c, dt); } this.tune(c); if (!c.me || !PADS.length || c.wreck || !(c.onr?.perch || (c.h > 2 && this.padAt(c.s, c.d, 3)))) return roofBase.terrain.call(this, c, dt);
     const keep = this.ramps, was = c.air, on = c.onr, p = this.padAt(c.s, c.d); if (p?.over && c.air && c.h < p.hgt - 1.2 && c.h > p.hgt - 2.4 && c.vh > 0) c.vh = 0; /* under it there is a ceiling */ if (c.onr?.perch || (p && c.h > p.hgt - 1.2) || (c.air && c.h > 4)) this.ramps = PADS; try { roofBase.terrain.call(this, c, dt); } finally { this.ramps = keep; }
     if (!was && c.air && on?.up && lapGap(c.s, on.s) >= on.flat) c.vh = c.v * on.up / on.L; // off the high end of a sloping roof: a little hop
     if (was && !c.air && p && c.h > p.hgt - .5) { c.onr = p; c.exit = null; c.breeze = 0; c.psi *= .5; if (!(c.perchT > this.time)) { this.shake = .4; Snd.play('crash', .4); c.perched = c.s; this.as(c, () => { this.award('stunt', p.train ? 'Landed on the train' : p.over ? 'On top of the gallery' : p.stand ? 'Landed on the stands' : 'Rooftop landing', p.train ? 2500 : 1500); if (!p.row) this.secret(p.train ? 'hobo' : p.over ? 'gallery' : p.stand ? 'seats' : 'parkour'); }); } c.perchT = this.time + 6; }
   },
+  ontoGarden(c) { // the shop roofs run straight on to the garden bridge: you just drive across
+    if (c.way || c.lift || c.wreck || c.air || !c.onr?.perch || c.d > 0) return false; const W = WAYS.find(W => W.id === 'garden'), g = W ? lapGap(c.s, W.s0) : -1; if (g < 0 || g > 12) return false;
+    const p = TRK.pos(c.s, c.d, 0, this.gv3 = this.gv3 || new THREE.Vector3()), f = W.find(p.x, p.z), e = W.wide(f.u) - c.wid / 2 - .3; if (f.u > 20 || Math.abs(f.x) > e + 8) return false; const x = clamp(f.x, -e, e); this.onTo(c, W, f.u, x); this.slideOver(c, x - f.x); return true; // from the edge of a roof it slides over to the middle
+  },
+  squeeze(c) { // far out beside a bend, out on the shop roofs, a metre along the road is much less than a metre (or more): the camera keeps its distance all the same
+    const k = TRACK === 'city' ? smooth(11, 20, Math.abs(c.d)) : 0; if (!k) return 1; const V = this.sqV = this.sqV || [new THREE.Vector3(), new THREE.Vector3()], a = TRK.pos(c.s - 7, c.d, 0, V[0]), b = TRK.pos(c.s, c.d, 0, V[1]); return lerp(1, clamp(Math.hypot(a.x - b.x, a.z - b.z) / 7, .5, 1.6), k);
+  },
   roofEnd(c, dt) { // in the city there is nothing between the buildings: off a roof you hop across to the next one, or down on to the road
     if (c.way || c.lift || c.wreck || (c.onr?.perch && !c.air)) { c.topOf = c.way || c.lift || c.wreck ? null : c.onr; c.roofHop = 0; return; }
-    const r = c.topOf; if (!r) return; if (!c.air) { c.topOf = null; return; } const q = Math.sign(r.d), x = c.d * q, n = x > 16 && PADS.find(p => { const g = lapGap(p.s, c.s); return p !== r && p.d * q > 0 && g > -p.flat && g < 50; });
+    const r = c.topOf; if (!r) return; if (!c.air) { c.topOf = null; return; } if (this.padAt(c.s, c.d)) return; /* only a step down from one house to the next: you drop on to it */ const q = Math.sign(r.d), x = c.d * q; let n = null, near = 50; if (x > 16) for (const p of PADS) { const g = lapGap(p.s, c.s); if (p !== r && p.d * q > 0 && g > -p.flat && g < near) { n = p; near = g; } }
     if (!c.roofHop) { c.roofHop = 1; const T = n ? Math.max(.35, (lapGap(n.s, c.s) + 6) / Math.max(c.v, 20)) : 0, up = n ? (n.hgt - c.h) / T + this.gravity(c) * T / 2 : 7; c.vh = Math.max(c.vh, up); }
     if (!n && x > 7.5) { c.hopV = Math.min(20, (c.roofHop++ > 1 ? c.hopV : 0) + 50 * dt); c.d = q * Math.max(7.5, x - Math.min(c.hopV, (x - 7.5) * 3 + 2) * dt); if (c.psi * q > 0) c.psi = damp(c.psi, 0, 8, dt); }
   },
