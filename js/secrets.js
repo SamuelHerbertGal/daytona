@@ -1,5 +1,5 @@
 // Secrets: things that happen when you use the right thing in the right place. The game only gives riddles.
-// Each row is [id, name, pay the first time, riddle, how it is really done]. Listed at double: everything pays half of this. Repeats pay a tenth, once per race.
+// Each row is [id, name, pay the first time, riddle, how it is really done]. Listed at four times: everything pays a quarter of this. Repeats pay a tenth, once per race.
 const SECRETS = [
   // Juggernaut
   ['lead', 'Lead balloon', 40000, 'How much can a blimp carry? Get very, very heavy up there.', 'Use Juggernaut while riding the blimp.'],
@@ -151,7 +151,7 @@ const SECRETS = [
   ['edge', 'Living on the edge', 12000, 'In places there is no edge, just air.', 'Drive with your wheels right on an open edge of the Himalayan pass.'],
   ['glide', 'Paraglider', 20000, 'Tourists pay a lot of money to jump off that mountain.', 'Open the glider wings near the top of the pass.'],
   ['pilgrim', 'Pilgrim', 25000, 'Someone built a monastery where no road goes.', 'Take the rock ledge after the Himalayan zigzags and steer right in the air.'],
-].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 2, hint, how }));
+].map(([id, name, pay, hint, how]) => ({ id, name, pay: pay / 4, hint, how }));
 const atLine = s => TRK.long ? Math.min(Math.abs(s), Math.abs(s - TRK.LEN)) : Math.abs(lapGap(s, 0)); // how far to the start or finish line
 const secretCount = () => SECRETS.filter(q => Save.secrets[q.id]).length;
 const MILES = [
@@ -160,9 +160,9 @@ const MILES = [
   { n: 26, name: 'Chaos', text: 'A special that sets off three others at the same time' },
   { n: 38, name: 'Rocketship', text: 'A special that launches you into space from anywhere' },
   { n: 50, name: 'The Saucer', text: 'A car that is not from around here' },
-  { n: SECRETS.length, name: 'Everything', text: 'One million dollars' },
+  { n: SECRETS.length, name: 'Everything', text: 'Three hundred thousand dollars' },
 ];
-const HINT_COST = 10000, LOAD_COST = 15000, BIG_PAY = 1000000, COPTER = 18;
+const hintCost = q => Math.round(q.pay * .4 / 50) * 50, /* an answer costs well under what the secret pays */ LOAD_COST = 15000, BIG_PAY = 300000, COPTER = 18;
 const shutQ = q => q.lock ? !Save.feats[q.lock] : q.need ? secretCount() < q.need : false; // is this car, weapon or special still locked?
 const shutWhy = q => q.need ? `Find ${q.need} secrets. You have ${secretCount()}.` : howTo(q.lock).how;
 const fitsRoad = (id, road = TRACK) => { const on = SPECIALS.find(q => q.id === id)?.on; return !on || on === road; }; // some specials belong to one road only
@@ -349,7 +349,7 @@ const secretsPage = () => {
   return `<section class="secrets"><div class="lead">${goals('secrets')}<h1>Secrets</h1><p>${n} of ${SECRETS.length} found. Try the wrong thing in the right place.${next ? ` ${next.n - n} more for ${next.name}.` : ''}</p>
   <h2>Playground</h2><p>Practice with endless specials and no prize money. Secrets only count in a real race. Press <kbd>X</kbd> to use one and <kbd>Y</kbd> to switch.</p><div class="chips" role="group" aria-label="Special">${S.map(q => `<button data-do="playsp" data-v="${q.id}" aria-pressed="${q.id === sp}">${q.name}</button>`).join('')}</div><div class="btns"><button class="go" data-do="play">Open the playground</button><button data-do="load" data-v="${sp}" ${Save.rocket ? 'disabled' : ''}>${Save.rocket ? `${SPECIALS.find(q => q.id === loaded()).name} loaded for your next race${fitsRoad(loaded(), '') ? '' : ` on the ${ROADLIST.find(r => !fitsRoad(loaded(), '') && fitsRoad(loaded(), r.id)).name}`}` : `Load it for a real race: ${cash(LOAD_COST)}`}</button></div>
   <h2>Rewards</h2><ul class="miles">${MILES.map(m => `<li class="${n >= m.n ? 'done' : ''}"><b>${m.n}</b><span><strong>${m.name}.</strong> ${m.text}</span></li>`).join('')}</ul></div>
-  <ol>${SECRETS.map(q => { const f = Save.secrets[q.id], t = Save.told[q.id]; return `<li class="${f ? 'done' : ''}"><h2>${f ? q.name : '? ? ?'}</h2><b>${f ? 'Found' : cash(q.pay)}</b><p>${f || t ? q.how : q.hint}</p>${f || t ? '' : `<button data-do="tell" data-v="${q.id}">Tell me for ${cash(HINT_COST)}</button>`}</li>`; }).join('')}</ol></section>`;
+  <ol>${SECRETS.map(q => { const f = Save.secrets[q.id], t = Save.told[q.id]; return `<li class="${f ? 'done' : ''}"><h2>${f ? q.name : '? ? ?'}</h2><b>${f ? 'Found' : cash(q.pay)}</b><p>${f || t ? q.how : q.hint}</p>${f || t ? '' : `<button data-do="tell" data-v="${q.id}">Tell me for ${cash(hintCost(q))}</button>`}</li>`; }).join('')}</ol></section>`;
 };
 const loaded = () => Save.rocket === 1 ? 'rocket' : Save.rocket;
 const hintLine = () => { const L = SECRETS.filter(q => !Save.secrets[q.id]); return L.length ? `<p class="hint"><b>Secret to find:</b> ${L[Math.random() * L.length | 0].hint}</p>` : ''; };

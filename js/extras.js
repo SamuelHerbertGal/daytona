@@ -9,40 +9,43 @@ const SPECIALS = [
 ];
 const KILLS = { gun: ['Shot down', 1500], blast: ['Blown up', 1500], crush: ['Crushed', 1500], ram: ['Takedown', 2500], pin: ['Wall crush', 3000], stomp: ['Stomped from above', 4000], zap: ['Electrocuted', 2500], barrel: ['Barrel bomb', 2000] };
 const EARN = { purse: 'Finishing place', time: 'Beat the target time', margin: 'Winning margin', clean: 'Never wrecked', kill: 'Wrecks and takedowns', bounty: 'Bounty', truck: 'Money truck', stunt: 'Jumps and stunts', pass: 'Overtakes', cash: 'Cash picked up', smash: 'Things smashed', weather: 'Bad weather bonus' };
+// Money in a race: every stunt, takedown and pickup is paid at STYLE of its listed value, and the more of it you
+// have made, the slower it grows: it never passes about STYLE_MAX. Winning, and winning fast, is where the money is.
+const STYLE = .4, STYLE_MAX = 36000;
 const BOUNTY = 8000, TRUCK_PAY = 10000, LAKE_PAY = [6000, 4000, 2500, 2500], PAR = TRK.par, GRAV = 20;
 const SKIP_V = 87, SONIC_V = 134.1, DECK = 31; // metres per second: 195 mph to skip on water, 300 mph for the sonic boom. DECK is the height of the blimp's back.
 const BLIMP = { s: 2200, d: -71, top: DECK }; // where it hangs
 const FEATS = [
-  { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph.', pay: 15000 },
-  { id: 'skip', name: 'Stone skipper', how: 'Skip off the lake three times, like a stone.', pay: 10000 },
-  { id: 'water', name: 'Walk on water', how: 'Skip all the way across the lake.', pay: 30000 },
-  { id: 'blimp', name: 'Stowaway', how: 'Land on the blimp.', pay: 40000 },
-  { id: 'drop', name: 'Death from above', how: 'Drop off the blimp onto a rival.', pay: 60000 },
-  { id: 'hop', name: 'Hopscotch', how: 'Bounce off two cars without touching the ground.', pay: 25000 },
-  { id: 'roll', name: 'Corkscrew', how: 'Land three barrel rolls in one jump.', pay: 20000 },
-  { id: 'chain', name: 'Unstoppable', how: 'Build a chain all the way to triple pay.', pay: 10000 },
-  { id: 'truck', name: 'Bank robber', how: 'Bust open a money truck.', pay: 10000 },
-  { id: 'vault', name: 'Bank heist', how: 'Smash through the steel vault. Bring something heavy.', pay: 40000 },
-  { id: 'surf', name: 'Truck surfer', how: 'Stay on top of the catapult truck for five seconds.', pay: 15000 },
-  { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof.', pay: 75000 },
-  { id: 'boom', name: 'Boomtown', how: 'Wreck two cars with one set of red barrels.', pay: 20000 },
-  { id: 'zap', name: 'Thunderbolt', how: 'Catch lightning in the air, then land beside two rivals.', pay: 40000 },
-  { id: 'twist', name: 'Twister', how: 'Let a desert tornado carry you to the blimp.', pay: 50000 },
-  { id: 'ice', name: 'Ice dancer', how: 'Hold a long drift on the frozen lake.', pay: 20000 },
-  { id: 'snow', name: 'Snow king', how: 'Win a race in the snow.', pay: 15000 },
+  { id: 'sonic', name: 'Sound barrier', how: 'Hit 300 mph.', pay: 6000 },
+  { id: 'skip', name: 'Stone skipper', how: 'Skip off the lake three times, like a stone.', pay: 4000 },
+  { id: 'water', name: 'Walk on water', how: 'Skip all the way across the lake.', pay: 12000 },
+  { id: 'blimp', name: 'Stowaway', how: 'Land on the blimp.', pay: 16000 },
+  { id: 'drop', name: 'Death from above', how: 'Drop off the blimp onto a rival.', pay: 24000 },
+  { id: 'hop', name: 'Hopscotch', how: 'Bounce off two cars without touching the ground.', pay: 10000 },
+  { id: 'roll', name: 'Corkscrew', how: 'Land three barrel rolls in one jump.', pay: 8000 },
+  { id: 'chain', name: 'Unstoppable', how: 'Build a chain all the way to triple pay.', pay: 4000 },
+  { id: 'truck', name: 'Bank robber', how: 'Bust open a money truck.', pay: 4000 },
+  { id: 'vault', name: 'Bank heist', how: 'Smash through the steel vault. Bring something heavy.', pay: 16000 },
+  { id: 'surf', name: 'Truck surfer', how: 'Stay on top of the catapult truck for five seconds.', pay: 6000 },
+  { id: 'roof', name: 'Raise the roof', how: 'Drive the whole grandstand roof.', pay: 30000 },
+  { id: 'boom', name: 'Boomtown', how: 'Wreck two cars with one set of red barrels.', pay: 8000 },
+  { id: 'zap', name: 'Thunderbolt', how: 'Catch lightning in the air, then land beside two rivals.', pay: 16000 },
+  { id: 'twist', name: 'Twister', how: 'Let a desert tornado carry you to the blimp.', pay: 20000 },
+  { id: 'ice', name: 'Ice dancer', how: 'Hold a long drift on the frozen lake.', pay: 8000 },
+  { id: 'snow', name: 'Snow king', how: 'Win a race in the snow.', pay: 6000 },
   // These four open the locked roads, and the four after them are done on those roads
-  { id: 'getaway', name: 'Getaway driver', how: 'Win with three police stars or more.', pay: 15000 },
-  { id: 'copper', name: 'Cop trouble', how: 'Wreck five police cars in one race.', pay: 15000 },
-  { id: 'marathon', name: 'Sideways', how: 'Hold one drift for five seconds, in the bends.', pay: 10000 },
-  { id: 'high', name: 'Mountain air', how: 'Fly 100 feet high and land in one piece.', pay: 15000 },
-  { id: 'grain', name: 'Against the grain', how: 'Drive a whole mile on the wrong side of the highway.', pay: 30000 },
-  { id: 'heist', name: 'Clean getaway', how: 'Rob the city bank, then win with the police still after you.', pay: 40000 },
-  { id: 'barn', name: 'Over the barn', how: 'Jump over the barn on the dirt road.', pay: 25000 },
-  { id: 'faith', name: 'Leap of faith', how: 'Jump off the Himalayan cliff and land two roads below.', pay: 40000 },
+  { id: 'getaway', name: 'Getaway driver', how: 'Win with three police stars or more.', pay: 6000 },
+  { id: 'copper', name: 'Cop trouble', how: 'Wreck five police cars in one race.', pay: 6000 },
+  { id: 'marathon', name: 'Sideways', how: 'Hold one drift for five seconds, in the bends.', pay: 4000 },
+  { id: 'high', name: 'Mountain air', how: 'Fly 100 feet high and land in one piece.', pay: 6000 },
+  { id: 'grain', name: 'Against the grain', how: 'Drive a whole mile on the wrong side of the highway.', pay: 12000 },
+  { id: 'heist', name: 'Clean getaway', how: 'Rob the city bank, then win with the police still after you.', pay: 16000 },
+  { id: 'barn', name: 'Over the barn', how: 'Jump over the barn on the dirt road.', pay: 10000 },
+  { id: 'faith', name: 'Leap of faith', how: 'Jump off the Himalayan cliff and land two roads below.', pay: 16000 },
 ];
 const BARS = { glass: { need: 45, h: 3.4, pay: 400, back: 1e9, label: 'Glass smashed' }, brick: { need: 115, h: 3.4, pay: 2000, back: 1e9, label: 'Wall demolished' }, vault: { need: 200, h: 4.2, pay: 15000, back: 1e9, label: 'Vault cracked open' }, gate: { need: 45, h: 1.5, pay: 400, back: 1e9, label: 'Road opened', soft: 1 }, hay: { need: 30, h: 1.7, pay: 200, back: 1e9, label: 'Hay bale', soft: 1 }, rock: { need: 60, h: 2.4, pay: 600, back: 1e9, label: 'Rock smashed' }, hydrant: { need: 20, h: 1, pay: 300, back: 1e9, label: 'Fire hydrant', soft: 1 } };
 const ROOF = { y: 40.7, d: 53, s0: 3452, s1: 548 };
-const LEGEND_PAY = 250000, GOLD = 0xffb000;
+const LEGEND_PAY = 100000, GOLD = 0xffb000;
 const lapGap = (a, b) => { const g = a - b; return g - Math.round(g / TRK.MOD) * TRK.MOD; };
 
 // v = how it falls (m/s), share = how much of the car's own speed shows in it, blur = length of the streak in seconds
@@ -58,7 +61,7 @@ Object.assign(Game, {
     if (this.state !== 'race' || !this.P || this.P.out) return;
     if (chain) { this.chain = (this.chainT > 0 ? this.chain : 0) + 1; this.chainT = 6; if (this.chain >= 9) this.feat('chain'); }
     if ((kind === 'stunt' || kind === 'pass') && label !== 'Overtake') { const r = this.P.rep = this.P.rep || {}, k = label.replace(/[\d.]+/g, '').replace(/:.*/, ''); r[k] = (r[k] || 0) + 1; amt *= Math.max(.3, Math.pow(.82, r[k] - 1)); } // the same trick over and over is worth less and less: mix it up
-    const m = this.chainT > 0 ? Math.min(3, 1 + .25 * (this.chain - 1)) : 1; amt = Math.round(amt * m / 10) * 10;
+    const m = this.chainT > 0 ? Math.min(3, 1 + .25 * (this.chain - 1)) : 1; const had = Object.values(this.led).reduce((a, q) => a + q[1], 0); amt = Math.max(10, Math.round(Math.max(0, STYLE_MAX - had) * (1 - Math.exp(-amt * m * STYLE / STYLE_MAX)) / 10) * 10);
     const L = this.led[kind] = this.led[kind] || [0, 0]; L[0]++; L[1] += amt; this.earned += amt; UI.pop(label, amt, m);
   },
   feat(id) { // first time only: paid straight into the bank
@@ -67,9 +70,9 @@ Object.assign(Game, {
   },
   payday(place) { // itemised winnings: [label, amount]
     const P = this.P, T = this.T, L = [], add = (k, v, n) => { if (v > 0) L.push([EARN[k] + (n ? ` (${n})` : ''), Math.round(v / 10) * 10]); };
-    add('purse', PAY[place], ORD[place]); const par = PAR + (T.par || 0); add('time', (par - this.time) * 400, `${clock(par)} target`);
-    if (place === 0 && this.rank[1]) { const s = clamp((P.s - this.rank[1].s) / Math.max(this.rank[1].v, 45), 0, 20); add('margin', s * 700, `${s.toFixed(1)}s clear`); }
-    if (!P.wrecks) add('clean', 1500); if (place === 0 && T.snow) this.feat('snow'); for (const k in this.led) add(k, this.led[k][1], k === 'bounty' ? '' : 'x' + this.led[k][0]);
+    add('purse', PAY[place], ORD[place]); const par = PAR + (T.par || 0); add('time', Math.min(10000, (par - this.time) * 300), `${clock(par)} target`);
+    if (place === 0 && this.rank[1]) { const s = clamp((P.s - this.rank[1].s) / Math.max(this.rank[1].v, 45), 0, 20); add('margin', Math.min(10000, s * 500), `${s.toFixed(1)}s clear`); }
+    if (!P.wrecks) add('clean', 2000); if (place === 0 && T.snow) this.feat('snow'); for (const k in this.led) add(k, this.led[k][1], k === 'bounty' ? '' : 'x' + this.led[k][0]);
     if (T.pay) add('weather', L.reduce((a, q) => a + q[1], 0) * (T.pay - 1), T.name); return L;
   },
   passes() { // overtakes, worth more when you squeeze through

@@ -157,11 +157,11 @@ Object.assign(Game, {
     if (c.onr || c.lift || c.wreck || c.v < 48 || c.drift || c.s > TRK.LEN - 150 || c.s < 60 || this.inLane(c) || Math.abs(TRK.k(c.s + c.v * .3)) > 1 / 250 || this.fall(c.s, c.v) < 1) return;
     let t = 0, h = 0, vh = 0, s = c.s; while (t < 4) { vh += this.fall(s, c.v) * .04; h += vh * .04; s += c.v * .04; t += .04; if (h <= 0) break; } if (t < .5) return; // not worth leaving the ground for
     if (c.v < 100) for (let x = -20; x < c.v * 1.2; x += 10) if (Math.abs(TRK.k(s + x)) > 1 / 150) return; // no blind jumps into a tight corner, unless you are on a rocket
-    c.air = 1; c.airT = 0; c.tr = c.fl = c.fs = 0; c.vh = 0; c.from = { crest: 1 }; c.airS = c.s; Snd.noise(500, 1300, .5, .35, 'bandpass');
+    c.air = 1; c.airT = 0; c.tr = c.fl = c.fs = 0; c.vh = 0; c.from = { crest: 1 }; c.crestS = c.s; Snd.noise(500, 1300, .5, .35, 'bandpass');
   },
   touchdown(c, off, T, r) { // a tidy landing gives you a push, a crooked one costs speed
-    if (!r?.crest || c.wreck || c.air || T < .9) return; const far = Math.round(c.s - c.airS); if (off < .35 && Math.abs(c.steer) < .3) { c.kick = Math.max(c.kick || 0, Math.min(1.8, .3 + T * .5)); c.nitro = Math.min(1, c.nitro + .12 * T); this.award('stunt', 'Clean landing', 250 * T); if (T > 1.5) { c.soft = (c.soft || 0) + 1; if (c.soft === 5) this.secret('feather'); } } else if (off > .35) c.v *= .93;
-    if (far > 200 && far > (Save.far || 0) && !this.play) { Save.far = far; this.award('stunt', `Your longest jump: ${far} m`, far * 4); }
+    if (!r?.crest || c.wreck || c.air || T < .9) return; const far = Math.round(c.s - c.crestS); if (off < .35 && Math.abs(c.steer) < .3) { c.kick = Math.max(c.kick || 0, Math.min(1.8, .3 + T * .5)); c.nitro = Math.min(1, c.nitro + .12 * T); this.award('stunt', 'Clean landing', 250 * T); if (T > 1.5) { c.soft = (c.soft || 0) + 1; if (c.soft === 5) this.secret('feather'); } } else if (off > .35) c.v *= .93;
+    if (far > 200 && far > (Save.hopFar || 0) && !this.play) { Save.hopFar = far; this.award('stunt', `Your longest jump: ${far} m`, far * 4); }
   },
   eagle(c) { // off the mountain: straight across the valley to a lower part of the road
     const L = []; for (let x = 600; x <= 1900; x += 20) { const s = c.s + x; if (s > TRK.LEN - 500 || inPitZone(s) || inPitZone(s + 100) || TRK.crests.some(q => q > s - 40 && q < s + 170) || [0, 50, 100, 150].some(q => Math.abs(TRK.k(s + q)) > 1 / 210)) continue; const D = TRK.pos(s, 0).distanceTo(c.wpos); if (D > 330 && (!this.eagleAim || this.eagleAim(c, s))) L.push([D, s]); }
