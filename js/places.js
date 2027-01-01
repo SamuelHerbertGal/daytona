@@ -40,7 +40,7 @@ const Build = {
   rock(g, p, r, color, q, tall = 1) { const e = new THREE.IcosahedronGeometry(r, r > 1.6 ? 1 : 0), P = e.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = 1 + .22 * Math.sin(x * 2.1 / r + p.x) * Math.cos(z * 2.7 / r + p.z) + .12 * Math.sin(y * 5 / r + p.x); P.setXYZ(i, x * n, y * n * tall, z * n); } e.computeVertexNormals(); e.rotateY(q() * 6.3); e.rotateZ((q() - .5) * .5); g.add(e, { at: [p.x, p.y, p.z], color, rough: 1 }); },
   grass(g, p, color, h, q) { for (let i = 0; i < 5; i++) { const m = new THREE.Matrix4().makeRotationY(q() * 6.3).setPosition(p.x + (q() - .5) * .3, p.y + h * .4, p.z + (q() - .5) * .3).multiply(new THREE.Matrix4().makeRotationZ((q() - .5) * .9)); g.add(new THREE.ConeGeometry(.05, h * (.7 + q() * .7), 3, 1, true), { m, color, rough: 1 }); } },
   fieldFence(W, g, side, a = 0, b = W.n) { // a farm fence along one side of a way (1 or -1), where the field goes on but a car does not; it stops short of the road
-    const e = u => side * (W.wide(u) + .5), hw = TRK.W / 2, ok = u => W.E[Math.round(u)] !== -side && Math.abs(nearRoad(W.pos(u, e(u)), W.get(W.S, u), 4).d) > hw + 1.6;
+    const e = u => side * (W.wide(u) + .5), hw = TRK.W / 2, ok = u => W.E[Math.round(u)] !== -side && W.edge(u, side) !== 'ground' && Math.abs(nearRoad(W.pos(u, e(u)), W.get(W.S, u), 4).d) > hw + 1.6;
     for (let u = a, i = 0; u < b; u += 3, i++) { if (!ok(u)) continue; const p = W.pos(u, e(u)), top = p.clone().setY(p.y + 1.25); this.rod(g, p.clone().setY(p.y - .6), top, .09, { color: 0x6a4e30, rough: .95 }); const v = Math.min(u + 3, b); if (!ok(v)) continue; const n = W.pos(v, e(v)); for (const h of [.55, 1.05]) this.rod(g, p.clone().setY(p.y + h), n.clone().setY(n.y + h), .06, { color: i % 3 ? 0x8a6a44 : 0x7a5c3a, rough: .95 }); if (v === b) this.rod(g, n.clone().setY(n.y - .6), n.clone().setY(n.y + 1.25), .09, { color: 0x6a4e30, rough: .95 }); }
   },
   floorNear(W, reach) { // the ground that has been built near a way: .height(x, z, highest that counts) gives its height there, or -1e9, and .wall(from, to) says whether something stands between the two points
@@ -246,6 +246,20 @@ if (TRACK === 'eight') {
   };
 }
 if (TRACK === 'oval') {
+  // the camp road: off the front stretch before the turn, over the grass bank, winding between the fans' motorhomes and out on to the back stretch
+  { const road = (s, d) => TRK.pos(s, d, 0, new THREE.Vector3()), at = (x, z) => new THREE.Vector3(x, -.55, z); // where it crosses the bank there is a gap in it: see infieldBank
+    const P = [road(512, -2), road(545, -6), road(575, -14), at(590, -180), at(562, -232), at(518, -272), at(494, -320), at(518, -368), at(566, -406), at(596, -466), at(604, -540), at(580, -612), road(1470, -14), road(1510, -6), road(1545, -2)];
+    const open = (u, q) => { const W = WAYS.find(w => w.id === 'camp'), n = nearRoad(W.pos(u, q * (W.wide(u) + .5)), W.get(W.S, u), 6); return n.d > BANK.lim(n.s) - 1.5; }; // where the infield is open to drive on anyway, there is no fence and you simply drive off the camp road
+    place(new Way({ id: 'camp', name: 'Through the campsite', pay: 600, w: flare(4.8, 8, 80, 60), soft: 7, pts: Object.assign(P, { s0: 512, s1: 1545 }), edge: (u, q) => open(u, q) ? 'ground' : 'wall' }), (W, g, q) => {
+      Build.track(W, 2, W.n - 2, 0x8a7458, { rut: 0x66553f });
+      for (const k of [-1, 1]) Build.fieldFence(W, g, k); Build.show(g);
+    });
+    const C = WAYS[WAYS.length - 1], V = new THREE.Vector3();
+    C.rejoin = c => { // you left it for the grass and drive on along it to the gap in the bank
+      if (!c.me || c.d > -20) return null; const p = TRK.pos(c.s, c.d, 0, V); if (Math.hypot(p.x - C.mid.x, p.z - C.mid.z) > C.mid.r) return null; const f = C.find(p.x, p.z);
+      return f.u > 20 && f.u < C.n - 20 && Math.abs(f.x) < C.wide(f.u) - 1 && c.d < BANK.lim(TRK.wrap(c.s)) + 10 /* at the foot of the bank, where a car on the grass is stopped */ && Math.cos(C.head(f.u) - TRK.head(c.s) + c.psi) > (c.steer < -.3 ? 0 : .5) /* steering in at the gap is enough */ ? { u: f.u, x: f.x } : null;
+    };
+  }
   // the tunnel to the infield: down from the grass, under the banking, up a hill for spectators and back over the fence
   const U = new Way({ id: 'tunnel', name: 'Under and over', pay: 800, land: 0, rim: s => 16, guard: 1, soft: 9, end: 'jump', hop: 4, landFrom: 0, w: flare(3.5, 7, 60, 0), far: 60, tilt: (u, L) => .4 * smooth(L - 230, L - 165, u), edge: (u, q) => u > U.d1 + 50 && q > 0 ? 'lip' : 'wall', pts: absPath([[645, -13, 0], [680, -19, -.15], [716, -23.5, -1.4], [754, -24.5, -4.4], [796, -20.5, -6], [838, -12, -6.4], [880, -2, -3.6], [920, 7.5, 1.1], [960, 15.5, 5.8], [1000, 20.5, 10.6], [1040, 21, 14.6], [1078, 17.5, 17.3]]) });
   U.sky = i => { const q = nearRoad({ x: U.X[i], z: U.Z[i] }, 645 + i * .98); return TRK.pos(q.s, q.d).y; }; Build.under(U, 4.4); Build.dig(U, U.d0 - 1, U.r0 + .3, 4.05); Build.dig(U, U.r1 - .3, U.d1 + 18, 4.2, 7); /* it leans, so its left side stays below ground for longer than its middle */ Build.dig(U, U.r0, U.r1, 4.05, 20, -.3); for (const u of [U.r1 - 12, U.r1 - 4]) for (const x of [-2.7, -.9, .9, 2.7, 4]) { const p = U.pos(u, x, 4.4); TRK.holes.push({ x: p.x, z: p.z, h: U.head(u), l: 4.1, w: x > 3 ? .4 : .92, y: p.y + .35 }); } /* the grass outside does not reach into the mouth */
