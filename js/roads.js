@@ -89,26 +89,6 @@ const LAND = { // ground colours: dark, light, patches, rock, and the height whe
   dirt: { a: [.13, .16, .04], b: [.30, .27, .08], c: [.36, .26, .10], r: [.3, .2, .12], snow: 9999, crops: 1, field: (x, y) => 8 + 9 * Math.sin(x * .0052 + .5) * Math.cos(y * .0061) },
   pass: { a: [.15, .13, .085], b: [.25, .215, .15], c: [.30, .255, .195], r: [.25, .222, .2], a2: [.07, .12, .03], b2: [.16, .21, .06], r2: [.21, .2, .17], snow: 515, crops: -1 }, // and here it is the green valley
 };
-// The side streets are shut for the race: red and white barriers across each mouth, in line with the kerb walls. Where traffic drives across (RD.busy) they sink into the
-// road to let it out. A car coming from behind them, thrown into the street, knocks them aside. One drawing object for all of them.
-function streetBarriers(G, upd) {
-  const hw = TRK.W / 2, box = (h, w, y) => new THREE.BoxGeometry(1.9, h, w).translate(0, y, 0), geo = BufferGeometryUtils.mergeGeometries([box(.3, .6, .15), box(.55, .26, .56)]), L = [], col = new THREE.Color();
-  RD.streets.forEach((x, i) => { const h = TRK.head(x), o = TRK.pos(x, 0, 0, new THREE.Vector3()); for (const q of [-1, 1]) for (let k = 0; k < 8; k++) { const s = x - 7 + k * 2, p = TRK.pos(s, q * (hw + .4), 0, new THREE.Vector3()); L.push({ i, x, p, q, h: TRK.head(s), ax: Math.sin(h), az: Math.cos(h), o, busy: RD.busy.includes(x), tone: k % 2 ? 0xe8e6e0 : 0xc8301f, sunk: 0, hit: null }); } });
-  const M = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: .6 }), L.length), m = new THREE.Matrix4(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
-  const set = (b, k) => { turn.setFromAxisAngle(UP, b.h); at.copy(b.p); at.y -= b.sunk; const f = b.hit; if (f) { at.set(f.x, f.y, f.z); turn.premultiply(spin.setFromAxisAngle(axis.set(f.vz, 0, -f.vx).normalize(), f.a)); } M.setMatrixAt(k, m.compose(at, turn, one)); };
-  L.forEach((b, k) => { set(b, k); M.setColorAt(k, col.setHex(b.tone)); }); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; G.add(M);
-  upd.push(dt => {
-    const cars = Game.cars || [], players = Game.players || []; let moved = 0;
-    L.forEach((b, k) => {
-      const was = b.sunk, red = b.busy && Game.lights?.[b.i]?.red; b.sunk = clamp(b.sunk + (red ? 3 : -1.5) * dt, 0, 1.05); let now = b.sunk !== was;
-      if (b.hit) { const f = b.hit; if (f.y > b.p.y + .2 || f.vy > 0) { f.vy -= 20 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y = Math.max(b.p.y + .2, f.y + f.vy * dt); f.a = Math.min(f.a + 7 * dt, 1.57 + Math.PI * 2 * f.turns); now = true; } else if (f.a !== 1.57) { f.a = 1.57; now = true; } if (Game.state === 'grid' || players.every(p => Math.abs(lapGap(p.s, b.x)) > 150)) { b.hit = null; now = true; } } // set up again once you are well away, or for a new race
-      else if (b.sunk < .5) for (const c of cars) { if (c.across || !c.G) continue; const P = c.G.position, dx = P.x - b.p.x, dz = P.z - b.p.z; if (dx * dx + dz * dz > 2.6 || Math.abs(P.y - b.p.y) > 1.1 || ((P.x - b.o.x) * b.ax + (P.z - b.o.z) * b.az) * b.q < hw - .2) continue; /* from the road you only ever touch them */ const d = Math.hypot(dx, dz) || 1, v = clamp(Math.abs(c.v) * .5, 5, 16); b.hit = { x: b.p.x, y: b.p.y + .25, z: b.p.z, vx: -dx / d * v, vz: -dz / d * v, vy: 4 + Math.random() * 3, a: 0, turns: Math.random() * 2 | 0 }; now = true; if (c.me) Snd.play('scrape'); break; }
-      if (now) { set(b, k); moved = 1; }
-    });
-    if (moved) M.instanceMatrix.needsUpdate = true;
-  });
-}
-
 // The ground behind the shops: pavements, back streets, car parks and little greens, painted by cityGround once everything stands. It lies on the ground itself, so a car drives over it as before
 const CITY = { map: { value: null }, box: { value: new THREE.Vector4() } }, BACKSTREET = 48; // metres from the middle of the road to the middle of the back street
 function landMaterial(low = 0) {
@@ -424,7 +404,7 @@ const ROADSIDE = {
         TRK.pos(s, q * (FAR + 9), 0, V); const H = 24 + R() * 20, k = R() * 4 | 0; block(V.x, V.z, TRK.head(s), 40, H, 18, k); dress(V.x, V.z, TRK.head(s), 40, 18, H, k); }
       for (const e of [-10, 10]) { on(g, s + e, 0, .035, .55, .02, hw * 2 - 1.8, { road: 1, color: 0xe4e4de }); for (let d = 1.6 - hw; d < hw - 1.2; d += 1.4) on(g, s + e * .78, d, .034, 3, .02, .7, { road: 1, color: 0xdcdcd6 }); } /* stop lines and zebra crossings: you see the crossing coming */ const k = s - 9; cyl(g, k, hw + 1.2, 3.4, .1, .14, 6.8, { road: 1, color: 0x30343a }); on(g, k, 0, 6.8, .18, .18, hw * 2 + 2.4, { road: 1, color: 0x30343a }); cyl(g, k, -hw - 1.2, 3.4, .1, .14, 6.8, { road: 1, color: 0x30343a }); const L = [new Geo(), new Geo()]; for (const d of [-5.5, 0, 5.5]) { on(g, k, d, 6.1, .4, 1.5, .62, { road: 1, color: 0x101214 }); for (const i of [0, 1]) on(L[i], k - .22, d, i ? 5.75 : 6.45, .06, .46, .46, { road: 1, color: 0xffffff }); }
       return L.map(q => { const m = new THREE.MeshBasicMaterial({ color: 0x111111 }); add(q.build(), m); return m; }); });
-    streetBarriers(G, upd);
+    gateBarriers(G, upd, RD.streets, 8, i => RD.busy.includes(RD.streets[i]) && Game.lights?.[i]?.red);
     // low roofs under the big jump, side by side, to come down on and drive along: straight on, and from there to the shops. x = metres past the ramp, z = metres to the right
     { const r = RD.ramps[0], e = r.s + r.len, h0 = TRK.head(e), c = Math.cos(h0), n = Math.sin(h0), A = TRK.pos(e, r.d, 0, new THREE.Vector3()).clone(); LOWROOFS.forEach(([x, z, w, l, h], i) => { const X = A.x + c * x + n * z, Z = A.z - n * x + c * z, m = (a, b, y) => new THREE.Matrix4().makeRotationY(h0).setPosition(X + c * a + n * b, y, Z - n * a + c * b), tar = [0x55575b, 0x7d776c, 0x6a625a, 0x8c8a84][i % 4]; block(X, Z, h0, w - .4, h, l - .4, (i * 3 + 1) % 4); dress(X, Z, h0, w - .4, l - .4, h, (i * 3 + 1) % 4); g.box(w - .6, .06, l - .6, { m: m(0, 0, h - .1), color: tar, rough: .97 }); for (let a = 1; a < 5; a++) g.box(.12, .07, l - .8, { m: m(a * w / 5 - w / 2, 0, h - .09), color: tar - 0x121212, rough: 1 }); }); }
     // the rows of shop roofs are one long drive: wherever a house is missing (bends, odd corners) one stands that follows the road. A side street stays open

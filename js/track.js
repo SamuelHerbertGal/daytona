@@ -194,6 +194,27 @@ function plantTrees(G, pl, R) { // pl: four lists (oak, oak, pine, palm) of [x, 
     const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
     pl.forEach((L, k) => { const im = new THREE.InstancedMesh(kinds[k], tm, L.length); L.forEach(([x, z, h, y = -.7], i) => { M.compose(new THREE.Vector3(x, y, z), Qn.setFromAxisAngle(Y, R() * 3), new THREE.Vector3(h * (k === 2 ? .8 : 1.15), h, h * (k === 2 ? .8 : 1.15))); im.setMatrixAt(i, M); im.setColorAt(i, C.setScalar(.75 + R() * .5)); }); im.frustumCulled = false; G.add(im); });
 }
+// The side streets are shut for the race: red and white barriers across each mouth, in line with the kerb walls. Where traffic drives across (RD.busy) they sink into the
+// road to let it out. The figure-8 has the same ones across its crossing. A car coming from behind them, thrown into the street, knocks them aside. One drawing object for all of them.
+// streets: where the openings are (metres along the road), each n blocks wide; pass(i): is opening i to be open now
+function gateBarriers(G, upd, streets, n, pass) {
+  const hw = TRK.W / 2, box = (h, w, y) => new THREE.BoxGeometry(1.9, h, w).translate(0, y, 0), geo = BufferGeometryUtils.mergeGeometries([box(.3, .6, .15), box(.55, .26, .56)]), L = [], col = new THREE.Color();
+  streets.forEach((x, i) => { const h = TRK.head(x), o = TRK.pos(x, 0, 0, new THREE.Vector3()); for (const q of [-1, 1]) for (let k = 0; k < n; k++) { const s = x - n + 1 + k * 2, p = TRK.pos(s, q * (hw + .4), 0, new THREE.Vector3()); L.push({ i, x, p, q, h: TRK.head(s), ax: Math.sin(h), az: Math.cos(h), o, tone: k % 2 ? 0xe8e6e0 : 0xc8301f, sunk: 0, hit: null }); } });
+  const M = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: .6 }), L.length), m = new THREE.Matrix4(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
+  const set = (b, k) => { turn.setFromAxisAngle(UP, b.h); at.copy(b.p); at.y -= b.sunk; const f = b.hit; if (f) { at.set(f.x, f.y, f.z); turn.premultiply(spin.setFromAxisAngle(axis.set(f.vz, 0, -f.vx).normalize(), f.a)); } M.setMatrixAt(k, m.compose(at, turn, one)); };
+  L.forEach((b, k) => { set(b, k); M.setColorAt(k, col.setHex(b.tone)); }); M.castShadow = M.receiveShadow = true; M.frustumCulled = false; M.userData.gate = L; G.add(M);
+  upd.push(dt => {
+    const cars = Game.cars || [], players = Game.players || [], open = streets.map((x, i) => pass(i)); let moved = 0;
+    L.forEach((b, k) => {
+      const was = b.sunk; b.sunk = clamp(b.sunk + (open[b.i] ? 3 : -1.5) * dt, 0, 1.05); let now = b.sunk !== was;
+      if (b.hit) { const f = b.hit; if (f.y > b.p.y + .2 || f.vy > 0) { f.vy -= 20 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y = Math.max(b.p.y + .2, f.y + f.vy * dt); f.a = Math.min(f.a + 7 * dt, 1.57 + Math.PI * 2 * f.turns); now = true; } else if (f.a !== 1.57) { f.a = 1.57; now = true; } if (Game.state === 'grid' || players.every(p => Math.abs(lapGap(p.s, b.x)) > 150)) { b.hit = null; now = true; } } // set up again once you are well away, or for a new race
+      else if (b.sunk < .5) for (const c of cars) { if (c.across || !c.G) continue; const P = c.G.position, dx = P.x - b.p.x, dz = P.z - b.p.z; if (dx * dx + dz * dz > 2.6 || Math.abs(P.y - b.p.y) > 1.1 || ((P.x - b.o.x) * b.ax + (P.z - b.o.z) * b.az) * b.q < hw - .2) continue; /* from the road you only ever touch them */ const d = Math.hypot(dx, dz) || 1, v = clamp(Math.abs(c.v) * .5, 5, 16); b.hit = { x: b.p.x, y: b.p.y + .25, z: b.p.z, vx: -dx / d * v, vz: -dz / d * v, vy: 4 + Math.random() * 3, a: 0, turns: Math.random() * 2 | 0 }; now = true; if (c.me) Snd.play('scrape'); break; }
+      if (now) { set(b, k); moved = 1; }
+    });
+    if (moved) M.instanceMatrix.needsUpdate = true;
+  });
+}
+
 function infieldBank(G, add, grass, V, R, upd) { // the grassy bank round the infield, and a line of buoys where that line crosses the lake
   const g = new Geo(), wet = s => { TRK.pos(s, BANK.lim(s) + 4, 0, V); return LAKE.inside(V.x, V.z); }, prof = [[16, 0], [13, 0], [9, 0], [5, 0], [1.5, 0], [-2, 0], [-5, .3], [-9, -.5], [-14, -2], [-20, -3.45], [-24, -3.9]];
   let p = [], uv = [], ix = [], k = 0; const n = prof.length, flush = () => { if (k > 1) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(ix); q.computeVertexNormals(); add(q, grass); } p = []; uv = []; ix = []; k = 0; };
