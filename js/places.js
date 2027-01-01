@@ -270,6 +270,12 @@ if (TRACK === 'highway') {
     Build.cliff(W, 40, n + 3, u => { const e = Math.max(0, W.get(W.Y, Math.min(u, n)) - Y); return [[-5.6 - e * .3, -e - .05, .3], [-4.6, -e * .3 - .04, .5], [-2.6, .02, .1], [0, .02, .05], [2.6, .02, .1], [4.6, -e * .3 - .04, .5], [5.6 + e * .3, -e - .05, .3]]; }, [0x8d8676, 0x9a9382, 0x827b6c], { rough: .5, step: 1.5 }); for (let i = 0; i < 70; i++) { const u = 38 + q() * (n - 36), x = (q() < .5 ? -1 : 1) * (4 + q() * 2.2), p = W.pos(u, x); p.y = Math.max(Y, p.y - (Math.abs(x) - 3) * .8); Build.rock(g, p, .15 + q() * .4, [0x8d8676, 0x7a7466, 0xa09888][i % 3], q, .8); }
     B(-1, 5, Y + 1.7, 4.6, 3.3, 3, { color: 0xd8d4c6, rough: .7 }); B(-1, 5, Y + 2.5, 4.7, .9, 3.1, { color: 0x16242c, rough: .1, metal: .5 }); B(-1, 5, Y + 3.5, 5.2, .25, 3.6, rust); for (const [u, x] of [[-6, -5.6], [12, -6], [30, 6]]) for (const z of [0, .3, .6]) { const p = W.pos(u, x); g.cyl(.4, .4, .28, 12, { at: [p.x, Y + .15 + z, p.z], color: 0x17181a, rough: .9 }); } Build.show(g);
   });
+  { // for a car that floats the river is a way through: off the foot of the bank, round the barge, under the bridge or out across the water, and up the far side
+    const V = new THREE.Vector3(), box = (s, d, w, l, top) => { TRK.pos(s, d, 0, V); const h = TRK.head(s); return { x: V.x, z: V.z, c: Math.cos(h), s: Math.sin(h), w, l, top }; };
+    TRK.hulls = [box(7073, 34, 49, 7.3, -.5), ...[7038, 7162].flatMap(s => [-40.6, 14.2].map(d => box(s, d, 1.3, 1.2, 12)))]; // the barge and the feet of the bridge
+    const via = [[7024, 45], [7045, 53], [7100, 56], [7150, 50], [7180, 45], [7200, 35], [7225, 24], [7250, 15], [7280, 8], [7320, 4], [7380, 3]], line = []; for (let i = 1; i < via.length; i++) for (let k = 0; k < 3; k++) { const s = lerp(via[i - 1][0], via[i][0], k / 3); TRK.pos(s, lerp(via[i - 1][1], via[i][1], k / 3), 0, V); line.push({ x: V.x, z: V.z, s }); }
+    line.wet = 1; TRK.riverLine = [line]; // where it goes with your hands off
+  }
   { const r = RAMPS.find(r => r.look === 'oldbridge'); if (r) r.short2 = c => c.v > 48 && c.v < r.leap.need ? { W: barge, u: 9, x: 0 } : null; }
   // the river bank: off the road before the bridge, down a washed-out gully in the bank, and on to the gravel barge that lies against the shore
   const bank = new Way({ id: 'riverbank', side: 1, name: 'Down the river bank', pay: 500, end: 'jump', w: (u, L) => lerp(flare(5, 8, 40, 0)(u, L), 3.4, smooth(L - 34, L - 18, u)) /* at the foot it is no wider than the barge's open deck beside its cabin */, soft: 8, carve: 22, deep: .9, pts: path([[6910, 1], [6934, 11], [6954, 19.5, -.7], [6972, 27, -2.6], [6988, 32.5, -6], [7002, 35.5, -10.4], [7016, 35.5, -14.4], [7028, 34, -15.9], [7042, 34, -15.9]]) });
@@ -277,6 +283,7 @@ if (TRACK === 'highway') {
   bank.step = (c, dt, G, w) => {
     const W = w.W;
     if (!w.up && c.v > 8 && w.u > 30) for (let i = 0; i < 2; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (i - .5) * 1.5, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 6, y: 1 + Math.random() * 3, z: c.vel.z * .3 + (Math.random() - .5) * 6 }, .8, .5, 2.2, [.5, .42, .3], .45, 5);
+    if (FLOATS[c.id] && w.u > W.n - 42 && c.v > 8) { const at = W.pos(w.u, w.x, .1, new THREE.Vector3()), a = W.head(w.u) - c.psi; G.wayDone(c, W); c.way = null; c.s = nearRoad(at, c.s, 16).s; G.release(c, { at, v: Math.max(c.v, 26), g: 24, vy: 3 }); const L = c.lift; L.a = L.a0 = TRK.head(c.s) - .2 /* a little away from the road, clear of the barge, and nearly along the water it comes down on */; L.met = 1; L.dir.set(Math.cos(L.a), 0, -Math.sin(L.a)); return; } // it floats: off the side of the bank and into the river
     if (w.u > W.n - 5 && c.v > 0) { const at = W.pos(w.u, w.x, 0, new THREE.Vector3()), f = barge.find(at.x, at.z), a = W.head(w.u) - c.psi; G.wayDone(c, W); G.onTo(c, barge, Math.max(1, f.u), clamp(f.x, -3.5, 3.5), a); }
   };
   place(bank, (W, g, q) => {
