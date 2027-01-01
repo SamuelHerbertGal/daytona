@@ -240,6 +240,25 @@ if (TRACK === 'highway') {
     B(-1, 5, Y + 1.7, 4.6, 3.3, 3, { color: 0xd8d4c6, rough: .7 }); B(-1, 5, Y + 2.5, 4.7, .9, 3.1, { color: 0x16242c, rough: .1, metal: .5 }); B(-1, 5, Y + 3.5, 5.2, .25, 3.6, rust); for (const [u, x] of [[-6, -5.6], [12, -6], [30, 6]]) for (const z of [0, .3, .6]) { const p = W.pos(u, x); g.cyl(.4, .4, .28, 12, { at: [p.x, Y + .15 + z, p.z], color: 0x17181a, rough: .9 }); } Build.show(g);
   });
   { const r = RAMPS.find(r => r.look === 'oldbridge'); if (r) r.short2 = c => c.v > 48 && c.v < r.leap.need ? { W: barge, u: 9, x: 0 } : null; }
+  // the river bank: off the road before the bridge, down a washed-out gully in the bank, and on to the gravel barge that lies against the shore
+  const bank = new Way({ id: 'riverbank', side: 1, name: 'Down the river bank', pay: 500, end: 'jump', w: (u, L) => lerp(flare(5, 8, 40, 0)(u, L), 3.4, smooth(L - 34, L - 18, u)) /* at the foot it is no wider than the barge's open deck beside its cabin */, soft: 8, carve: 22, deep: .9, pts: path([[6910, 1], [6934, 11], [6954, 19.5, -.7], [6972, 27, -2.6], [6988, 32.5, -6], [7002, 35.5, -10.4], [7016, 35.5, -14.4], [7028, 34, -15.9], [7042, 34, -15.9]]) });
+  bank.bump = (u, x) => .8 * kicker(u, 58, 11) * smooth(-.5, 1.8, x) + .45 * hump(u + x * .5, 92, 104); // a lip of washed earth to hop off on the far side, and a rib across the gully
+  bank.step = (c, dt, G, w) => {
+    const W = w.W;
+    if (!w.up && c.v > 8 && w.u > 30) for (let i = 0; i < 2; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (i - .5) * 1.5, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 6, y: 1 + Math.random() * 3, z: c.vel.z * .3 + (Math.random() - .5) * 6 }, .8, .5, 2.2, [.5, .42, .3], .45, 5);
+    if (w.u > W.n - 5 && c.v > 0) { const at = W.pos(w.u, w.x, 0, new THREE.Vector3()), f = barge.find(at.x, at.z), a = W.head(w.u) - c.psi; G.wayDone(c, W); G.onTo(c, barge, Math.max(1, f.u), clamp(f.x, -3.5, 3.5), a); }
+  };
+  place(bank, (W, g, q) => {
+    untame(W, 37, [[W.n - 30, W.n]]);
+    const n = W.n, e = u => W.wide(u);
+    Build.land(W, { b: n - 16, /* it stops at the water: the barge's deck takes over */ R: 30, nx: 34, step: 1.5, rough: 1.1, bank: (u, x, d) => 1.5 * smooth(0, 2.4, d) * smooth(9, 4.5, d) * smooth(45, 70, u) * smooth(n - 20, n - 34, u) }); scree(W, g, 37, FARM_EARTH);
+    const stones = [0x8d8676, 0x7a7466, 0xa09888, 0x6e6a60];
+    for (let i = 0; i < 160; i++) { const u = lerp(n - 48, n - 19, q()), s = q() < .5 ? 1 : -1, x = s * (e(u) + .3 + q() * q() * 6), r = .14 + q() * q() * .5, p = W.pos(u, x); Build.rock(g, p, r, stones[q() * 4 | 0], q, .7); } // shingle along the water's edge
+    for (let i = 0; i < 260; i++) { const u = lerp(20, n - 16, q()), s = q() < .5 ? 1 : -1, x = s * (e(u) + .6 + q() * 4.5), p = W.pos(u, x, smooth(45, 70, u) * smooth(n - 20, n - 34, u) * 1.4 - .1); if (Math.abs(nearRoad(p, W.get(W.S, u), 4).d) < TRK.W / 2 + 2.5) continue; Build.grass(g, p, [0x6a7a34, 0x8a8a44, 0x9a8a50][i % 3], .5 + q() * .8, q); }
+    // driftwood the river has left, and a post with the barge's rope on it
+    for (const [u, s, len] of [[n - 44, 1, 4.2], [n - 34, -1, 3.4], [n - 26, 1, 2.6]]) { const a = W.pos(u, s * (e(u) + 1.6), .35), b = W.pos(u + len, s * (e(u) + .7), .25); Build.rod(g, a, b, .2, { color: 0x8a7a66, rough: 1 }); Build.rod(g, a.clone().lerp(b, .6), a.clone().lerp(b, .8).setY(a.y + .8), .08, { color: 0x8a7a66, rough: 1 }); }
+    Build.crows(W, [[n - 30, -1.5], [n - 27, 1.8], [n - 25, -.2], [n - 22, 2.6]]); Build.coins(W, [[72, 1.5], [84, 1], [96, .5]]); Build.nose(W, g, q, 'hay'); Build.show(g);
+  });
   // a dry river bed in the desert, between walls of red rock
   const wash = place(new Way({ id: 'wash', shapes: 1, name: 'Dry river', pay: 500, w: (u, L) => Math.max(lerp(8, 13.6, smooth(0, 120, u)) * smooth(246, 138, u) + 4.6 * smooth(138, 246, u), flare(4.6, 8, 0, 60)(u, L)) /* a funnel: it opens slowly beside the road and closes where the rock begins, so there is time to turn in at any speed */, soft: 10, carve: 26, keep: 1, deep: 9, pts: path([[11318, 7], [11354, 11.5], [11400, 17.5], [11440, 23], [11464, 26.8, -.3], [11496, 32.6, -4.2], [11532, 37, -8.4], [11566, 35.5, -9.8], [11600, 31, -9.4], [11636, 32, -8.2], [11682, 30, -4.8], [11726, 21, -1.2], [11764, 13], [11798, 7]]) }), (W, g, q) => {
     const deep = u => Math.max(0, TRK.pos(W.get(W.S, u), 0).y - .6 - W.get(W.Y, u)), M = W.in, by = s => W.S.findIndex(x => x >= s), high = (u, s) => Math.max(deep(u), s > 0 ? 1.7 * smooth(8, 60, u) * smooth(n - 40, n - 90, u) : 0) /* along the way in a low ledge on the far side shows how wide it is */, red = [0x9a4a2c, 0xb0603a, 0x8a3e26, 0xc07a50, 0xa65434], n = W.n; untame(W, 75); Build.land(W, { R: 33, rough: .8, dry: 1, step: 3, bank: (u, x, e) => high(u, x) * .96 * smooth(2.4, 6, e) }); scree(W, g, 76, DESERT_ROCK); /* no track on it: nobody drives here */
