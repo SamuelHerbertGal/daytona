@@ -168,7 +168,7 @@ function rockSpill(W, g, R, M) {
 
 // what lies on such ground: patches of bare earth showing through, slabs of rock standing a little out of it and loose stones, all small enough to drive over. No track is painted on it
 function scree(W, g, seed, M = ROCK) {
-  const R = rng(seed), tones = M.stone, soil = Build.soil(...M.soil);
+  const R = rng(seed), tones = M.stone, soil = Build.soil(...M.soil, { bare: 1 });
   rockSpill(W, g, rng(seed + 7), M);
   for (let u = 20; u < W.n - 30; u += 3.5 + R() * 5) { const x = (R() * 2 - 1) * (W.wide(u) - 2.2), L = 6 + R() * 11, w = 1.1 + R() * 2.4, off = R() * 6, S = Build.shift(W, x), m = Build.track(Object.assign(Object.create(S), { pos: (a, b, up, o) => S.pos(a, b + .9 * Math.sin(a * .45 + off), up + .01, o) }), u, u + L, 0x6f604f, { N: 5, w: a => w * Math.sin(clamp((a - u) / L, .04, .96) * Math.PI) * (1 + .3 * Math.sin(a * 1.7 + off)) }); m.material = soil; m.renderOrder = 1.5; }
   for (let u = 18; u < W.n - 22; u += .55 + R() * .8) { const x = (R() * 2 - 1) * (W.wide(u) - .3), r = .06 + R() * R() * .13; Build.rock(g, W.pos(u, x, r * .2), r, tones[R() * 5 | 0], R, .6); }
