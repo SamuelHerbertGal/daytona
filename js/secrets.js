@@ -17,6 +17,7 @@ const SECRETS = [
   ['ticket', 'Speeding ticket', 8000, 'The pit lane has a speed limit. Allegedly.', 'Fire the rocket engine in the pit lane.'],
   ['human', 'Human cannonball', 20000, 'The truck throws you. Help it.', 'Fire the rocket engine on the deck of the catapult truck.'],
   ['runway', 'Runway', 30000, 'A long flat roof looks a lot like an airport.', 'Fire the rocket engine on a grandstand roof, or any other roof.'],
+  ['campfire', 'Camp cook', 15000, 'The campers cannot get their fire going. Bring a bigger flame.', 'Fire the rocket engine and pass the cold camp fire inside the speedway.'],
   ['flash', 'Flash bulb', 8000, 'Give the photographers at the line something to miss.', 'Fire the rocket engine at the start and finish line.'],
   // Airstrike
   ['bomber', 'Bomber run', 40000, 'You are in the sky. So are the bombs.', 'Call the airstrike while riding the blimp. It hits every rival.'],
