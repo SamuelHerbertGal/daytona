@@ -31,6 +31,7 @@ Object.assign(Game, {
   },
   edges(c) {
     if (!c.me || c.wreck || c.homing || c.tent || c.roof || c.skims || c.meteor || c.space || c.haul || c.ride || c.lift || c.heli || c.wall) return roomBase.bounds.call(this, c); const dt = 1 / 60;
+    if (c.roofTo && c.air) { c.breeze = 0; return; } // hopping from one roof to the next (roofEnd): nothing pulls you back to the road
     if (c.air) c.exit = null;
     if (!c.air) { c.breeze = 0; if (ROAD && c.d > TRK.W / 2 - 1 && c.v > 12 && (inSpur(TRK.wrap(c.s)) || inPitZone(c.s))) { const [a, b] = this.limits(c, TRK.W / 2 - c.wid / 2 + .42), o = b - c.d < 3.6 ? 1 : c.d - a < 3.6 && a > 0 ? -1 : 0; if (o && c.psi * o > .04 && !(c.steer * o > .3 && this.doorBy?.(TRK.wrap(c.s), o)) /* there is no wall where a side trip begins */) c.psi = damp(c.psi, .04 * o, 10, dt); } /* walls beside the side roads straighten you out, like the ones along the main road */
       if (TRACK === 'oval' && foldS(c.s) >= PIT.half) { const L = BANK.lim(c.s), x = L + BANK.w - c.d; if (x > 0) this.upBank(c, x / BANK.w, L, dt); } return roomBase.bounds.call(this, c); }

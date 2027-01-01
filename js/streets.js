@@ -35,6 +35,8 @@ if (TRACK === 'city') {
       for (const [cx, cz] of CITY.parks) if (Math.min(...TRK_PTS.map(p => Math.hypot(p.x - cx, p.z - cz))) < 170) for (let z = Math.ceil((cz - 13 - .4) / 13) * 13 + 2.7; z < cz + 10.5; z += 13) for (let x = Math.ceil((cx - 13) / 2.9) * 2.9 + 1.45; x < cx + 13; x += 2.9) if (R() < .14 && !CITY.runs.some(run => run.some(q => Math.hypot(q[0] - x, q[1] - z) < 12))) put('car', x, z, R() < .5 ? Math.PI / 2 : -Math.PI / 2, 1.2);
       // and trees round the edges of the greens
       for (const [cx, cz, w, l] of CITY.greens) if (Math.min(...TRK_PTS.map(p => Math.hypot(p.x - cx, p.z - cz))) < 190) for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = cx + i * (w - 2.5), z = cz + j * (l - 2.5); if (R() < (w > 10 ? .55 : .2) && !CITY.runs.some(run => run.some(q => Math.hypot(q[0] - x, q[1] - z) < 12))) put('tree', x, z, R() * TAU, 1); }
+      // at the quiet crossings a car or two stands waiting on the cross street for your green light
+      for (const s of RD.streets) if (!RD.busy.includes(s)) for (const w of [-1, 1]) for (let k = 0; k < (R() < .5 ? 2 : 1); k++) { const p = TRK.pos(s - w * 3.3, -w * (TRK.W / 2 + 13.5 + k * 7), 0, new THREE.Vector3()); if (!taken(p.x, p.z, 1) && !nearWays(p.x, p.z, 3)) L.push({ k: 'car', x0: p.x, z0: p.z, h0: TRK.head(s) - w * Math.PI / 2, y: TRK.ground(p.x, p.z), tone: R() * PAINT.length | 0 }); }
       return L;
     },
     buildStunts() {
