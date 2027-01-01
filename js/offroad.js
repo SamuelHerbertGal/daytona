@@ -1,6 +1,6 @@
 // Little side trips that always lead back to the race: tracks beside the open roads, a barn to drive through,
 // and on the speedway the service ramp, the edges of the grandstand roof and the circus behind it. Loaded last.
-const offBase = {}; for (const k of ['fly', 'bounds', 'terrain', 'place', 'grab', 'buildStunts', 'raceReady', 'wreck', 'extraStep', 'roadAim', 'onRoad', ...(ROAD ? ['limits'] : [])]) offBase[k] = Game[k];
+const offBase = {}; for (const k of ['view', 'groundY', 'fly', 'bounds', 'terrain', 'place', 'grab', 'buildStunts', 'raceReady', 'wreck', 'extraStep', 'roadAim', 'onRoad', ...(ROAD ? ['limits'] : [])]) offBase[k] = Game[k];
 // the service ramp: from a gap in the outside wall in turn 4 up to the grandstand roof
 const RISE = TRACK !== 'oval' ? null : { s0: 3036, s1: 3452, w: 4.6, d: s => lerp(13.2, ROOF.d, smooth(3232, 3442, s)), y: s => lerp(TRK.pos(3210, 9.9).y, ROOF.y, smooth(3210, 3450, s)) };
 // how much of the ramp you are on: at its foot the banked road comes up to the ramp, so the car first climbs the bank and then levels out
@@ -18,6 +18,17 @@ Object.assign(Game, {
   onRoad(s, d) { if (!ROAD || Math.abs(d) < TRK.W / 2 + .5 || !TRAILS.length) return offBase.onRoad.call(this, s, d); const t = trailIn(TRK.wrap(s), Math.sign(d)); return !t || Math.abs(d - trailC(t, s)) < t.w + 1.5; },
   roadAim(c) { // on a side track the car straightens up along the track
     const t = Math.abs(c.d) > TRK.W / 2 - .8 && besideC(c); if (!t) return offBase.roadAim.call(this, c); const s = TRK.wrap(c.s), m = trailC(t, s), x = m - c.d, h = c.v * .25, f = s > t.b - 110; if (Math.abs(x) > 9 && !f) return 0; return clamp((trailC(t, s + h + 1) - trailC(t, s + h - 1)) / 2 + (f || Math.abs(x) < 6 ? x * .02 : 0), -.4, .4);
+  },
+
+  // their ground (see TRAILY in roads.js): the camera rides over it evenly, not over every clod; what lies there to be picked up is shown on top of it
+  groundY(s, d) { let y = offBase.groundY.call(this, s, d); if (this.trailCam && !this.onWay && TRAILS.length) for (let k = -2; k <= 2; k++) y += TRAILY(s + k * 4, d) / 5; return y; },
+  view(dt) { this.trailCam = 1; try { return offBase.view.call(this, dt); } finally { this.trailCam = 0; } },
+  pickLift(q) { return TRAILY(q.s, q.d); },
+  trailRide(c, dt) { // it slides towards the low side, shakes and throws up dust
+    const slope = (TRAILY(c.s, c.d + .8) - TRAILY(c.s, c.d - .8)) / 1.6, v = Math.abs(c.v), t = besideC(c); if (c.air || c.h > .1 || v < 1) return;
+    const to = c.d - clamp(slope, -.3, .3) * Math.min(v, 42) * .14 * dt; if (to * t.q < trailOut(t, TRK.wrap(c.s)) - c.wid / 2 - .4) c.d = to;
+    if (v > 12 && Math.random() < dt * (6 + Math.abs(slope) * 30)) this.fx.smoke(c.wpos.clone().setY(c.wpos.y + TRAILY(c.s, c.d) + .2), { x: c.vel.x * .25 + (Math.random() - .5) * 3, y: 1 + Math.random() * 2, z: c.vel.z * .25 + (Math.random() - .5) * 3 }, .8, .35, .3);
+    if (c.me && v > 20 && Math.abs(c.d) > TRK.W / 2 + 1 && Math.random() < dt * 4) this.jolt(c, Math.min(.09, v * .0018));
   },
 
   // ---- the speedway: over the wall, up the ramp, off the roof ----
@@ -52,7 +63,9 @@ Object.assign(Game, {
     if (c.vh < 0 && y <= ROOF.y && y0 >= ROOF.y - .5 && Math.abs(c.d - ROOF.d) < 10.5 && (at > ROOF.s0 || at < ROOF.s1 - 20)) { c.air = 0; c.vh = c.tr = c.edge = c.roofT = c.roofUp = 0; c.from = null; c.roof = 1; this.shake = .5; Snd.play('crash', .5); this.award('stunt', 'Rooftop landing', 3000); }
   },
   place(c, dt) {
-    offBase.place.call(this, c, dt); if (!RISE || !c.roof) return; const at = TRK.wrap(c.s); if (at < RISE.s0 || at > ROOF.s0) return; const x = c.d - RISE.d(at), P = (s, o) => { const p = TRK.pos(s, RISE.d(s) + o, 0, new THREE.Vector3()); p.y = RISE.y(s); return p; }, a = P(at - 1.5, x), b = P(at + 1.5, x); const k = onRise(c), y = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()).y, Q = (this.gq = this.gq || new THREE.Quaternion()).copy(c.G.quaternion); c.G.position.copy(a).add(b).multiplyScalar(.5); c.G.position.y = lerp(y, c.G.position.y, k); c.G.up.set(0, 1, 0); c.G.lookAt(c.G.position.clone().add(b).sub(a)); c.G.rotateY(-(c.steer || 0) * .06); if (k < 1) c.G.quaternion.slerp(Q, 1 - k);
+    offBase.place.call(this, c, dt); if (TRAILS.length && !c.way && !c.lift && !c.roof && !c.pad) { // it stands on that ground and leans with it
+      const y = TRAILY(c.s, c.d), gd = (TRAILY(c.s, c.d + .8) - TRAILY(c.s, c.d - .8)) / 1.6, gs = (TRAILY(c.s + 1.4, c.d) - TRAILY(c.s - 1.4, c.d)) / 2.8; if (y || gd || gs) { TRK.basis(c.s, c.d, this.M); const A = this.tA = this.tA || new THREE.Vector3(), k = smooth(3, .5, c.h || 0); c.G.position.y += y; c.G.rotateOnWorldAxis(A.setFromMatrixColumn(this.M, 2).normalize(), Math.atan(gd) * k); c.G.rotateOnWorldAxis(A.setFromMatrixColumn(this.M, 0).normalize(), Math.atan(gs) * k); } }
+    if (!RISE || !c.roof) return; const at = TRK.wrap(c.s); if (at < RISE.s0 || at > ROOF.s0) return; const x = c.d - RISE.d(at), P = (s, o) => { const p = TRK.pos(s, RISE.d(s) + o, 0, new THREE.Vector3()); p.y = RISE.y(s); return p; }, a = P(at - 1.5, x), b = P(at + 1.5, x); const k = onRise(c), y = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()).y, Q = (this.gq = this.gq || new THREE.Quaternion()).copy(c.G.quaternion); c.G.position.copy(a).add(b).multiplyScalar(.5); c.G.position.y = lerp(y, c.G.position.y, k); c.G.up.set(0, 1, 0); c.G.lookAt(c.G.position.clone().add(b).sub(a)); c.G.rotateY(-(c.steer || 0) * .06); if (k < 1) c.G.quaternion.slerp(Q, 1 - k);
   },
   wreck(c, by, kind) { c.tent = c.edge = 0; return offBase.wreck.call(this, c, by, kind); },
   raceReady(old) { offBase.raceReady.call(this, old); for (const c of this.players) { c.tent = c.edge = c.roofed = c.cropped = c.barned = 0; }
@@ -84,7 +97,8 @@ Object.assign(Game, {
   grab(q) { if (q.k !== 'gift') return offBase.grab.call(this, q); q.m.visible = false; q.t = 75; Snd.play('pick'); this.giveSpecial(); },
   extraStep(dt) {
     offBase.extraStep.call(this, dt); this.photo(); if (this.state !== 'race') return; this.turnWeather(dt); for (const P of this.players) { if (P.nOn && !P.wreck && !P.out && P.id !== 'jet' && !(P.driftT > .8)) this.exhaust(P, .7, 1.7); /* nitro spits blue fire */ const t = !P.wreck && !P.out && Math.abs(P.d) > TRK.W / 2 && besideC(P); if (!t) continue; this.as(P, () => {
-      if (!P.air && P.v > 12) for (let i = 0; i < 2; i++) if (Math.random() < P.v / 90) this.fx.p(0, P.wpos, { x: P.vel.x * .3 + (Math.random() - .5) * 4, y: 1 + Math.random() * 2, z: P.vel.z * .3 + (Math.random() - .5) * 4 }, .9, .6, 3, this.T.snow ? [.86, .9, .95] : [.42, .32, .2], .3);
+      this.trailRide(P, dt);
+      if (!P.air && P.v > 12) for (let i = 0; i < 2; i++) if (Math.random() < P.v / 90) this.fx.p(0, P.wpos.clone().setY(P.wpos.y + TRAILY(P.s, P.d)), { x: P.vel.x * .3 + (Math.random() - .5) * 4, y: 1 + Math.random() * 2, z: P.vel.z * .3 + (Math.random() - .5) * 4 }, .9, .6, 3, this.T.snow ? [.86, .9, .95] : [.42, .32, .2], .3);
       const C = TRK.crop; if (C && !P.cropped && !P.air && Math.hypot(P.wpos.x - C[0], P.wpos.z - C[1]) < 13) { P.cropped = 1; this.flash = .4; for (let i = 0; i < 12; i++) setTimeout(() => Snd.tone(300 + (i * 5 % 7) * 90, 300 + (i * 3 % 7) * 90, .16, .16, 'sine'), i * 110); this.secret('crop'); }
       if (t.barn && P.onr?.roof && !P.barned) { P.barned = 1; this.award('stunt', 'Barn roof', 1500); if (TRACK === 'dirt') this.secret('cat'); } }); }
   },
