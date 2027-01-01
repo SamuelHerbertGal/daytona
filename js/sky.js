@@ -12,7 +12,7 @@ const PATCHES = (() => {
 const onPatch = c => { const s = TRK.wrap(c.s); for (const q of PATCHES) { const x = (s - q.s) / q.l; if (x > -1 && x < 1) { const y = (Math.abs(c.d - q.d) - c.wid * .35) / q.w; return y < 0 || x * x + y * y < 1; } } return false; };
 
 Object.assign(Game, {
-  slip(c) { const T = this.T; return c.me && !c.air && (T.wet || T.snow) ? Math.min(1, (T.snow ? .7 : .42) + (c.patch > 0 ? .45 : 0)) : 0; }, // 0 = dry road, 1 = sheet ice
+  slip(c) { const T = this.T; return c.me && !c.air && (T.wet && c.id !== 'tide' /* rain is home to the Tidebreaker */ || T.snow) ? Math.min(1, (T.snow ? .7 : .42) + (c.patch > 0 ? .45 : 0)) : 0; }, // 0 = dry road, 1 = sheet ice
   drifting(c, dt, inp, off) { // a slippery road is the best road for drifting: the boost builds up faster
     skyBase.drifting.call(this, c, dt, inp, off); if (c.drift && !off) c.driftT += dt * this.slip(c) * .7;
   },

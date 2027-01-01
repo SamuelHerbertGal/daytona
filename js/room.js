@@ -7,7 +7,7 @@ const EDGE = { oval: 9, eight: 4, highway: 8, city: 4, dirt: 8, pass: 1.5 }[TRAC
 const EXITS = (() => {
   const L = [], hw = TRK.W / 2;
   if (TRACK === 'oval') {
-    L.push({ q: -1, a: TRK.LEN - PIT.end, b: TRK.LEN - PIT.half - 10, end: TRK.LEN - PIT.half, w: 6, f: s => PIT.c(s) }, { q: -1, a: DIRT.s0, b: 1740, end: DIRT.a - 60, w: 6, f: s => DIRT.d(s) });
+    L.push({ q: -1, a: TRK.LEN - PIT.end, b: TRK.LEN - PIT.half - 10, end: TRK.LEN - PIT.half, w: 6, f: s => PIT.c(s) }, { q: -1, a: DIRT.s0, b: 1740, end: DIRT.a - 60, w: 6, open: 1 /* open ground beyond it */, f: s => DIRT.d(s) });
     for (const [a, b] of PIT.doors) for (const [x, y] of [[a, b], [TRK.LEN - b, TRK.LEN - a]]) L.push({ q: -1, a: x - 70, b: y - 25, end: y, w: 5, on: c => c.d < -14, f: s => s < x + 4 ? PIT.wall + 4 : PIT.wall - 9 });
   } else if (ROAD) {
     for (const o of RD.twin ? [0, RD.twin] : [0]) { L.push({ q: 1, a: LANE.at[0] + o, get b() { return LANE.cut[0] + o - 8; }, end: LANE.at[3] + o - 30, w: LANE.w / 2, f: laneC }); for (const D of LANE.doors) L.push({ q: 1, a: D[0] + o + 6, b: D[1] + o - 32, end: LANE.at[3] + o - 30, w: LANE.w / 2, f: laneC }); }
@@ -21,8 +21,8 @@ Object.assign(Game, {
     const was = c.inv; if (c.me && c.exit && !c.air) c.inv = Math.max(was, .01); this.edges(c); if (c.inv === .01) c.inv = was;
   },
   turnOff(c, dt) { // beside an exit the steering has more reach at high speed: hold the key towards it and the nose keeps turning in. The car is never moved sideways, it only drives where it points
-    const v = c.v, hw = TRK.W / 2, s = TRK.wrap(c.s), q = Math.abs(c.steer) > .3 ? Math.sign(c.steer) : 0; c.turnT = q && q === c.turnQ ? (c.turnT || 0) + dt : 0; c.turnQ = q; let E = c.exit; if (E && (v < 50 || s < E.a || s > E.end || q === -E.q)) E = c.exit = null;
-    if (!E && q && v > 60) E = c.exit = EXITS.find(e => e.q === q && s > e.a && s < e.b && (e.on ? e.on(c) : c.d * q > hw - (c.turnT > .35 ? 99 : 7)) && (e.f(s) - c.d) * q > -e.w) || null; if (!E) { c.exitT = Math.max(0, (c.exitT || 0) - dt * 2); return null; }
+    const v = c.v, hw = TRK.W / 2, s = TRK.wrap(c.s), q = Math.abs(c.steer) > .3 ? Math.sign(c.steer) : 0; c.turnT = q && q === c.turnQ ? (c.turnT || 0) + dt : 0; c.turnQ = q; let E = c.exit; if (E && (v < 50 || s < E.a || s > E.end || q === -E.q || E.open && q === E.q && (c.d - E.f(s)) * E.q > 3 /* still steering on past it: you are going somewhere else */)) E = c.exit = null;
+    if (!E && q && v > 60) E = c.exit = EXITS.find(e => e.q === q && s > e.a && s < e.b && (e.on ? e.on(c) : c.d * q > hw - (c.turnT > .35 ? 99 : 7)) && (e.f(s) - c.d) * q > (e.open ? -3 : -e.w)) || null; if (!E) { c.exitT = Math.max(0, (c.exitT || 0) - dt * 2); return null; }
     const f = E.f(s), far = Math.min(s + v * .3, E.end), x = (E.f(far) - c.d) * E.q, out = c.d * E.q > hw + .3; const inside = out && (f - c.d) * E.q < E.w; if (!q && !inside) { c.exit = null; c.exitT = Math.max(0, (c.exitT || 0) - dt * 2); return null; } // let go before you are off the road, and you stay on it
     c.exitT = (c.exitT || 0) + dt; const slope = Math.atan((E.f(s + 6) - E.f(s - 6)) / 12), k = clamp(x / 5, 0, 1); return { lat: q ? clamp((v - 55) * .5, 0, 48) * smooth(-.05, .22, c.exitT) * k : 0, aim: inside ? slope + (f - c.d) * .02 : 0, grip: 1 + clamp((v - 50) / 60, 0, 1.6) + (E.way ? Math.abs(TRK.k(s)) * v * v / 25 : 0) /* a door inside a bend */, hold: k };
   },
@@ -31,9 +31,10 @@ Object.assign(Game, {
   },
   edges(c) {
     if (!c.me || c.wreck || c.homing || c.tent || c.roof || c.skims || c.meteor || c.space || c.haul || c.ride || c.lift || c.heli || c.wall) return roomBase.bounds.call(this, c); const dt = 1 / 60;
+    if (c.roofTo && c.air) { c.breeze = 0; return; } // hopping from one roof to the next (roofEnd): nothing pulls you back to the road
     if (c.air) c.exit = null;
     if (!c.air) { c.breeze = 0; if (ROAD && c.d > TRK.W / 2 - 1 && c.v > 12 && (inSpur(TRK.wrap(c.s)) || inPitZone(c.s))) { const [a, b] = this.limits(c, TRK.W / 2 - c.wid / 2 + .42), o = b - c.d < 3.6 ? 1 : c.d - a < 3.6 && a > 0 ? -1 : 0; if (o && c.psi * o > .04 && !(c.steer * o > .3 && this.doorBy?.(TRK.wrap(c.s), o)) /* there is no wall where a side trip begins */) c.psi = damp(c.psi, .04 * o, 10, dt); } /* walls beside the side roads straighten you out, like the ones along the main road */
-      if (TRACK === 'oval' && foldS(c.s) >= PIT.half) { const L = BANK.lim(c.s), x = L + BANK.w - c.d; if (x > 0) this.upBank(c, x / BANK.w, L, dt); } return roomBase.bounds.call(this, c); }
+      if (TRACK === 'oval' && foldS(c.s) >= PIT.half) { const L = BANK.lim(c.s), x = L + BANK.w - c.d; if (x > 0) this.upBank(c, x / BANK.w * BANK.gap(c.s, c.d), L, dt); } return roomBase.bounds.call(this, c); }
     const lim = TRK.W / 2 - c.wid / 2 + .42, s = TRK.wrap(c.s), hm = foldS(s); let a = -lim, b = lim;
     if (ROAD) { const t = besideC(c); if (t?.barn && s > t.barn - 8 && s < t.barn + BARN.len + 2) return roomBase.bounds.call(this, c); if (RD.open && (openEdge(c.s, 1) || openEdge(c.s, -1) || c.over > 0)) return roomBase.bounds.call(this, c); [a, b] = this.limits(c, lim); }
     else if (TRACK === 'oval') { if (c.d > lim && hm < 560) return roomBase.bounds.call(this, c); a = hm < PIT.half ? -63.5 : BANK.lim(s); }

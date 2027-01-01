@@ -133,7 +133,7 @@ Object.assign(Game, {
     if (c.air) { if (c.loft && c.from?.look) this.lakeArc(c, dt); c.airT += dt; c.vh -= this.gravity(c) * dt; c.h += c.vh * dt; if (c.me) { this.hoops(c); if (this.boardBlimp(c)) return; } if (c.h <= gh && c.vh < 0) { c.h = gh; this.land(c); if (R?.top && !c.air) c.onr = R; } }
     else if (R && !(c.onr && c.onr !== R && c.h - gh > .5)) { c.h = gh; c.vh = X > R.len && !R.back ? 0 : Math.min(R.cap || 99, (c.v - (R.v || 0)) * rampUp(R, X)); if (c.onr !== R) c.surf = c.surfPay = 0; c.onr = R; if (R.haul) this.onHauler(c, X, dt); }
     else if (!lip && c.onr?.back && !c.onr.box && c.rx > c.onr.len && c.h < .9) { c.onr = null; c.h = c.vh = 0; }
-    else if (c.onr) { const L = c.onr.lean || 0; c.air = 1; c.airT = c.rollT = c.rollS = 0; c.tr = -Math.atan(L) * 3; c.psi -= L * .35; /* a crooked ramp throws you sideways */ c.from = c.onr; c.onr = null; c.hooped = 0; if (c.from.haul && lapGap(c.s, c.from.s) > 26) { c.vh = 15; c.v += 14; if (c.me) { UI.msg('CATAPULT!', 1); this.award('stunt', 'Catapult', 1000); } } c.loft = 0; if (c.me) { Snd.play('nitro'); this.callBlimp(c); if (c.from.lake) this.lakeArc(c, 0); } }
+    else if (c.onr) { const L = c.onr.lean || 0; c.air = 1; c.airT = c.rollT = c.rollS = 0; c.tr = -Math.atan(L) * 3; c.psi -= L * .35; /* a crooked ramp throws you sideways */ c.from = c.onr; c.onr = null; c.hooped = 0; if (c.from.haul && lapGap(c.s, c.from.s) > 26) { c.vh = 15; c.v += 14; if (c.me) { UI.msg('CATAPULT!', 1); this.award('stunt', 'Catapult', 1000); } } c.loft = 0; if (c.me) { if (!c.from.plank) Snd.play('nitro'); this.callBlimp(c); if (c.from.lake) this.lakeArc(c, 0); } }
     else { c.h = 0; c.glide = Math.max(0, (c.glide || 0) - dt); if (c.me && c.d < -50 && !c.wreck) { const p = TRK.pos(c.s, c.d, 0, this.gv = this.gv || new THREE.Vector3()); if (LAKE.inside(p.x, p.z)) { if (FLOATS[c.id]) this.boating(c, dt); else if (!this.icy()) this.water(c); else if (!this.iced) { this.iced = 1; UI.msg('Ice! Hold it straight.'); } } } }
   },
   lakeArc(c, dt) { // too slow to clear the lake or to skip on it: the jump hangs just long enough to reach the far bank, like every other big jump. No prize for that
@@ -393,6 +393,7 @@ Object.assign(Game, {
   },
   setWeather(T) {
     ENV.wet.value = T.wet || 0; ENV.snow.value = T.snow || 0; ENV.amt.value = T.amt || 0; ENV.tint.value.set(T.tint || 0xffffff); this.world.trees.color.set(T.tree || 0xffffff); const w = this.world.water; w.color.set(T.ice ? 0xbfd8e4 : 0x16394a); w.roughness = T.ice ? .35 : .08; w.metalness = T.ice ? 0 : .35;
+    for (const m of typeof FLOODS === 'undefined' ? [] : FLOODS) floodLook(m, T);
     if (this.wx) { this.wx.visible = !!T.wx; const W = WX[T.wx], u = this.wx.material.uniforms; if (W) { this.wx.geometry.instanceCount = W.n; u.col.value.set(...W.col); u.size.value = W.size; u.sway.value = W.sway; } this.players?.forEach(p => { p.wxC = null; }); } if (this.stuntM) this.stuntM.userData.glow.value = 1 + (T.lamps || 0) * .6; this.boltT = 7 + Math.random() * 9; this.flash = 0; this.gust = this.gustTo = 0; this.gustT = 6;
   },
   weatherStep(dt) { // the parts that change the race

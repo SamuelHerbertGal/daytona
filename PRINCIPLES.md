@@ -25,6 +25,7 @@ Check every change against this list.
       - **It still works**, as if by luck. You don't get stuck or trapped, the camera stays playable and it doesn't lose you the race.
       - **The test:** in a picture from the driver's seat, nobody should mistake it for road or shoulder.
       - Every track, in its own material: rock and scree in the mountains, ruts and mud on farms, rubble, dunes and ballast beside a highway.
+    - **If you can see a road, you can get onto it.** This holds on every track, present and future. Any road, avenue, lane or street visible beside the main track has a way onto it (a drop off a roof, a jump, a gap, a ramp), can be driven for a while (at least 10 to 20 seconds) and leads back into the race. The same goes for anything else that looks like somewhere a car could go. Scenery never shows a road the player is kept from.
 14. **Hands off, you land on the road.** Every jump brings you back to the road where you should be. Only steering away, left or right, takes you somewhere else, and then your own aim decides where. **Short cuts take skill.** The game never steers you to the best spot, and beating a track quickly means aiming well.
 15. **Words are few and natural.** Signs say what a real sign there would say, never "short cut" or a required speed. Unlock hints hint, they do not explain.
 

@@ -25,7 +25,12 @@ Object.assign(Game, {
     const w = c.way, W = w.W, up = W.side && !c.wreck ? w.up || 0 : 0, vy = w.vy, p = W.side && W.pos(w.u, w.x, 0, new THREE.Vector3()); sideBase.backOn.call(this, c, rim); if (!W.side || c.way) return;
     if (up > .2) { c.air = 1; c.airT = 0; c.tr = 0; c.from = null; c.h = up + clamp(p.y - TRK.pos(c.s, c.d, 0, this.sv1).y, -1, 1); c.vh = vy; c.easeY = 0; c.noCut = 1; } if (!c.wreck) { const q = nearRoad(p, c.s), far = slopeD(q.s, q.d) - c.d; if (Math.abs(far) > 4) c.ease = clamp(far, -6, 6); }
   },
-  wayStep(c, dt) { if (c.way.W.side) this.sideHop(c, dt); return sideBase.wayStep.call(this, c, dt); },
+  wildRide(c, dt) { // on broken ground: it slides towards the low side, shakes and throws up dust
+    const w = c.way, W = w.W, v = Math.abs(c.v); if (w.up > .05 || v < .5 || c.wreck) return; const lean = W.lean(w.u), edge = Math.max(0, W.wide(w.u) - c.wid / 2), by = -lean * Math.min(v, 42) * .2 * dt; if (by) { w.x = by > 0 ? Math.max(w.x, Math.min(edge, w.x + by)) : Math.min(w.x, Math.max(-edge, w.x + by)) /* never past the edge: going over it takes steering */; this.follow(c); }
+    if (v > 12 && Math.random() < dt * (8 + Math.abs(lean) * 30)) this.fx.smoke(W.pos(w.u - c.len / 2, w.x + (Math.random() - .5) * c.wid, .2, this.sv3 = this.sv3 || new THREE.Vector3()), { x: c.vel.x * .25 + (Math.random() - .5) * 3, y: 1 + Math.random() * 2, z: c.vel.z * .25 + (Math.random() - .5) * 3 }, .8, .35, .3);
+    if (c.me && v > 20 && Math.random() < dt * 4) this.jolt(c, Math.min(.09, v * .0018));
+  },
+  wayStep(c, dt) { if (c.way.W.wild) this.wildRide(c, dt); if (c.way.W.side) this.sideHop(c, dt); return sideBase.wayStep.call(this, c, dt); },
   wreckRoll(c, dt) { if (c.way?.W.side) this.sideHop(c, dt); return sideBase.wreckRoll.call(this, c, dt); },
   view(dt) { // the camera rides along evenly over the bumps, and does not drop off the end of a jump behind the car
     const P = this.P, w = P.way, W = w?.W; if (!W?.side || !W.bump || P.out) return sideBase.view.call(this, dt); const b = W.bump, here = b(w.u, w.x) + (w.up || 0); let top = here; for (let k = 1; k < 10; k++) top = Math.max(top, b(w.u - k, w.x)); const to = here + clamp(top - here - .5, 0, 1.4) * .4; /* a slow car that rolls off the end of a jump: the camera looks over the edge at it */ w.eyeY = w.eyeY == null ? to : damp(w.eyeY, to, 9, dt); W.bump = () => w.eyeY - (w.up || 0); const roll = w.roll; w.roll = roll * .4; /* the car leans, the picture only a little */ try { sideBase.view.call(this, dt); } finally { W.bump = b; w.roll = roll; }
@@ -67,16 +72,19 @@ Object.assign(Game, {
     }
   },
   // crows: they peck about on a path until somebody comes, then they are off over the field
-  crowsUp(W, u, far) { if (!W.crows) return; let n = 0; for (const b of W.crows) if (!b.go && Math.abs(b.u - u) < far) { b.go = .001 + Math.random() * .22; b.t = 0; n++; } if (n) { const near = this.players.some(p => p.way?.W === W || Math.hypot(p.wpos.x - W.mid.x, p.wpos.z - W.mid.z) < W.mid.r + 60); if (near) for (const [t, a] of [[0, 610], [230, 560], [520, 640]]) setTimeout(() => { if (this.state === 'race') Snd.tone(a, a * .72, .15, .13, 'sawtooth'); }, t); } },
+  crowsUp(W, u, far) { if (!W.crows) return; let n = 0; for (const b of W.crows) if (!b.go && Math.abs(b.u - u) < far) { b.go = .001 + Math.random() * .22; b.t = 0; n++; } if (n) { const near = this.players.some(p => p.way?.W === W || Math.hypot(p.wpos.x - W.mid.x, p.wpos.z - W.mid.z) < W.mid.r + 60); if (near) for (const [t, a] of W.crows.some(b => b.hen && b.go && Math.abs(b.u - u) < far) ? [[0, 880], [90, 820], [260, 1040]] /* clucking */ : [[0, 610], [230, 560], [520, 640]]) setTimeout(() => { if (this.state === 'race') Snd.tone(a, a * .72, .15, .13, 'sawtooth'); }, t); } },
   crowStep(W, dt) {
     let near = false; for (const p of this.players) { const x = Math.hypot(p.wpos.x - W.mid.x, p.wpos.z - W.mid.z) - W.mid.r; if (x < 220) near = true; if (p.way?.W === W && !p.wreck) { const reach = Math.max(20, Math.abs(p.v) * .95); for (const b of W.crows) if (!b.go && b.u - p.way.u > -20 && b.u - p.way.u < reach) this.crowsUp(W, b.u, 40); /* a long path has more than one flock */ } }
     if (!near) { for (const b of W.crows) if (b.go || b.G.visible) this.crowSit(b); return; } // nobody about: they come back
     for (const b of W.crows) {
       b.t += dt; if (!b.go) { b.G.visible = true; const peck = Math.sin(this.time * 1.3 + b.p * 5) > .2 ? Math.max(0, Math.sin(this.time * 9 + b.p)) : 0; b.G.rotation.x = peck * .75; continue; } if (b.t < b.go || !b.G.visible) continue;
+      if (b.hen) { // off in a flurry of hops, away from the road and on ahead, and down again
+        const t = b.t - b.go, a = W.head(b.u) + b.off, v = 7 * Math.exp(-t * .8), P = b.G.position, f = Math.sin(t * 30 + b.p) * .95, up = Math.abs(Math.sin(t * 5)) * 1.3 * Math.exp(-t * 1.1); P.x += Math.cos(a) * v * dt; P.z -= Math.sin(a) * v * dt; P.y += up - (b.up || 0); b.up = up; b.G.rotation.x = 0; b.G.rotation.y = a + Math.PI / 2; b.w[0].scale.x = b.w[1].scale.x = damp(b.w[0].scale.x, up > .08 ? .8 : .16, 16, dt); b.w[0].rotation.set(0, 0, f); b.w[1].rotation.set(0, 0, -f); if (t > 5) b.G.visible = false; continue;
+      }
       const t = b.t - b.go, h = W.head(b.u), a = h + b.off, v = Math.min(13, 4 + t * 9), up = Math.min(7.5, 5 + t * 5) * (t > 2.2 ? .5 : 1), P = b.G.position; P.x += Math.cos(a) * v * dt; P.z -= Math.sin(a) * v * dt; P.y += up * dt; b.G.rotation.x = damp(b.G.rotation.x, -.35, 6, dt); b.G.rotation.y += turnBy(a + Math.PI / 2 - b.G.rotation.y) * Math.min(1, dt * 7); const f = Math.sin(t * 24 + b.p) * .95; b.w[0].scale.x = b.w[1].scale.x = damp(b.w[0].scale.x, 1, 16, dt); b.w[0].rotation.set(0, 0, f); b.w[1].rotation.set(0, 0, -f); if (t > 7) b.G.visible = false;
     }
   },
-  crowSit(b) { b.go = b.t = 0; b.G.visible = false; b.W.pos(b.u, b.x, b.y, b.G.position); b.G.rotation.set(0, b.p * 2.4, 0, 'YXZ'); b.w[0].scale.x = b.w[1].scale.x = .16; b.w[0].rotation.set(.1, .25, -.5); b.w[1].rotation.set(.1, -.25, .5); },
+  crowSit(b) { b.go = b.t = b.up = 0; b.G.visible = false; b.W.pos(b.u, b.x, b.y, b.G.position); b.G.rotation.set(0, b.p * 2.4, 0, 'YXZ'); b.w[0].scale.x = b.w[1].scale.x = .16; b.w[0].rotation.set(.1, .25, -.5); b.w[1].rotation.set(.1, -.25, .5); },
   drawPart(q, p) { const m = p.m; q.W.pos(p.u, p.x, p.y, m.position); m.rotation.set(p.a[0], p.a[1] + q.W.head(clamp(p.u, 0, q.W.n)), p.a[2]); m.updateMatrix(); },
   extraStep(dt) {
     sideBase.extraStep.call(this, dt); for (const W of WAYS) if (W.crows) this.crowStep(W, dt); if (!this.flyers) return;
@@ -103,10 +111,10 @@ Object.assign(Build, {
     const e = W.wide(u) + .3, half = e / 2, wood = { color: 0x9a8a70, rough: .95 }, bar = this.barG = (() => { const k = new Geo(); k.box(.07, .16, half - .1, wood); return k.build(); })(), up = (() => { const k = new Geo(); k.box(.09, 1.25, .12, wood); return k.build(); })(), P = []; for (const s of [-1, 1]) { for (const y of [.35, .72, 1.1]) for (const h of [.25, .75]) P.push([bar, 0, s * h * e, y, null, .08]); for (const x of [.04, .5, .98]) P.push([up, .08, s * x * e, .72, null, .08]); }
     for (const s of [-1, 1]) this.box(g, W, u, s * (e + .15), .7, .28, 1.9, .28, { color: 0x5c4632, rough: .95 }); return this.smash(W, { u, x: 0, l: .2, w: e, h: 1.3, name: 'Gate crasher', pay: 200, dust: [.5, .42, .3] }, P);
   },
-  crows(W, L) { // [where along, where across, how high they sit]
-    const b = new Geo(), F = { color: 0x15151b, rough: .55 }; b.add(new THREE.SphereGeometry(1, 14, 10), { at: [0, .2, 0], scale: [.11, .115, .24], rot: [-.25, 0, 0], ...F }); b.add(new THREE.SphereGeometry(.085, 12, 9), { at: [0, .33, .22], ...F }); b.cyl(0, .035, .13, 8, { at: [0, .32, .34], rot: [1.65, 0, 0], color: 0x2c2c30, rough: .4 }); b.box(.13, .02, .24, { at: [0, .15, -.33], rot: [-.15, 0, 0], ...F }); for (const s of [-1, 1]) b.cyl(.01, .01, .14, 6, { at: [s * .045, .06, .02], color: 0x2a2624, rough: .8 }); const body = b.build();
+  crows(W, L, hen) { // [where along, where across, how high they sit]. hen: farmyard hens in their place
+    const b = new Geo(), F = { color: hen ? 0xd8c8a8 : 0x15151b, rough: .55 }; b.add(new THREE.SphereGeometry(1, 14, 10), { at: [0, .2, 0], scale: [.11, .115, .24], rot: [-.25, 0, 0], ...F }); b.add(new THREE.SphereGeometry(.085, 12, 9), { at: [0, .33, .22], ...F }); b.cyl(0, .035, .13, 8, { at: [0, .32, .34], rot: [1.65, 0, 0], color: hen ? 0xe8a020 : 0x2c2c30, rough: .4 }); if (hen) { b.box(.03, .09, .11, { at: [0, .43, .23], color: 0xc02818, rough: .7 }); b.box(.11, .14, .06, { at: [0, .3, -.3], rot: [-.6, 0, 0], ...F }); } b.box(.13, .02, .24, { at: [0, .15, -.33], rot: [-.15, 0, 0], ...F }); for (const s of [-1, 1]) b.cyl(.01, .01, .14, 6, { at: [s * .045, .06, .02], color: 0x2a2624, rough: .8 }); const body = b.build();
     const wing = s => { const g = new Geo(); g.quad([0, 0, .15], [s * .38, .03, .13], [s * .38, .03, -.13], [0, 0, -.16], F); g.quad([s * .38, .03, .13], [s * .74, 0, -.06], [s * .7, 0, -.2], [s * .38, .03, -.13], F); return g.build(); }, K = [wing(1), wing(-1)], M = Game.stuntM || vmat();
-    W.crows = (W.crows || []).concat(L.map(([u, x, y = 0], i) => { const G = new THREE.Group(), w = K.map((g, j) => { const m = new THREE.Mesh(g, M); m.position.set(j ? -.08 : .08, .25, .02); return m; }), m = new THREE.Mesh(body, M); m.castShadow = true; G.add(m, ...w); Game.scene.add(G); const c = { W, u, x, y, G, w, p: i * 1.9 + .4, off: -.35 - (i * .37 % .8), go: 0, t: 0 }; Game.crowSit(c); return c; }));
+    W.crows = (W.crows || []).concat(L.map(([u, x, y = 0], i) => { const G = new THREE.Group(), w = K.map((g, j) => { const m = new THREE.Mesh(g, M); m.position.set(j ? -.08 : .08, .25, .02); return m; }), m = new THREE.Mesh(body, M); m.castShadow = true; G.add(m, ...w); Game.scene.add(G); if (hen) G.scale.setScalar(1.25); const c = { W, u, x, y, hen, G, w, p: i * 1.9 + .4, off: -.35 - (i * .37 % .8), go: 0, t: 0 }; Game.crowSit(c); return c; }));
   },
   yak(g, W, u, x, yaw, k, graze) { const p = W.pos(u, x), M = new THREE.Matrix4().makeRotationY(W.head(u) + yaw).setPosition(p.x, Math.max(p.y - .05, TRK.land1(p.x, p.z)), p.z).multiply(new THREE.Matrix4().makeScale(k, k, k)), P = (x, y, z) => M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)), ball = (x, y, z, a, b, c, color) => g.add(new THREE.SphereGeometry(1, 16, 12), { m: P(x, y, z).multiply(new THREE.Matrix4().makeScale(a, b, c)), color, rough: 1 }), fur = 0x4a372b, hx = graze ? 1.55 : 1.6, hy = graze ? .5 : 1.25;
     ball(0, 1.12, 0, 1.12, .52, .5, fur); ball(.6, 1.38, 0, .55, .46, .42, fur); ball(1.15, (hy + 1.2) / 2, 0, .5, .36, .3, fur); ball(hx, hy, 0, .33, .23, .2, 0x5a4536); ball(hx + .25, hy - .1, 0, .13, .13, .14, 0x8a7a6a); for (const z of [-1, 1]) { for (const lx of [-.72, .62]) g.cyl(.12, .09, .75, 8, { m: P(lx, .37, z * .27), color: 0x382a22, rough: 1 }); for (let i = 0; i < 9; i++) g.add(new THREE.ConeGeometry(.17, .62, 6), { m: P(-.85 + i * .21, .68, z * .4).multiply(new THREE.Matrix4().makeRotationX(Math.PI)), color: i % 2 ? 0x43322a : 0x523f33, rough: 1 }); const a = new THREE.Vector3(hx - .08, hy + .14, z * .15).applyMatrix4(M), b = new THREE.Vector3(hx - .02, hy + .22, z * .45).applyMatrix4(M), c = new THREE.Vector3(hx + .04, hy + .52, z * .5).applyMatrix4(M); Build.rod(g, a, b, .055 * k, { color: 0xc9bda6, rough: .6 }); Build.rod(g, b, c, .05 * k, { r2: .012, color: 0xc9bda6, rough: .6 }); } g.cyl(.07, .13, .75, 8, { m: P(-1.14, .85, 0), color: 0x352720, rough: 1 }); },
@@ -123,6 +131,52 @@ Object.assign(Build, {
   },
   coins(W, L) { const k = Game.picks.find(p => p.k === 'cash')?.m; if (k) for (const [u, x] of L) { const m = k.clone(), p = W.pos(u, x), q = nearRoad(p, W.get(W.S, u)), d = slopeD(q.s, q.d); Game.scene.add(m); Game.picks.push({ k: 'cash', m, s: q.s, d, h: p.y - TRK.pos(q.s, d).y, t: 0 }); } },
 });
+
+// a side path is not a second road: the ground on it is broken into dips and humps, it leans one way and then the other, and the car slides to the low side.
+// Call it when the path's own shape (W.bump) is made and before it is drawn. keep = [[from, to], ...] stretches that stay as they are: planks, water, ice
+function untame(W, seed, keep = []) {
+  const R = rng(seed), p = [R(), R(), R(), R(), R()].map(v => v * TAU), own = W.bump || (() => 0), tilt = W.tilt, D = u => W.D[clamp(Math.round(u), 0, W.n)] ?? 30;
+  // 0 near the road and at the two ends, where you get on and off; 1 out on its own
+  const free = u => { let k = smooth(15.5, 21, Math.abs(D(u))) * smooth(24, 60, u) * smooth(W.n - 24, W.n - 60, u); for (const [a, b] of keep) k *= 1 - smooth(a - 14, a, u) * smooth(b + 14, b, u); return k; };
+  const rough = (u, x) => .6 * Math.sin((u + .9 * x) / 26 * TAU + p[0]) * Math.sin((u - .6 * x) / 43 * TAU + p[1]) + .34 * Math.sin((u - 1.5 * x) / 17 * TAU + p[2]) * (.6 + .4 * Math.sin(u / 31 + p[3])) + .16 * Math.sin(x * .85 + u / 9 + p[4]) * Math.sin(u / 5.2);
+  W.bump = (u, x) => own(u, x) + free(u) * smooth(2.6, .4, Math.abs(x) - W.wide(u)) * rough(u, x);
+  // how much higher its right side is than its left: mostly tipped towards the drop, then twisted the other way, never the same for long
+  const lean = u => -.07 + .27 * Math.sin(u / 74 * TAU + p[1]) + .09 * Math.sin(u / 33 * TAU + p[2]);
+  W.tilt = (u, n) => { const l = lean(u); return lerp(tilt ? tilt(u, n) : 0, l > 0 ? l * smooth(19.5, 25.5, Math.abs(D(u))) /* twisted the other way only well out, or the mountain comes up through it */ : l, free(u)); };
+  // no neat way on or off: where it meets the road a jagged spill of broken rock lies along the road's edge. It can be driven over anywhere, with a hop, and has one low dip at each end
+  const hw = TRK.W / 2, q = Math.sign(W.D.reduce((a, d) => a + (d || 0), 0)), at = u => q * D(u), dips = [], base = W.bump;
+  for (const [from, step] of [[0, 1], [W.n, -1]]) for (let u = from; u >= 0 && u <= W.n; u += step) if (at(u) > hw + 1) { dips.push(u + step * 4); break; }
+  const high = u => (.5 + .14 * Math.sin(u / 2.2 + p[0]) + .08 * Math.sin(u / 5.1 + p[2])) * smooth(8, 20, u) * smooth(W.n - 8, W.n - 20, u) * dips.reduce((k, c) => k * (1 - .9 * hump(u, c - 9, c + 9)), 1) * keep.reduce((k, [a, b]) => k * (1 - smooth(a - 6, a, u) * smooth(b + 6, b, u)), 1);
+  W.bump = (u, x) => { const e = q * (D(u) + x) - hw; return base(u, x) + (e > .2 && e < 3.6 ? high(u) * hump(e, .2, 3.6) * smooth(1.6, .2, Math.abs(x) - W.wide(u)) : 0); };
+  W.spill = { q, high, x: (u, e) => q * (hw + e) - D(u) };
+  W.wild = 1;
+}
+// what such ground is made of: rock on the mountain (broken asphalt lies along the road's edge), clods and field stones on the farm
+const ROCK = { bank: [0x6a6159, 0x5d5650, 0x4e463e, 0x7d7268], stone: [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650, 0x4e463e], soil: [0x6f604f, 0x4c3f32], edge: [0x45433f, 0x6b6963], big: 1, flat: [.24, .2] }; // flat = how squashed its ledges and road-edge pieces are
+const FARM_EARTH = { bank: [0x6e4f30, 0x5c3f24, 0x4a321e, 0x7a5a38], stone: [0x6e4f30, 0x5c3f24, 0x8a7a62, 0x4a321e, 0x9a8a70], soil: [0x74522f, 0x452d19], edge: [0x5c3f24, 0x7a5a38], big: .6, flat: [.6, .65] };
+const DESERT_ROCK = { bank: [0xa65434, 0x9a4a2c, 0x8a3e26, 0xb0603a], stone: [0xa65434, 0x9a4a2c, 0x8a3e26, 0xb0603a, 0xc07a50], soil: [0xa9764c, 0x8a5c3a], edge: [0x8a3e26, 0xb0603a], big: .8, flat: [.4, .45] };
+// the broken bank of that spill, its stones, and pieces of the road's edge that have broken off into it
+function rockSpill(W, g, R, M) {
+  const { high, x } = W.spill, tones = M.bank, inside = (u, v) => Math.abs(v) < W.wide(u) + .8, on = u => high(u) > .1 && inside(u, x(u, 1.6));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide }), col = new THREE.Color();
+  for (let a = 8, b; a < W.n - 8; a = b + 1) { // torn-up ground, every corner at its own height and shade
+    b = a; if (!on(a)) continue; while (b < W.n - 8 && on(b + 1)) b++; if (b - a < 3) continue; const nu = Math.round((b - a) / .8), nv = 7, K = [];
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = a + (b - a) * i / nu, rim = !j || j === nv || !i || i === nu; K.push([u + (rim ? 0 : (R() - .5) * .5), rim ? (j ? 3.4 + R() * .9 : .05 + R() * .35) : .2 + 3.4 * j / nv + (R() - .5) * .35, rim ? -.03 : .02 + R() * R() * .3 * Math.min(1, high(u) * 2.4), R()]); }
+    const at = (i, j) => K[i * (nv + 1) + j];
+    Build.show(Build.grid(nu, nv, (i, j) => { const [u, e, up] = at(i, j), p = W.pos(u, x(u, e), up); return [p.x, p.y, p.z]; }, { col: (i, j) => col.setHex(tones[at(i, j)[3] * 4 | 0]) }), mat, { cast: true });
+  }
+  for (let u = 9; u < W.n - 9; u += 1.5 + R() * R() * 7) { const mid = .6 + R() * 2.8; for (let k = 2 + R() * 6 | 0; k > 0; k--) { const a = u + (R() - .5) * 2.2, e = Math.max(.25, mid + (R() - .5) * 1.8), v = x(a, e), h = high(a); if (h < .12 || !inside(a, v)) continue; const r = (.12 + R() * R() * .42) * Math.min(1, h * 2.4); Build.rock(g, W.pos(a, v, r * .1), r, tones[R() * 4 | 0], R, .7); } }
+  for (let u = 10; u < W.n - 10; u += .8 + R() * 2.4) { const e = -.15 + R() * 1.1, v = x(u, e), h = high(u); if (h < .12 || !inside(u, v)) continue; Build.rock(g, W.pos(u, v, .04), (.3 + R() * .45) * M.big, R() < .5 ? M.edge[0] : M.edge[1], R, M.flat[1]); }
+}
+
+// what lies on such ground: patches of bare earth showing through, slabs of rock standing a little out of it and loose stones, all small enough to drive over. No track is painted on it
+function scree(W, g, seed, M = ROCK) {
+  const R = rng(seed), tones = M.stone, soil = Build.soil(...M.soil, { bare: 1 });
+  rockSpill(W, g, rng(seed + 7), M);
+  for (let u = 20; u < W.n - 30; u += 3.5 + R() * 5) { const x = (R() * 2 - 1) * (W.wide(u) - 2.2), L = 6 + R() * 11, w = 1.1 + R() * 2.4, off = R() * 6, S = Build.shift(W, x), m = Build.track(Object.assign(Object.create(S), { pos: (a, b, up, o) => S.pos(a, b + .9 * Math.sin(a * .45 + off), up + .01, o) }), u, u + L, 0x6f604f, { N: 5, w: a => w * Math.sin(clamp((a - u) / L, .04, .96) * Math.PI) * (1 + .3 * Math.sin(a * 1.7 + off)) }); m.material = soil; m.renderOrder = 1.5; }
+  for (let u = 18; u < W.n - 22; u += .55 + R() * .8) { const x = (R() * 2 - 1) * (W.wide(u) - .3), r = .06 + R() * R() * .13; Build.rock(g, W.pos(u, x, r * .2), r, tones[R() * 5 | 0], R, .6); }
+  for (let u = 30; u < W.n - 34; u += 5 + R() * 8) { const x = (R() * 2 - 1) * (W.wide(u) - 1.5); for (let k = 0; k < 4; k++) { const r = (.3 + R() * .55) * M.big, a = u + (R() - .5) * 2.6, b = x + (R() - .5) * 2.2; Build.rock(g, W.pos(a, b, -r * .08), r, tones[R() * 5 | 0], R, M.flat[0]); } } // ledges of bare rock that break through
+}
 
 // a jump on the open fields: a fallen tree with earth washed against it, a farm's loading ramp with bales behind it, or the spoil bank of a water ditch. It is the ground's own height, so it is solid from every side
 function farmJump(W, g, kind, a, c, [h, len, drop, w, out], at, earth, q) {
@@ -152,11 +206,236 @@ function farmJump(W, g, kind, a, c, [h, len, drop, w, out], at, earth, q) {
   Build.coins(W, [0, 1].map(i => [a + len + 16 + i * 10, at(a + len + 16 + i * 10, c)])); // and what is in it for you
 }
 
+// what the ground of the dirt road fields is like: bare dust along the road, churned mud with wheel ruts and puddles, holes the car drops into, and one stream across a field.
+// All of it lies on the ground in soft, ragged shapes (nothing here is a track leading anywhere). keep = [from, to] stretches along the field to leave alone, deep(u) = how far out there is room
+function roughGround(W, side, seed, deep, keep, streamAt, yard) {
+  let k = seed; const rnd = () => (k = k * 16807 % 2147483647) / 2147483647, L = W.n, free = (u, r) => (streamAt == null || Math.abs(u - streamAt) > r + 4) && keep.every(([a, b]) => u + r < a || u - r > b);
+  const mud = [], pools = [], pits = [], cells = [];
+  for (let u = 75 + rnd() * 30; u < L - 120; u += 70 + rnd() * 60) { // wallows, each its own size and place
+    const ru = 6 + rnd() * 9, rd = 2.6 + rnd() * 2.6, d = lerp(13.5 + rd, Math.max(13.5 + rd, deep(u) - rd - 2), rnd()); if (!free(u, ru + 4)) continue;
+    const m = { u, d, ru, rd, turn: rnd() * 9 }; mud.push(m);
+    for (let i = 0, n = 1 + rnd() * 3 | 0; i < n; i++) pools.push({ u: u + (i - (n - 1) / 2) * ru * .55 + (rnd() - .5) * 2, d: d + (rnd() - .5) * rd * .8, ru: 1.4 + rnd() * 2.2, rd: .8 + rnd() * 1.1, turn: rnd() * 9 });
+  }
+  for (let u = 100 + rnd() * 40; u < L - 120; u += 45 + rnd() * 50) { // holes come in bunches
+    const d = lerp(12.5, Math.max(12.5, deep(u) - 5), rnd());
+    for (let i = 0, n = 3 + rnd() * 5 | 0; i < n; i++) { const h = { u: u + rnd() * 18, d: d + (rnd() - .5) * 5, r: 1 + rnd() * .9 }; if (free(h.u, 3) && (streamAt == null || Math.abs(h.u - streamAt) > 9)) pits.push(h); }
+  }
+  for (const h of pits) for (let i = (h.u - 3) / 8 | 0; i <= (h.u + 3) / 8; i++) (cells[i] = cells[i] || []).push(h);
+  const dip = (u, d) => { let y = 0; for (const h of cells[u / 8 | 0] || []) { const q = Math.hypot(u - h.u, d - h.d) / h.r; if (q < 1) y = Math.max(y, .11 * (1 - q * q)); } return y; };
+  const rows = []; for (let u = 55; u < L - 50; u += 8.5) if (free(u + 4, 9) && !mud.some(m => Math.abs(m.u - u - 4) < m.ru + 16) && !pits.some(h => Math.abs(h.u - u - 4) < 16)) rows.push({ u: u + rnd() * 2, slant: .45 + .25 * rnd(), turn: rnd() * 9 }); // hay that has been cut and lies in rows across the bare stretches
+  const rowU = (r, d) => r.u + (d - 13) * r.slant + .7 * Math.sin(d * .55 + r.turn);
+  const out = (u, x) => side * (W.get(W.D, u) + x), base = W.bump; W.bump = (u, x) => base(u, x) - dip(u, out(u, x));
+  const wind = u => streamAt + 3 * Math.sin(u * .23) + 1.2 * Math.sin(u * .61), inStream = (u, d, half) => streamAt != null && d > 9.5 && Math.abs(u - wind(d)) < half;
+  const inPatch = (m, u, d) => ((u - m.u) / m.ru) ** 2 + ((d - m.d) / m.rd) ** 2 < .7;
+  const prev = W.step;
+  W.step = (c, dt, G, w) => {
+    prev?.(c, dt, G, w); if (c.way !== w) return; const d = out(w.u, w.x), on = !w.up && d > 9.5; if (!on) { c.wet = 0; return; }
+    const wet = inStream(w.u, d, 1.7) || pools.some(m => inPatch(m, w.u, d)), soft = !wet && mud.some(m => inPatch(m, w.u, d));
+    if (wet && !c.wet && c.v > 10 && c.me) Snd.noise(1400, 250, .45, Math.min(.5, c.v / 90)); c.wet = wet; if (wet || soft) c.wadeAt = G.time;
+    if (wet || soft) { if (c.id !== 'tide') c.v -= c.v * .05 * dt; c.mud = Math.min(1, (c.mud || 0) + dt * (wet ? .7 : .45)); }
+    if (c.v < 8) return;
+    if (d > 12.5 && rows.some(r => Math.abs(w.u - rowU(r, d)) < 1.3)) for (let i = 0; i < 2; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (Math.random() - .5) * 2, .3, G.v[0]), { x: c.vel.x * .45 + (Math.random() - .5) * 8, y: 2 + Math.random() * 4, z: c.vel.z * .45 + (Math.random() - .5) * 8 }, .9, .12, .3, [.82, .68, .3], .9, 7);
+    for (let i = 0, n = wet ? 4 : 2; i < n; i++) { if (!wet && !soft && Math.random() > c.v / 110) continue; G.fx.p(0, W.pos(w.u - 2, w.x + (Math.random() - .5) * 2.4, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 7, y: wet ? 2 + Math.random() * 5 * Math.min(1, c.v / 50) : 1 + Math.random() * 2, z: c.vel.z * .3 + (Math.random() - .5) * 7 }, wet ? .7 : .9, wet ? .3 : .7, wet ? 1.5 : 2.2, wet ? [.62, .66, .62] : soft ? [.2, .13, .07] : [.55, .43, .28], wet ? .6 : .35, wet ? 14 : 2); }
+  };
+  return (g, q) => {
+    const sheet = () => ({ p: [], c: [], i: [] }), earth = sheet(), water = sheet(), V = new THREE.Vector3();
+    const put = (S, u, d, up, col, a) => { W.pos(u, side * d - W.get(W.D, u), up + dip(u, d), V); S.p.push(V.x, V.y, V.z); S.c.push(col[0], col[1], col[2], a); return S.p.length / 3 - 1; };
+    const tri = (S, a, b, c) => { const P = S.p, up = (P[b * 3 + 2] - P[a * 3 + 2]) * (P[c * 3] - P[a * 3]) - (P[b * 3] - P[a * 3]) * (P[c * 3 + 2] - P[a * 3 + 2]); S.i.push(a, up < 0 ? c : b, up < 0 ? b : c); }; // always facing up, or it is lit from underneath
+    const band = (S, A, B) => { for (let i = 0; i < A.length - 1; i++) { tri(S, A[i], B[i], A[i + 1]); tri(S, A[i + 1], B[i], B[i + 1]); } };
+    const blob = (S, m, up, col, solid = .65) => { // a round-ish patch, ragged, fading out at its edge
+      const N = 22, R = [0, .22, .44, solid, (1 + solid) / 2, 1], rings = R.map((r, j) => Array.from({ length: N + 1 }, (_, i) => { const a = i % N / N * Math.PI * 2, f = r * (1 + .2 * Math.sin(a * 3 + m.turn) + .13 * Math.sin(a * 7 + m.turn * 2)), u = m.u + Math.cos(a) * (m.ru || m.r) * f, d = m.d + Math.sin(a) * (m.rd || m.r) * f; return put(S, u, d, up, col(u, d, r), r <= solid ? 1 : r < 1 ? .65 : 0); }));
+      for (let j = 0; j < R.length - 1; j++) band(S, rings[j], rings[j + 1]);
+    };
+    const tint = (c, t) => [c[0] * t, c[1] * t, c[2] * t], shade = (u, d) => .82 + .36 * wob(u * .45, d * .45);
+    // dust thrown off the road: the bare earth bank down from it (the ground you drive on here; the land under it lies lower), and a pale strip of uneven width along the top of the field
+    { let last = null; for (let u = 2; u < L - 2; u += 1.6) { const e = smooth(40, 80, u) * smooth(L - 60, L - 130, u), edge = deep(u), far = Math.min(edge, 13.2 + e * (1 + 5 * wob(u * .07, seed) ** 2)), col = tint([.36, .25, .14], shade(u, 3)), row = edge > 10.4 ? [8.95, 9.8, 10.6, 11.4, 12.2, 12.9].map(d => put(earth, u, Math.min(d, edge), .02, col, d < 12.5 ? 1 : .85)) : null; if (row) row.push(put(earth, u, far, .03, col, 0)); if (row && last) band(earth, last, row); last = row; } }
+    for (let u = 80, i = 0; u < L - 130; u += 9 + q() * 16, i++) blob(earth, { u, d: 11 + q() * Math.max(1, deep(u) - 15), ru: 1.5 + q() * 4, rd: .7 + q() * 2, turn: q() * 9 }, .025, (a, d) => tint(i % 3 ? [.31, .21, .11] : [.2, .13, .065], shade(a, d)), .35); // bald, dry places
+    for (const m of mud) blob(earth, m, .04, (u, d) => { const v = d - m.d - 1.1 * Math.sin(u * .19 + m.turn), rut = Math.abs(Math.abs(v) - .95) < .5; return tint([.135, .083, .043], shade(u * 2, d * 2) * (rut ? .5 : 1)); });
+    for (const m of pools) { blob(earth, { ...m, ru: m.ru + .7, rd: m.rd + .55 }, .05, () => [.06, .038, .022], .75); blob(water, m, .065, () => [.11, .095, .06], .85); }
+    for (const r of rows) { // cut hay: loose stalks lying any way in a ragged row, heaped here, thin or missing there. Nothing is painted under it
+      const far = deep(rowU(r, 20)) - 1.6; if (far < 15) continue;
+      for (let d = 13 + q() * 1.5, heap = .5; d < far - q() * 2; d += .07) {
+        if (q() < .12) heap = .2 + q() * .8; if (heap < .34) continue; const u = rowU(r, d) + (q() - .5) * 1.7 * heap, x = side * d - W.get(W.D, u);
+        g.box(.16 + q() * .2, .012, .018, { at: W.pos(u, x + (q() - .5) * .3, -.02 + q() * q() * .22 * heap).toArray(), rot: [(q() - .5) * .5, q() * 3.2, (q() - .5) * .5], color: [0xc4a458, 0xa89040, 0xd4bc70, 0x8c7834][q() * 4 | 0], rough: 1 });
+        if (q() < .04) Build.grass(g, W.pos(u, x, -.08), 0xb09844, .2 + q() * .18, q);
+      }
+    }
+    if (yard) { // the farmyard: earth trodden bare, and straw all over it
+      for (let u = yard[0] + 6, i = 0; u < yard[1] - 4; u += 7, i++) for (const d of [13.5, 18.5, 22.5]) { const a = u + (q() - .5) * 5, v = d + (q() - .5) * 2; blob(earth, { u: a, d: v, ru: 6 + q() * 3, rd: Math.min(3.6 + q() * 1.4, deep(a) - v + .5), turn: q() * 9 }, .02 + (i % 3) * .004 + d * .0003, (x, y) => tint(i % 4 ? [.33, .22, .12] : [.24, .16, .085], shade(x, y)), .55); }
+      for (let i = 0; i < 380; i++) { const u = yard[0] + 5 + q() * (yard[1] - yard[0] - 10), d = 12 + q() * (deep(u) - 13); Build.grass(g, W.pos(u, side * d - W.get(W.D, u), -.09), i % 2 ? 0xc4a246 : 0xa8883c, .16 + q() * .14, q); }
+    }
+    for (const h of pits) { blob(earth, { u: h.u, d: h.d, r: h.r * 1.35, turn: h.u }, .045, (u, d, r) => r > .8 ? [.4, .28, .15] : r > .6 ? [.44, .31, .17] : [.055, .034, .018], .75); if (q() < .3) blob(water, { u: h.u, d: h.d, r: h.r * .5, turn: h.d }, .06, () => [.17, .14, .09], .8); }
+    if (streamAt != null) { // a stream comes out from under the road and runs off under the fence
+      const end = deep(streamAt) + 7, along = (S, half, up, col, soft) => { const R = [-1, -soft, 0, soft, 1], rows = R.map(t => { const row = []; for (let d = 9.2; d <= end; d += .9) { const h = half * (1 + .25 * Math.sin(d * .8 + t * 3) + .15 * Math.sin(d * 2.1)) * (.55 + .45 * smooth(9, 13, d)) * (.15 + .85 * smooth(end, end - 6, d)) /* it comes to nothing beyond the fence */, u = wind(d) + t * h; row.push(put(S, u, d, up, tint(col, shade(u, d)), Math.abs(t) < 1 ? 1 : 0)); } return row; }); for (let j = 0; j < 4; j++) band(S, rows[j], rows[j + 1]); };
+      along(earth, 3.6, .05, [.14, .092, .05], .7); along(water, 1.6, .075, [.07, .11, .095], .7);
+      for (let i = 0; i < 110; i++) { const d = 9.6 + q() * (end - 10), s = i % 2 ? 1 : -1, u = wind(d) + s * (1.7 + q() * 1.7); if (i % 4) Build.grass(g, W.pos(u, side * d - W.get(W.D, u), -.04), [0x5c7030, 0x6c7a30, 0x8a7a3c][i % 3], .45 + q() * .5, q); else Build.rock(g, W.pos(u, side * d - W.get(W.D, u), 0), .12 + q() * .2, [0x8a8274, 0x6f675a, 0x9a8c74][i % 3], q, .6); }
+    }
+    for (const [S, mat] of [[earth, new THREE.MeshLambertMaterial({ vertexColors: true })], [water, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .16, metalness: .12 })]]) {
+      if (!S.i.length) continue; Object.assign(mat, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: S === water ? -3 : -2, polygonOffsetUnits: -4 });
+      const G = new THREE.BufferGeometry(), n = S.p.length / 3; G.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 4)); G.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => i % 3 === 1 ? 1 : 0), 3)); G.setIndex(S.i);
+      const M = new THREE.Mesh(G, mat); M.receiveShadow = true; M.renderOrder = S === water ? 2 : 1; M.matrixAutoUpdate = false; Game.scene.add(M);
+    }
+  };
+}
+
+// shallow water standing on a field, from a dry strip beside the road out to the fence. A floating car (see FLOATS) keeps its speed there and carves round like on the lake, and the
+// Tidebreaker fills its nitro; other cars splash through and lose speed. In snow it is ice and plain ground
+const FLOODS = []; // their water, for the weather
+function floodLook(m, T) { // muddy water with the sky of the day in it; in snow it is ice
+  m.color.set(T.ice ? 0xbfd8e4 : 0x4f7478); m.roughness = T.ice ? .35 : .07; m.metalness = T.ice ? 0 : .3; m.userData.sky.value.setRGB(...T.hor.map((v, i) => lerp(v, T.top[i], .35))); /* what it mirrors */
+}
+function floodField(W, side, [a, b], far, near = 12.8) {
+  // the two shores, metres out from the road: bays and tongues of dry land, so that it reads as water lying on a field and not as a strip
+  const lo = u => near + 1.5 * Math.sin(u * .061) + .9 * Math.sin(u * .19 + 2), hi = u => far(u) - Math.max(0, 2.4 * Math.sin(u * .047 + 1) + 1.6 * Math.sin(u * .15));
+  const half = u => Math.max(0, hi(u) - lo(u)) / 2, mid = u => side * (lo(u) + half(u)) - W.get(W.D, u), M = Object.assign(Object.create(W), { pos: (u, x, up, o) => W.pos(u, x + mid(u), up, o) });
+  const prev = W.step;
+  W.step = (c, dt, G, w) => {
+    prev?.(c, dt, G, w); if (c.way !== w) return; const d = side * (W.get(W.D, w.u) + w.x), wet = !w.up && w.u > a + 3 && w.u < b - 3 && d > lo(w.u) && d < hi(w.u) + .8 && !G.icy();
+    if (wet && !c.flood && c.v > 10 && c.me) Snd.noise(1400, 250, .45, Math.min(.5, c.v / 90)); c.flood = wet; if (!wet) return;
+    c.wadeAt = G.time; if (FLOATS[c.id]) { c.boatAt = G.time; G.carveSpray(c); } else c.v -= c.v * .05 * dt;
+    if (c.v > 8) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (i - 1) * .9, .3, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.6, [.72, .8, .82], .5, 14);
+  };
+  return (g, q) => {
+    const rim = Build.water(M, a - 4, b + 4, u => half(u) + 1.3, (u, y) => y + .055, 0x2c1e10); Object.assign(rim.material, { roughness: .9, metalness: 0 }); rim.renderOrder = 1.6; /* the soaked earth round it, always under the water */
+    const m = Build.water(M, a, b, half, (u, y) => y + .09, 0x4f7478).material, ripple = m.onBeforeCompile, sky = m.userData.sky = { value: new THREE.Color() }; FLOODS.push(m); floodLook(m, Game.T);
+    m.onBeforeCompile = s => { ripple(s); s.uniforms.uSky = sky; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSky;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n{float f=1.-abs(dot(normalize(vViewPosition),nonPerturbedNormal)),k=texture2D(tN,vT.xy*vec2(.09,.022)+uT*.012).g;gl_FragColor.rgb=mix(gl_FragColor.rgb,uSky,clamp((.16+.34*f*f*f)*(.5+k),0.,.65));}'); }; /* the sky in it, broken up by the ripples */
+    for (let i = 0; i < 70; i++) { // tufts of the drowned grass stand up out of it in clumps, thickest along the shores
+      const u = a + 8 + q() * (b - a - 16), t = q(), d = lerp(lo(u), hi(u), i % 3 ? (t < .5 ? t * t * .6 : 1 - (1 - t) * (1 - t) * .6) : t);
+      for (let k = 2 + q() * 5 | 0; k > 0; k--) { const v = u + (q() - .5) * 3.5; Build.grass(g, W.pos(v, side * (d + (q() - .5) * 1.8) - W.get(W.D, v), -.02), [0x7a8a38, 0x93883e, 0x5f7430][i % 3], .28 + q() * .36, q); }
+    }
+  };
+}
+
+// the height of the banks that lie slantwise across open ground, u metres along and d out from the road
+const slantBanks = (u, d, p) => { const crest = a => (.5 + .5 * Math.sin(a)) ** 2; return 1.15 * (.65 + .35 * Math.sin(u / 53 + p[1])) * crest((u / 37 + d / 13) * TAU + p[0]) + .36 * crest((u / 17 - d / 19) * TAU + p[2]); };
+// open fields are not level: old banks and furrows lie slantwise across them, so a car out there leans one way and then the other. Only raised above the ground that is there, and drawn
+// with the ground's own material, so it is the land itself. gone = [[from, to], ...] stretches that stay flat (jumps, things that stand there, water)
+function fieldSwell(W, side, seed, from, out, gone, shape /* (u, d) => height, instead of the slanting banks */) {
+  const R = rng(seed), p = [R(), R(), R()].map(v => v * TAU);
+  const height = shape || ((u, d) => { let k = smooth(from, from + 3.5, d) * smooth(out(u) - 1.2, out(u) - 5, d) * smooth(70, 95, u) * smooth(W.n - 120, W.n - 150, u); for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, u) * smooth(b + 12, b, u); return k && k * slantBanks(u, d, p); });
+  const base = W.bump; W.bump = (u, x) => base(u, x) + height(u, side * (W.get(W.D, u) + x));
+  return () => { // in pieces along the field, so that what is far behind is not drawn
+    const mat = landMaterial(), V = new THREE.Vector3(), DD = 1.2, DU = 2;
+    for (let a = 70; a < W.n - 120; a += 120) {
+      const P = [], T = [], I = [], H = [], nu = Math.ceil(Math.min(120, W.n - 120 - a) / DU), far = Math.max(out(a), out(a + 60), out(a + 120)), nd = Math.ceil((far - from) / DD);
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nd; j++) { const u = Math.min(a + i * DU, W.n - 120), d = Math.min(from + j * DD, out(u)), h = height(u, d); W.pos(u, side * d - W.get(W.D, u), h > .01 ? .012 : -.06, V); P.push(V.x, V.y, V.z); H.push(h); T.push(TRACK === 'highway' ? smooth(10300, 12000, W.get(W.S, u)) : 0); }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nd; j++) { const k = i * (nd + 1) + j, m = k + nd + 1; if (Math.max(H[k], H[k + 1], H[m], H[m + 1]) <= .01) continue; if (side > 0) I.push(k, k + 1, m, m, k + 1, m + 1); else I.push(k, m, k + 1, k + 1, m, m + 1); }
+      if (!I.length) continue; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1)); G.setIndex(I); G.computeVertexNormals(); const M = new THREE.Mesh(G, mat); M.receiveShadow = true; M.matrixAutoUpdate = false; Game.scene.add(M);
+    }
+  };
+}
+
+// a farmyard the field runs through (dirt road): a gate, a cart shed you drive under, churns, logs, a trough and a hand cart that go flying, hens, and the farm itself behind the fence.
+// u0 = where it begins along the field, at(u, d) = d metres out from the road. Only the posts of the shed are solid
+function farmyard(W, side, u0, at) {
+  const post = [[46, 15.5], [46, 21.5], [58, 15.5], [58, 21.5]];
+  for (const [u, d] of post) (W.posts = W.posts || []).push({ u: u0 + u, d: side * d, r: .2, l: .2, h: 3.6, yard: 1 }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w);
+  return (W, g, q) => {
+    const wood = { color: 0x6e5436, rough: .95 }, dark = { color: 0x4a3826, rough: .95 }, tin = { color: 0x8a5a44, rough: .6, metal: .4 }, P = (u, d, y = 0) => W.pos(u0 + u, at(u0 + u, d), y), T = (u, d, y, yaw = 0) => Build.m4(W, u0 + u, at(u0 + u, d), y, yaw);
+    const box = (u, d, y, l, h, w, o, yaw) => g.box(l, h, w, { m: T(u, d, y, yaw), ...o }), make = f => { const k = new Geo(); f(k); return k.build(); }, thing = (u, d, o, parts) => Build.smash(W, { u: u0 + u, x: at(u0 + u, d), ...o }, parts);
+    // the way in: a stout gatepost by the fence and the gate swung back against it
+    for (const u of [8, 142]) { box(u, 24.6, .8, .34, 1.9, .34, dark); for (const y of [.35, .72, 1.1]) box(u + 1.7, 24.5, y, 3.2, .13, .07, wood); for (const a of [.3, 1.8, 3.2]) box(u + a, 24.5, .72, .1, 1.1, .1, wood); }
+    // the cart shed: four posts, beams, and a roof of rusty tin with the winter's hay under it
+    for (const [u, d] of post) { Build.rod(g, P(u, d, -.3), P(u, d, 4.25), .17, dark); }
+    for (const d of [15.5, 21.5]) Build.rod(g, P(45.4, d, 4.2), P(58.6, d, 4.2), .12, wood);
+    for (const u of [46, 52, 58]) { Build.rod(g, P(u, 14.8, 4.3), P(u, 22.2, 4.3), .1, wood); Build.rod(g, P(u, 14.8, 4.35), P(u, 18.5, 5.4), .08, wood); Build.rod(g, P(u, 22.2, 4.35), P(u, 18.5, 5.4), .08, wood); }
+    for (let u = 45.6, i = 0; u < 58.6; u += 1.3, i++) for (const [a, b] of [[14.5, 18.5], [22.5, 18.5]]) { const A = P(u, a, 4.38), B = P(u, b, 5.52), M = A.clone().lerp(B, .5), X = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), W.head(u0 + u)), Z = B.clone().sub(A), len = Z.length(); Z.normalize(); const Y = Z.clone().cross(X).normalize(); g.box(1.34, .07, len, { m: new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(M), ...tin, color: [0x8a5a44, 0x7d6252, 0x96664a][i % 3] }); }
+    // the farm behind the fence: the house, and the barn where the hay goes
+    const house = (u, d, l, h, w, wall, roof, doorW) => { const y0 = P(u, d).y, M = T(u, d, 0), B = (x, y, z, a, b, c, o, roll = 0) => g.box(a, b, c, { m: M.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationX(roll)), ...o }); B(0, h / 2 - .4, 0, l, h + .8, w, { color: wall, rough: 1 }); const rise = w * .32, slope = Math.atan(rise / (w / 2)), sl = Math.hypot(w / 2 + .5, rise * (1 + 1 / w)); for (const s of [-1, 1]) B(0, h + rise / 2 - .05, s * (w / 4 + .1), l + .7, .18, sl, { color: roof, rough: .8 }, s * slope); for (let k = 0; k < 6; k++) { const f = 1 - (k + .5) / 6; for (const e of [-1, 1]) B(e * (l / 2 - .1), h + (k + .5) * rise / 6, 0, .2, rise / 6 + .02, w * f, { color: wall, rough: 1 }); } const front = -side * (w / 2 + .03); B(0, doorW === 'barn' ? 1.5 : 1.1, front, doorW === 'barn' ? 3.4 : 1.2, doorW === 'barn' ? 3 : 2.2, .1, dark); if (doorW !== 'barn') for (const x of [-l * .3, l * .3]) for (const y of h > 4 ? [1.5, 3.7] : [1.5]) { B(x, y, front, 1.15, 1.1, .08, { color: 0xe8e2d2, rough: .9 }); B(x, y, front - side * .03, .9, .86, .08, { color: 0x2a3238, rough: .2, metal: .4 }); } return y0; };
+    house(30, 33, 10, 5, 7, 0xd8ccb0, 0x7a3a28); box(33.5, 33, 7.2, .9, 2.6, .9, { color: 0x8a4a3a, rough: 1 }); // its chimney
+    house(70, 34, 14, 4.2, 9, 0x8a3a2a, 0x4a4e52, 'barn');
+    for (let i = 0; i < 9; i++) box(84 + (i % 3) * 1.5, 30, .35 + (i / 3 | 0) * .75, 1.4, .72, 1.2, { color: i % 2 ? 0xc8a048 : 0xb8923e, rough: 1 }, (q() - .5) * .2);
+    for (let i = 0; i < 5; i++) box(49 + i * 1.6, 27.5, .3, .9, .6, 1.1, { color: 0xb8923e, rough: 1 }, q() * .6);
+    // what stands about the yard
+    const churn = make(k => { k.cyl(.24, .27, .62, 12, { at: [0, .31, 0], color: 0xb8bec2, rough: .35, metal: .8 }); k.cyl(.13, .22, .16, 12, { at: [0, .7, 0], color: 0xa8aeb2, rough: .4, metal: .8 }); k.cyl(.17, .15, .08, 12, { at: [0, .81, 0], color: 0x8a9094, rough: .4, metal: .8 }); });
+    thing(26, 22, { l: .8, w: .8, h: 1.1, name: 'Milk run', pay: 50, dust: [.85, .86, .84] }, [[churn, -.35, -.3, 0, null, .25], [churn, .3, .1, 0, null, .25], [churn, -.1, .45, 0, null, .25]]);
+    const log = make(k => { k.cyl(.16, .16, 1.5, 9, { rot: [0, 0, Math.PI / 2], color: 0x6a4a30, rough: 1 }); for (const s of [-1, 1]) k.cyl(.13, .13, .02, 9, { at: [s * .76, 0, 0], rot: [0, 0, Math.PI / 2], color: 0xc09860, rough: 1 }); });
+    thing(80, 22.5, { l: .9, w: .8, h: .9, name: 'Timber!', pay: 50, dust: [.6, .45, .25] }, [[log, 0, -.36, .16, null, .16], [log, .1, 0, .16, null, .16], [log, -.1, .36, .16, null, .16], [log, .05, -.18, .45, null, .16], [log, 0, .18, .45, null, .16], [log, 0, 0, .74, null, .16]]);
+    const trough = make(k => { k.box(2.2, .1, .7, { at: [0, .25, 0], ...dark }); for (const s of [-1, 1]) { k.box(2.2, .42, .1, { at: [0, .46, s * .33], ...wood }); k.box(.1, .42, .7, { at: [s * 1.06, .46, 0], ...wood }); k.box(.16, .24, .7, { at: [s * .75, .12, 0], ...dark }); } k.box(2, .04, .54, { at: [0, .56, 0], color: 0x4a6a70, rough: .1, metal: .4 }); });
+    thing(97, 13.6, { l: 1.2, w: .6, h: .7, name: 'Bath time', pay: 50, dust: [.6, .75, .8] }, [[trough, 0, 0, 0, null, 0]]);
+    const bed = make(k => { k.box(2, .12, 1.15, wood); for (const s of [-1, 1]) { k.box(2, .38, .08, { at: [0, .24, s * .57], ...wood }); k.box(1.4, .08, .08, { at: [1.6, -.02, s * .45], rot: [0, 0, -.12], ...dark }); } k.box(.08, .38, 1.15, { at: [-1, .24, 0], ...wood }); }), wheel = make(k => { k.add(new THREE.TorusGeometry(.46, .065, 8, 20), { color: 0x3a2a1a, rough: 1 }); for (let i = 0; i < 4; i++) k.box(.9, .06, .05, { rot: [0, 0, i * Math.PI / 4], color: 0x8a6a44, rough: 1 }); });
+    thing(110, 19.5, { l: 1.4, w: .8, h: 1.1, name: 'Upset the cart', pay: 50, dust: [.6, .45, .25] }, [[bed, 0, 0, .62, null, .1], [wheel, -.2, -.72, .5, null, .07], [wheel, -.2, .72, .5, null, .07]]);
+    Build.bales(W, u0 + 124, at(u0 + 124, 15));
+    Build.crows(W, [[34, 15], [35.5, 17], [37, 13.5], [66, 19], [67.5, 16.5], [69, 20.5], [70, 14.5], [101, 18], [103, 16]].map(([u, d]) => [u0 + u, at(u0 + u, d)]), 'hen');
+  };
+}
+
+// the first city, right of the highway: no farm fields between the tower blocks. A building site with a plank ramp up a spoil heap, then a petrol station's forecourt,
+// then the gravel lot behind it. The big things are solid (the car is eased round them), the small ones fly apart. s = along the road, d = metres right of its middle
+function townYards(W, side, at) {
+  const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, END = U(975), FOOT = U(372), LEN_ = 10, TOP = 1.5;
+  const rise = (u, d) => u < FOOT - 1 || u > FOOT + 14 ? 0 : TOP * kicker(u, FOOT, LEN_, 2.5) * smooth(3.4, 2.1, Math.abs(d - 19.5));
+  const solid = (s, d, r, l, h) => (W.posts = W.posts || []).push({ u: U(s), d: side * d, r, l, h, town: 1, firm: 1 });
+  solid(262, 18, 1.5, 2.1, 1.7) /* drain pipes */; solid(318, 23, 1.4, 2.4, 3.2) /* the digger */; solid(452, 22.5, 1.3, 1.9, 1.6) /* a skip */;
+  for (const s of [640, 664]) for (const d of [16.5, 24]) solid(s, d, .22, .22, 5); for (const s of [646, 658]) solid(s, 20.2, .45, .7, 1.8); solid(866, 23.5, 1.3, 1.9, 1.6);
+  const draw = (W, g, q) => {
+    const P = (s, d, y = 0) => W.pos(U(s), at(U(s), d), y), box = (s, d, y, l, h, w, o) => Build.box(g, W, U(s), at(U(s), d), y, l, h, w, o), rod = (a, b, r, o) => Build.rod(g, a, b, r, o), make = f => { const k = new Geo(); f(k); return k.build(); }, thing = (s, d, o, parts) => Build.smash(W, { u: U(s), x: at(U(s), d), pay: 50, ...o }, parts);
+    const conc = { color: 0xb4b0a6, rough: .9 }, steel = { color: 0x8a9096, rough: .45, metal: .7 }, black = { color: 0x1a1b1e, rough: .85 }, yellow = { color: 0xe0a414, rough: .5 }, wood = { color: 0x9a7648, rough: .95 }, glass = { color: 0x24343e, rough: .15, metal: .5 }, mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+    // what the ground is: trodden earth, concrete, gravel. It lies on the ground you drive on and dips under at its rim, so it ends in nothing
+    const floor = (s0, s1, d0, deep, col, up) => { const a = U(s0), b = U(s1), nu = Math.round(b - a), far = u => Math.min(deep, side * W.get(W.D, u) + W.wide(u) + .5), nv = Math.round((deep - d0) / .7); Build.show(Build.grid(nu, nv, (i, j) => { const u = lerp(a, b, i / nu), f = Math.max(d0, far(u)), d = lerp(d0, f, j / nv), rim = !i || i === nu || !j; const p = W.pos(u, at(u, d + (!j ? .35 * Math.sin(u * .7) : 0)), rim ? -.7 : up); return [p.x, p.y, p.z]; }, { col: (i, j, p) => col(p[0], p[2], lerp(a, b, i / nu), lerp(d0, deep, j / nv)) }), mat, { cast: false }); };
+    const shade = (c, x, z, k = .3) => new THREE.Color(c).multiplyScalar(1 - k / 2 + k * wob(x * .35, z * .35));
+    floor(150, 545, 12.6, 40, (x, z) => shade(0x8a6a48, x, z, .45).lerp(new THREE.Color(0x5a4430), smooth(.45, .75, wob(x * .11, z * .11))), .06);
+    floor(575, 735, 12.6, 40, (x, z, u, d) => shade(0xa9a69c, x, z, .14).multiplyScalar(wob(x * .9, z * .9) > .72 && Math.abs(d - 20) < 3 ? .6 : (u % 6 < .7 ? .84 : 1)), .075);
+    floor(765, 955, 12.6, 40, (x, z) => shade(0x7c766c, x, z, .5), .065);
+    for (const [a, b] of [[160, 540], [780, 950]]) for (let i = 0; i < (b - a) * .5; i++) { const s = a + q() * (b - a), d = 13 + q() * 14; if (d > 27 || (s > 366 && s < 392 && Math.abs(d - 19.5) < 4)) continue; Build.rock(g, P(s, d, .04), .06 + q() * q() * .15, [0x9a8a70, 0x6e5a42, 0xb4b0a6][q() * 3 | 0], q, .6); }
+    // along the far side: a painted hoarding round the site, a low white wall behind the forecourt, wire netting round the lot
+    const e = u => side * (W.wide(u) + .55), yaw = u => -side * Math.atan(W.wide(u + 1.5) - W.wide(u - 1.5));
+    for (let u = 1; u < END - 1; u += 3) { const s = W.S[u + 1], x = e(u + 1.5), L = Math.hypot(3, W.wide(u + 3) - W.wide(u)) + .06, o = { yaw: -side * Math.atan((W.wide(u + 3) - W.wide(u)) / 3) };
+      if (s < 555) { Build.box(g, W, u + 1.5, x, .55, L, 2.5, .12, { color: Math.floor(u / 12) % 3 ? 0x2a5a8a : 0xd8d4c8, rough: .8, ...o }); Build.box(g, W, u + 1.5, x, 1.86, L, .14, .2, { color: 0x5a4430, rough: .95, ...o }); }
+      else if (s < 752) { Build.box(g, W, u + 1.5, x, .1, L, 1.5, .3, { color: 0xe4e0d4, rough: .9, ...o }); Build.box(g, W, u + 1.5, x, .92, L, .14, .4, { color: 0x2a7a4a, rough: .7, ...o }); }
+      else { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); rod(a.clone().setY(a.y - .5), a.clone().setY(a.y + 1.9), .07, steel); for (const h of [.3, .65, 1, 1.35, 1.85]) rod(a.clone().setY(a.y + h), b.clone().setY(b.y + h), h > 1.8 ? .045 : .016, steel); for (let k = 0; k < 6; k++) { const m = a.clone().lerp(b, k / 6), n = a.clone().lerp(b, (k + 1) / 6); rod(m.clone().setY(m.y + .2), n.clone().setY(n.y + 1.8), .012, steel); rod(m.clone().setY(m.y + 1.8), n.clone().setY(n.y + .2), .012, steel); } } }
+    // ---- the building site ----
+    box(214, 30.4, 1.4, 6, 2.6, 2.5, { color: 0xd8d2c0, rough: .8 }); box(214, 30.4, 2.78, 6.2, .18, 2.7, steel); box(212.6, 29.1, 1.05, 1, 2, .1, { color: 0x2a4a66, rough: .7 }); for (const s of [214.6, 216]) box(s, 29.1, 1.6, 1, .9, .1, glass);
+    const pipe = (s, d, y, r) => { const a = P(s - 1.9, d, y), b = P(s + 1.9, d, y), m = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())).setPosition(a.clone().lerp(b, .5)), L = a.distanceTo(b); g.add(new THREE.CylinderGeometry(r, r, L, 18, 1, true), { m, ...conc }); g.add(new THREE.CylinderGeometry(r * .8, r * .8, L, 18, 1, true), { m, color: 0x4a4844, rough: 1 }); for (const k of [-.5, .5]) g.add(new THREE.TorusGeometry(r * .9, r * .11, 6, 20), { m: m.clone().multiply(new THREE.Matrix4().makeTranslation(0, k * L, 0)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ...conc }); };
+    pipe(262, 17.25, .55, .58); pipe(262, 18.65, .55, .58); pipe(262, 17.95, 1.55, .58);
+    { const s = 318, d = 23; for (const w of [-1.05, 1.05]) { box(s, d + w, .36, 3.8, .66, .55, black); box(s, d + w, .36, 3.2, .34, .6, steel); } box(s - .4, d, 1.15, 2.8, .9, 2.2, yellow); box(s + .1, d - .55, 2.25, 1.4, 1.35, .95, yellow); box(s + .1, d - .55, 2.35, 1.44, .85, 1, glass); box(s + .1, d - .55, 2.97, 1.5, .12, 1.05, yellow); rod(P(s + .8, d + .4, 1.3), P(s + 3.2, d + .4, 3.5), .2, yellow); rod(P(s + 3.2, d + .4, 3.5), P(s + 4.5, d + .4, .9), .15, yellow); rod(P(s + .9, d + .4, 1.1), P(s + 2.2, d + .4, 2.6), .07, steel); box(s + 4.6, d + .4, .5, .8, .6, 1.1, { ...black, pitch: .4 }); }
+    const skip = (s, d) => { box(s, d, .75, 3, 1.15, 2.2, yellow); box(s, d, 1.34, 3.2, .1, 2.4, black); for (const k of [-1, 1]) box(s + k * 1.6, d, .85, .5, .9, 2.1, { ...yellow, pitch: k * .55 }); for (let i = 0; i < 7; i++) box(s - 1.2 + i * .4, d + (q() - .5) * 1.2, 1.4 + q() * .15, .25 + q() * .4, .12, .9, { ...wood, yaw: q() * 3 }); };
+    skip(452, 22.5);
+    // planks up a spoil heap, and what it throws you over
+    Build.show(Build.grid(20, 8, (i, j) => { const u = FOOT + i / 20 * LEN_, d = 17.6 + j / 8 * 3.8, p = W.pos(u, at(u, d), .11); return [p.x, p.y, p.z]; }, { col: (i, j) => new THREE.Color([0x9a7648, 0x86613a, 0xa8824e][j / 2 & 1 ? 1 : i / 7 | 0]).multiplyScalar(j % 2 ? 1 : .86) }), mat, { cast: true });
+    for (const d of [17.6, 21.4]) for (let k = 2; k <= LEN_; k += 2) rod(W.pos(FOOT + k - .1, at(FOOT + k, d), -rise(FOOT + k - .1, d) - .2), W.pos(FOOT + k - .1, at(FOOT + k, d), .22), .09, { color: 0x5e4128, rough: 1 });
+    const drum = make(k => { k.cyl(.3, .3, .9, 14, { color: 0x2a6a8a, rough: .5, metal: .5 }); for (const y of [-.25, .25]) k.add(new THREE.TorusGeometry(.305, .02, 5, 16), { at: [0, y, 0], rot: [Math.PI / 2, 0, 0], ...steel }); });
+    thing(391, 19.5, { l: .8, w: 1.4, h: 1, name: 'Drum roll', dust: [.4, .55, .65] }, [[drum, -.3, -.8, .45, null, .3], [drum, .2, -.05, .45, null, .3], [drum, -.2, .75, .45, null, .3]]);
+    Build.coins(W, [404, 416].map(s => [U(s), at(U(s), 19.5)]));
+    const brick = make(k => { k.box(.5, .2, .24, { color: 0xa84a30, rough: .95 }); }), pallet = make(k => { k.box(1.3, .08, 1.1, wood); });
+    for (const [s, d] of [[236, 19], [345, 16], [492, 23]]) { const parts = [[pallet, 0, 0, .08, null, .05]]; for (let y = 0; y < 3; y++) for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) parts.push([brick, -.3 + i * .6, -.4 + j * .27, .24 + y * .21, null, .1]); thing(s, d, { l: .8, w: .7, h: .9, name: 'Bricks!', dust: [.65, .3, .2] }, parts); }
+    const barrow = make(k => { k.box(.9, .35, .62, { at: [0, .5, 0], color: 0x4a6a3a, rough: .6, metal: .4 }); k.add(new THREE.TorusGeometry(.17, .07, 6, 14), { at: [.52, .22, 0], ...black }); for (const s of [-1, 1]) { k.box(1.5, .05, .05, { at: [-.15, .38, s * .25], ...steel }); k.box(.05, .36, .05, { at: [-.35, .18, s * .25], ...steel }); } });
+    thing(290, 24, { l: .9, w: .6, h: .8, name: 'Wheeled away', dust: [.55, .43, .28] }, [[barrow, 0, 0, 0, null, 0]]);
+    const panel = make(k => k.box(1.1, 2.2, .08, { color: 0x2a8a9a, rough: .6 })), lid = make(k => k.box(1.2, .1, 1.2, { color: 0xe4e4e0, rough: .6 }));
+    thing(489, 16.5, { l: .6, w: .6, h: 2.2, name: 'Flat pack', dust: [.5, .7, .75] }, [[panel, -.55, 0, 1.15, [0, Math.PI / 2, 0], .06], [panel, 0, -.55, 1.15, null, .06], [panel, 0, .55, 1.15, null, .06], [panel, .55, 0, 1.15, [0, Math.PI / 2, 0], .06], [lid, 0, 0, 2.3, null, .06]]);
+    // a building going up behind the hoarding
+    for (let f = 1; f <= 3; f++) box(300, 33.5, f * 3.2 - .6, 26 - (f === 3) * 9, .3, 8, conc); for (let s = 288; s <= 312; s += 6) for (const d of [30, 37]) { rod(P(s, d, -1), P(s, d, s < 305 ? 10.2 : 7), .22, conc); for (const k of [-.1, .1]) rod(P(s + k, d, s < 305 ? 10.2 : 7), P(s + k, d, s < 305 ? 11.2 : 8), .03, { color: 0x8a4a2a, rough: 1 }); }
+    // ---- the filling station ----
+    for (const s of [640, 664]) for (const d of [16.5, 24]) rod(P(s, d, -.3), P(s, d, 4.7), .16, { color: 0xd8d8d4, rough: .5, metal: .4 });
+    box(652, 20.25, 5, 30, .55, 10, { color: 0xe8e6de, rough: .5 }); for (const d of [15.2, 25.3]) box(652, d, 5, 30.1, .6, .12, { color: 0x1f8a52, glow: .5, rough: .5 }); for (const s of [644, 652, 660]) box(s, 20.25, 4.7, 2, .06, .7, { color: 0xfff4d8, glow: 1.6 });
+    box(652, 20.2, .13, 17, .14, 1.4, { color: 0xd8c44a, rough: .8 }); for (const s of [646, 658]) { box(s, 20.2, 1.05, .9, 1.7, .6, { color: 0x1f8a52, rough: .4 }); box(s, 20.2, 2.05, 1, .35, .68, { color: 0xe8e6de, glow: .35 }); for (const k of [-1, 1]) { box(s, 20.2 + k * .32, 1.4, .6, .4, .05, { color: 0x101418, glow: .1 }); box(s + .25, 20.2 + k * .34, .95, .12, .4, .08, black); } }
+    rod(P(610, 29.9, -.3), P(610, 29.9, 6.6), .14, steel); box(610, 29.9, 6, .3, 3, 2.4, { color: 0x1f8a52, rough: .5 }); for (let i = 0; i < 3; i++) for (const k of [-1, 1]) { box(610 + k * .17, 29.9, 6.8 - i * .85, .04, .55, 1.9, { color: 0x101418, rough: .5 }); for (let j = 0; j < 3; j++) box(610 + k * .2, 29.9 - .55 + j * .55, 6.8 - i * .85, .04, .38, .3, { color: [0xffc21a, 0xff5030, 0xe8e6de][i], glow: 1.4 }); }
+    box(690, 33, 1.6, 16, 4.2, 6, { color: 0xd8d0bc, rough: .9 }); box(690, 33, 3.86, 16.6, .35, 6.6, { color: 0x1f8a52, rough: .6 }); for (const s of [685, 689, 695]) { box(s, 29.95, 1.7, 3, 2, .1, { color: 0xffe0a0, glow: .6 }); box(s, 29.9, 1.7, .09, 2, .1, black); } box(692, 29.95, 1.35, 1.2, 2.5, .12, glass);
+    const tyre = make(k => k.add(new THREE.TorusGeometry(.34, .14, 8, 18), { rot: [Math.PI / 2, 0, 0], ...black })), stack = (s, d, n) => thing(s, d, { l: .6, w: .6, h: n * .27 + .2, name: 'Retreads', dust: [.25, .25, .27] }, Array.from({ length: n }, (_, i) => [tyre, (q() - .5) * .1, (q() - .5) * .1, .15 + i * .27, null, .15]));
+    stack(702, 23.5, 5); stack(704, 22.4, 3); stack(620, 17, 4); stack(795, 17, 4); stack(827, 24, 5); stack(829, 22.8, 4); stack(912, 20, 5);
+    const can = make(k => { k.cyl(.24, .24, .7, 12, { color: 0xb02a20, rough: .45, metal: .5 }); k.cyl(.1, .1, .08, 8, { at: [0, .39, 0], ...steel }); });
+    thing(628, 25, { l: .8, w: .8, h: .9, name: 'Oil change', dust: [.35, .25, .15] }, [[can, -.3, -.25, .35, null, .24], [can, .3, 0, .35, null, .24], [can, -.1, .35, .35, null, .24]]);
+    const shelf = make(k => k.box(1.6, .06, .5, steel)), jug = make(k => { k.box(.24, .34, .24, { color: 0x2a7ad8, rough: .35 }); k.cyl(.04, .04, .07, 8, { at: [0, .2, 0], color: 0xe8e6de, rough: .5 }); });
+    thing(676, 24.8, { l: .9, w: .5, h: 1.2, name: 'Wipers on', dust: [.4, .6, .85] }, [[shelf, 0, 0, .4, null, .05], [shelf, 0, 0, .95, null, .05], ...[-.55, -.18, .18, .55].flatMap(x => [[jug, x, 0, .6, null, .13], [jug, x, 0, 1.15, null, .13]])]);
+    const bin = make(k => { k.box(.7, 1, .7, { at: [0, .6, 0], color: 0x2a6a3a, rough: .6 }); k.box(.76, .1, .76, { at: [0, 1.15, 0], ...black }); for (const s of [-1, 1]) k.cyl(.1, .1, .08, 10, { at: [s * .3, .1, .3], rot: [0, 0, Math.PI / 2], ...black }); });
+    thing(718, 18, { l: 1.4, w: .6, h: 1.2, name: 'Bin day', dust: [.35, .45, .3] }, [[bin, -.6, 0, 0, null, 0], [bin, .6, .1, 0, [0, .2, 0], 0]]);
+    // ---- the lot behind it ----
+    skip(866, 23.5);
+    const crate = make(k => { k.box(.9, .9, .9, wood); for (const y of [-.38, .38]) k.box(.94, .1, .94, { at: [0, y, 0], color: 0x6e5436, rough: 1 }); });
+    for (const [s, d] of [[812, 20], [890, 16.5], [936, 22]]) thing(s, d, { l: 1, w: 1, h: 1.8, name: 'Crated', dust: [.6, .45, .25] }, [[crate, -.5, -.35, .45, null, .45], [crate, .5, .2, .45, [0, .3, 0], .45], [crate, 0, -.05, 1.35, [0, -.2, 0], .45]]);
+    for (const [s, d, c, n] of [[800, 33, 0x8a3a2a, 1], [815, 34, 0x2a5a8a, 2], [858, 33, 0x4a6a4a, 1], [922, 34, 0x9a7a2a, 2]]) for (let i = 0; i < n; i++) { box(s + i * .7, d, 1.1 + i * 2.6, 12, 2.6, 2.5, { color: c, rough: .65, metal: .3 }); for (let x = -5.5; x <= 5.5; x += .9) box(s + i * .7 + x, d - 1.28, 1.1 + i * 2.6, .12, 2.4, .05, { color: 0x2a2c30, rough: .8 }); }
+    Build.coins(W, [840, 852, 902].map(s => [U(s), at(U(s), 19)]));
+    Build.crows(W, [530, 531.5, 533, 748, 750, 751.5].map((s, i) => [U(s), at(U(s), 17 + i % 3 * 2.5)]));
+  };
+  const dust = (c, G, w) => { const d = side * (W.get(W.D, w.u) + w.x), s = W.get(W.S, w.u); if (w.up || c.v < 8 || d < TRK.W / 2 + 1.5 || s > 955 || s > 575 && s < 735) return; for (let i = 0; i < 2; i++) if (Math.random() < c.v / 80) G.fx.p(0, W.pos(w.u - 2, w.x + (i - .5) * 1.4, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 6, y: 1 + Math.random() * 2, z: c.vel.z * .3 + (Math.random() - .5) * 6 }, .8, .5, 2, [.5, .4, .28], .35, 3); };
+  return { END, rise, draw, dust, U, gone: [[0, U(545)], [U(575), U(755)], [U(765), END]] };
+}
+
 if (TRACK === 'dirt' || TRACK === 'highway') {
   const DIRT = TRACK === 'dirt', edge = TRK.W / 2;
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
   // Each: side, from, to, how far out the fence stands. On the right of the dirt road it stands nearer, in front of the barn. On the highway only the right side (the left is the middle barrier and the oncoming lanes), and a wider road, so everything stands further out
-  for (const [id, side, s0, s1, far] of DIRT ? [['home', 1, 30, 505, 36], ['paddock', -1, 72, 505, 33] /* from behind the grandstand */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2785, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]] : [['farm0', 1, 100, 1540, s => lerp(28, 39, smooth(940, 1040, s))] /* right after the start: nearer the road in front of the tower blocks, then wider (a tower block stands near its end) */, ['farm2', 1, 2115, 2750, 44], ['farm3', 1, 3192, 4240, 44], ['farm4', 1, 5080, 6515, 44], ['farm5', 1, 7300, 8690, 44], ['farm6', 1, 9360, 10570, 44] /* up to the second rest stop */]) {
+  for (const [id, side, s0, s1, far] of DIRT ? [['home', 1, 30, 505, 36], ['paddock', -1, 72, 545, 33] /* from behind the grandstand, to just before the creek */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2785, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]] : [['farm0', 1, 100, 1540, s => lerp(28, 39, smooth(940, 1040, s))] /* right after the start: nearer the road in front of the tower blocks, then wider (a tower block stands near its end) */, ['farm2', 1, 2115, 2750, 44], ['farm3', 1, 3192, 4240, 44], ['farm4', 1, 5080, 6515, 44], ['farm5', 1, 7300, 8690, 44], ['farm6', 1, 9360, 10570, 44] /* up to the second rest stop */]) {
     const W = openGround(id, side, s0, s1, far), L = W.n, out = u => typeof far === 'function' ? far(s0 + u) : far /* how far out the fence stands, u metres along */; W.carve = 0; // the ground stays as it is
     const lumps = []; for (let u = 95, i = 0; u < L - (L < 500 ? 70 : 140) /* a short field has something up to nearer its end */; u += 85, i++) lumps.push([u, i % 3, DIRT ? 16.5 + (i * 5.3) % (out(u) - 22) : edge + 10 + (i * 5.3) % (out(u) - edge - 15)]); /* how far along, what, and how far out */ // something every second or two: hay, crows, money
     // here and there something to fly off, each one different and made of what is round it (never a row of look-alike heaps): [kind, where along the road]
@@ -164,10 +443,22 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
     const rise = (u, d) => { if (!jump) return 0; const [h, len, drop, w, out] = JUMP; return h * kicker(u, jump[0], len, drop) * smooth(out, w, Math.abs(d - jump[2])); };
     const at = (u, d) => side * d - W.get(W.D, u); // d metres out from the middle of the road, as a place across the field
     W.bump = (u, x) => { const d = side * (W.get(W.D, u) + x); let y = DIRT ? -.62 * smooth(9, 12.5, d) : -.6 * clamp((d - edge - .2) / 3.8, 0, 1) /* down the bank of the road */; return y + rise(u, d); };
+    const town = id === 'farm0' && townYards(W, side, at);
+    if (town) { const ground = W.bump; W.bump = (u, x) => ground(u, x) + town.rise(u, side * (W.get(W.D, u) + x)); for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i][0] < town.END + 15) lumps.splice(i, 1); W.step = (c, dt, G, w) => { easeRound(W, c, dt, G, w); town.dust(c, G, w); }; }
     for (const r of DIRT ? RAMPS.filter(r => !r.trail && r.s > s0 && r.s < s1 && r.d * side + r.w / 2 > 8) : []) { let a = 0; while (W.S[a] < r.s) a++; let b = a; while (W.S[b] < r.s + r.len) b++; // a jump on the road that reaches a little way into the field: a car eases past its side
       (W.posts = W.posts || []).push({ u: (a + b) / 2, d: r.d, r: r.w / 2, l: (b - a) / 2 + 3, h: r.hgt, firm: 1 }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     // other things that stand on a field: the big barn under the jump, the piers and the crane of the unfinished bridge, the post of the speed camera (each at s, d metres from the middle of the road)
     for (const [at_, s, d, r, l, h] of [['stubble', 1944, 34, 12.5, 23, 14], ['farm3', 3340, 22, 1, 3.8, 8], ['farm3', 3364, 34, .9, .9, 36], ['farm4', 5700, edge + 2.2, .15, .15, 5]]) if (at_ === id) { let u = 0; while (u < L && W.S[u] < s) u++; (W.posts = W.posts || []).push({ u, d: side * d, r, l, h }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
+    // what the ground is like (dirt road only). Left alone: the jumps with what lies behind them, and what stands on the field
+    // dirt road: the meadow before the creek lies under water (the creek has come over its banks), long enough for a floating car to run down it and carve about
+    const flood = id === 'paddock' && [48, 436];
+    if (flood) for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i][1] && lumps[i][0] > flood[0] - 12 && lumps[i][0] < flood[1] + 8) lumps.splice(i, 1); // no bales or birds in the water
+    const yard = id === 'stubble' ? [W.S.findIndex(s => s >= 1455), W.S.findIndex(s => s >= 1610)] : null;
+    if (yard) for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i][0] > yard[0] - 30 && lumps[i][0] < yard[1]) lumps.splice(i, 1);
+    const farm = yard && farmyard(W, side, yard[0], at);
+    const ground = DIRT && roughGround(W, side, 1000 + Math.round(s0) * 7, u => Math.min(out(u), side * W.get(W.D, u) + W.wide(u)), [...(jump ? [[jump[0] - 6, jump[0] + 40]] : []), ...(yard ? [yard] : []), ...(flood ? [[flood[0] - 6, flood[1] + 6]] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 4, p.u + p.l + 4])], id === 'stubble' ? (() => { let u = 0; while (u < L && W.S[u] < 2288) u++; return u; })() : null, yard);
+    const swell = fieldSwell(W, side, 400 + Math.round(s0), DIRT ? 12.5 : edge + 6, out, [...(jump ? [[jump[0] - 8, jump[0] + 45]] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 6, p.u + p.l + 6]), ...(yard ? [yard] : []), ...(town ? town.gone : []), ...(flood ? [flood] : []), ...(id === 'stubble' ? [[W.S.findIndex(s => s >= 2278), W.S.findIndex(s => s >= 2300)]] : [])]);
+    const pond = flood && floodField(W, side, flood, u => side * W.get(W.D, u) + W.wide(u) + .8 /* the water stands round the feet of the fence */);
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
       for (const [u, kind, c] of lumps) {
@@ -179,9 +470,58 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
       }
       if (jump) farmJump(W, g, J[0], jump[0], jump[2], JUMP, at, earth, q);
       const e = u => side * (W.wide(u) + .5), wood = [0x8a6a44, 0x7a5c3a, 0x6a4e30]; // the fence at the far side, and at both ends in to the road
-      for (let u = 1; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
-      for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (out(u) - 13); if (d < (DIRT ? 11.5 : edge + 4.5)) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
+      const first = town ? town.END - 1 : 1; // the first city has its own boundary
+      for (let u = first; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
+      for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (out(u) - 13); if (d < (DIRT ? 11.5 : edge + 4.5) || town && u < town.END) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
+      if (ground) ground(g, q);
+      if (farm) farm(W, g, q);
+      if (town) town.draw(W, g, q);
+      if (pond) pond(g, q);
+      swell();
       Build.show(g);
+    });
+  }
+  // the desert after the dry river: the freight train's line, and dunes beyond it, out to a broken ledge of red rock. Their crests lie slantwise and wander, long on the side you climb and short on the side you drop off
+  if (!DIRT) {
+    // how far out it goes: where the red hills come in close, to their foot (measured on the land: [s, metres from the middle of the road])
+    const HILL = [[11825, 35], [12000, 36], [12120, 50], [12360, 50], [12480, 39], [12600, 34], [12960, 34], [13080, 38], [13260, 50], [14040, 50], [14160, 39], [14340, 40], [14460, 44], [14645, 52]];
+    const hill = s => { let i = 1; while (i < HILL.length - 1 && HILL[i][0] < s) i++; const [a, x] = HILL[i - 1], [b, y] = HILL[i]; return lerp(x, y, clamp((s - a) / (b - a), 0, 1)); };
+    const W = openGround('dunes', 1, 11825, 14645, s => Math.min(hill(s), 45 + 3 * Math.sin(s / 61) + 2 * Math.sin(s / 23 + 1))); W.carve = 0;
+    const crest = v => { const p = v - Math.floor(v); return p < .7 ? smooth(0, .7, p) : smooth(1, .7, p); }, far = u => W.get(W.D, u) + W.wide(u) /* metres out to the rock */;
+    const line = d => smooth(17.2, 18.7, d) * smooth(25, 23.3, d) /* on the bed of the railway */;
+    const dune = (u, d) => { const k = smooth(24.5, 29, d) * smooth(60, 100, u) * smooth(W.n - 110, W.n - 160, u); return k && k * ((1.25 + .75 * Math.sin(u / 97 + d / 17)) * crest((u + d * 1.6 + 9 * Math.sin(d / 9 + u / 47)) / 41) + (.3 + .15 * Math.sin(u / 31)) * crest((u - d * 2.1 + 5 * Math.sin(u / 19)) / 17)); };
+    const height = (u, d) => dune(u, d) + 1.1 * smooth(far(u) - 6, far(u), d) * smooth(26, 31, far(u)); /* sand has drifted up against the rock */
+    W.bump = (u, x) => { const d = W.get(W.D, u) + x; return lerp(-.6 * clamp((d - edge - .2) / 3.8, 0, 1), .18, line(d)) + height(u, d); };
+    const swell = fieldSwell(W, 1, 0, edge, u => far(u) + 1.5, [], height);
+    { let u = 0; while (u < W.n && W.S[u] < 11902) u++; W.posts = [{ u, d: 30, r: .35, l: .35, h: 11 }]; } // the near leg of the billboard that stands out here
+    place(W, (W, g, q) => {
+      const make = f => { const k = new Geo(); f(k); return k.build(); }, at = (u, d) => d - W.get(W.D, u), dry = { color: 0x8a6a40, rough: 1 }, green = { color: 0x4a6a32, rough: .95 }, bone = { color: 0xe4dcc4, rough: .8 };
+      const weed = make(k => { for (let i = 0; i < 16; i++) k.add(new THREE.TorusGeometry(.34 + q() * .16, .014, 4, 11, 3.5 + q() * 2.6), { rot: [q() * 3.1, q() * 3.1, q() * 3.1], ...dry }); });
+      const trunk = make(k => k.cyl(.26, .3, 1.1, 9, green)), top = make(k => { k.cyl(.23, .26, .9, 9, green); k.add(new THREE.SphereGeometry(.23, 9, 6), { at: [0, .45, 0], ...green }); }), arm = make(k => { k.cyl(.15, .15, .55, 8, { rot: [0, 0, Math.PI / 2], ...green }); k.cyl(.13, .15, .75, 8, { at: [.27, .36, 0], ...green }); k.add(new THREE.SphereGeometry(.13, 8, 5), { at: [.27, .74, 0], ...green }); });
+      const skull = make(k => { k.add(new THREE.SphereGeometry(.26, 10, 8), { scale: [1, .8, .9], ...bone }); k.cyl(.09, .16, .4, 8, { at: [0, -.06, .3], rot: [1.5, 0, 0], ...bone }); for (const s of [-1, 1]) { k.cyl(.035, .07, .45, 6, { at: [s * .36, .1, -.02], rot: [0, 0, -s * 1.25], ...bone }); k.add(new THREE.SphereGeometry(.07, 6, 5), { at: [s * .11, .03, .2], color: 0x2a2018, rough: 1 }); } }), rib = make(k => k.add(new THREE.TorusGeometry(.55, .045, 5, 12, Math.PI), bone));
+      for (let u = 130, i = 0; u < W.n - 150; u += 70 + q() * 50, i++) { // something every second or two, each time something else
+        const d = lerp(27, far(u) - 4, q()), x = at(u, d), kind = i % 5;
+        if (kind === 0) for (let j = 0; j < 3; j++) Build.smash(W, { u: u + j * 5, x: at(u + j * 5, d + (q() - .5) * 7), l: .6, w: 1, h: 1, name: 'Tumbleweed', pay: 50, dust: [.6, .45, .25] }, [[weed, 0, 0, .45, null, .35]]);
+        else if (kind === 1) { Build.crows(W, [0, 1, 2, 3, 4].map(j => [u + j * 1.4 + q(), at(u, d + (q() - .5) * 6)])); Build.coins(W, [0, 1, 2].map(j => [u + 22 + j * 12, at(u + 22 + j * 12, far(u) - 5)])); }
+        else if (kind === 2) Build.smash(W, { u, x, l: .6, w: 1.4, h: 2.2, name: 'Prickly', pay: 50, dust: [.4, .55, .25] }, [[trunk, 0, 0, .55, null, .28], [top, 0, 0, 1.55, null, .24], [arm, 0, .42, 1.05, [0, -Math.PI / 2, 0], .16], [arm, 0, -.42, 1.35, [0, Math.PI / 2, 0], .16]]);
+        else if (kind === 3) Build.smash(W, { u, x, l: 1.4, w: 1.4, h: .9, name: 'Old bones', pay: 50, dust: [.85, .8, .68] }, [[skull, -1.2, 0, .25, [0, q() * 3, 0], .2], [rib, 0, 0, .05, null, .06], [rib, .45, .03, .05, null, .06], [rib, .9, -.02, .02, null, .06]]);
+        else Build.coins(W, [0, 1, 2].map(j => [u + j * 12, at(u + j * 12, d)]));
+      }
+      // the ledge: broken red rock, higher in some places than others. It runs down to nothing where it comes in to the road
+      const rock = [0xa65434, 0x9a4a2c, 0x8a3e26, 0xb0603a], h = u => (1.7 + .6 * Math.sin(u / 29) + .35 * Math.sin(u / 7.3 + 2)) * smooth(edge + 2, edge + 4, far(u)) * (1 - smooth(13, 14.5, far(u)) * smooth(25, 23.5, far(u))) /* it breaks off where the railway goes through */;
+      let u0 = 0, u1 = W.n; while (u0 < W.n && far(u0) < edge + 2.5) u0++; while (u1 > u0 && far(u1) < edge + 2.5) u1--;
+      for (let a = u0; a < u1; a += 140) Build.cliff(W, a, Math.min(u1, a + 140), u => { const w = W.wide(u) + .5, k = h(u), z = 4 * Math.max(0, .45 - k) /* where it breaks off it goes under the ground, so nothing lies across the sleepers */; return [[w, -.8 - z], [w + .35, .65 * k - z], [w + 1.3, k - z], [w + 2.8, .8 * k - z], [w + 3.8, -1.6 - z]]; }, rock, { rough: .9 });
+      for (let i = 0; i < W.n * .16; i++) { const u = u0 + q() * (u1 - u0), d = far(u) - .2 - q() * q() * 9, r = .14 + q() * q() * .36; if (d > edge + 4 && Math.abs(d - 21) > 3) Build.rock(g, W.pos(u, at(u, d), .02), r, rock[q() * 4 | 0], q, .7); } // stones that have come off it
+      for (let i = 0; i < W.n * .3; i++) { const u = 20 + q() * (W.n - 40), d = edge + 3 + q() * (far(u) - edge - 4); if (d > edge + 2.5 && Math.abs(d - 21) > 3.2) Build.grass(g, W.pos(u, at(u, d), -.05), [0x9a8448, 0x8a7a40, 0xb09a5c][i % 3], .25 + q() * .35, q); }
+      swell();
+      Build.show(g);
+      W.step = (c, dt, G, w) => {
+        easeRound(W, c, dt, G, w);
+        // the freight train is solid: drive into its side and you are shouldered off it, unhurt. It is as long as its roof (see trainStep in roofs.js)
+        const T = trainPad; if (T.v && (w.up || 0) < 3.3) { const on = lapGap(c.s, T.s), lat = W.get(W.D, w.u) + w.x - TRAIN.d, need = 1.65 + c.wid / 2 + .1 - Math.abs(lat); if (need > 0 && on > -c.len / 2 - Math.max(0, c.v - T.v) * .4 && on < T.flat + c.len / 2 + Math.max(0, T.v - c.v) * .4) { w.x += (Math.sign(lat) || -1) * Math.min(need, 16 * dt); G.follow(c); } }
+        // on the line you feel the sleepers go by under you, and hear them
+        if (!w.up && c.me && c.v > 3 && Math.abs(W.get(W.D, w.u) + w.x - TRAIN.d) < 1.9) { const k = Math.min(1, c.v / 30); w.pitch += (Math.random() - .5) * .022 * k; w.roll += (Math.random() - .5) * .03 * k; G.jolt(c, .1 + .1 * k); if (!(c.clack > G.time)) { c.clack = G.time + clamp(6 / c.v, .11, .5); Snd.noise(700, 160, .06, .22 * k + .05); } return; }
+        if (w.up || c.v < 8 || W.get(W.D, w.u) + w.x < edge + 1.5) return; for (let i = 0; i < 2; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (i - .5) * 1.4, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 6, y: 1 + Math.random() * 4 * Math.min(1, c.v / 50), z: c.vel.z * .3 + (Math.random() - .5) * 6 }, .9, .5, 2.4, [.66, .48, .3], .45, 5); };
     });
   }
   if (DIRT) {
@@ -190,14 +530,15 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
   const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, jump = U(768) - 24, tab = U(858);
   W.bump = (u, x) => { let y = 0; for (let i = 0; i < 3; i++) y += (.42 + i * .13) * hump(u, U1 + i * 15, U1 + 15 + i * 15) * lerp(.35, 1, smooth(-5, 1, x)); y += 1.5 * kicker(u, jump, 13) * smooth(5.2, 3.4, x) - .95 * hump(u, jump + 16, jump + 27); y += 1.25 * smooth(tab, tab + 11, u) * smooth(tab + 27, tab + 19, u) * smooth(-1.2, .6, x) - .3 * hump(u, tab - 2, tab + 30) * smooth(.5, -1.5, x); return y; };
   const U1 = U(622);
+  untame(W, 61, [[jump - 2, jump + 28], [tab - 2, tab + 30]]); // farm ground that nobody levelled: dips, humps and a lean that keeps changing. The jump and the mud hole stay as they are
   place(W, (W, g, q) => {
-    Build.land(W, { R: 30, nx: 32, step: 1.5, rough: 1.2, bank: (u, x, e) => x > 0 ? 1.3 * smooth(0, 2.6, e) * smooth(9, 4.5, e) : 0 }); Build.track(W, 4, W.n - 4, 0x7a5836, { rut: 0x4a321e, N: 12, faint: 1 });
+    Build.land(W, { R: 30, nx: 32, step: 1.5, rough: 1.2, bank: (u, x, e) => x > 0 ? 1.3 * smooth(0, 2.6, e) * smooth(9, 4.5, e) : 0 }); scree(W, g, 55, FARM_EARTH); // no track painted on it: on open ground the ground itself is the way
     Build.water(W, jump + 17.5, jump + 25.5, 9, W.pos(jump + 21.5, 0).y + .4); Build.water(Build.shift(W, -4), tab, tab + 28, 2.8, W.pos(tab + 14, -4).y + .12, 0x2c1d10);
     for (const [y, r, u] of [[1.32, .19, .1], [.95, .2, .35], [.55, .21, .55]]) { const a = W.pos(jump + 13 + u, -W.wide(jump) - .2), b = W.pos(jump + 13 + u, 3.9), h = W.pos(jump + 13, -2).y - W.bump(jump + 13, -2); a.y = h + y; b.y = h + y; Build.rod(g, a, b, r, { color: [0x8a6a44, 0x7a5c3a, 0x6a4e30][r * 100 - 19 | 0], rough: .95 }); } // logs hold up the end of the jump
     const e = u => W.wide(u); for (let u = 24; u < W.n - 26; u += 4.2) { const p = W.pos(u, e(u) + 2.9, 1.1); if (W.E[Math.round(u)] < 0) continue; Build.box(g, W, u, e(u) + 2.9, 1.45, .14, 1.1, .14, { color: 0x6a5236, rough: .95, roll: (q() - .5) * .16 }); if (q() < .86) Build.box(g, W, u + 2.1, e(u) + 2.9, 1.75, 4.25, .1, .05, { color: 0x8a7a5c, rough: .95, pitch: Math.atan(W.get(W.G, u)) }); } // an old fence on top of the bank
     for (let i = 0; i < 420; i++) { const u = 14 + q() * (W.n - 28), s = q() < .62 ? 1 : -1, x = s * (e(u) + .3 + q() * (s > 0 ? 3.4 : 2.4)), p = W.pos(u, x, s > 0 ? 1.2 * smooth(0, 2.6, Math.abs(x) - e(u) - .4) - .05 : -.05); if (Math.abs(nearRoad(p, W.get(W.S, u), 4).d) < TRK.W / 2 + 2.2) { q(); continue; } Build.grass(g, p, [0x5c7030, 0x7a8238, 0x8a7a3c][i % 3], .5 + q() * .7, q); }
     Build.fieldGate(W, g, U(842)); Build.bales(W, U(898), -3.2); Build.bales(W, U(906), 3); Build.crows(W, [[886, -1.5], [888, 1.8], [889.5, -3.4], [891, .4], [893, 3.1], [894.5, -1], [898, -3.9, 1.6], [898.1, -2.6, 1.6]].map(([s, x, y]) => [U(s), x, y])); Build.coins(W, [[130, 5], [144, 5.3], [158, 5]]); Build.nose(W, g, q, 'hay'); Build.show(g);
-    W.step = (c, dt, G, w) => { const wet = !w.up && w.u > jump + 17 && w.u < jump + 26, mud = !w.up && w.u > tab && w.u < tab + 28 && w.x < -1; if (mud) { c.v -= c.v * .12 * dt; c.mud = Math.min(1, (c.mud || 0) + dt * .5); } if ((wet || mud) && c.v > 8) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .2, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, mud ? [.2, .13, .07] : [.72, .8, .82], .6, 14); };
+    W.step = (c, dt, G, w) => { const wet = !w.up && w.u > jump + 17 && w.u < jump + 26, mud = !w.up && w.u > tab && w.u < tab + 28 && w.x < -1; if (wet || mud) c.wadeAt = G.time; if (mud) { if (c.id !== 'tide') c.v -= c.v * .12 * dt; c.mud = Math.min(1, (c.mud || 0) + dt * .5); } if ((wet || mud) && c.v > 8) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .2, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, mud ? [.2, .13, .07] : [.72, .8, .82], .6, 14); };
   });
   }
 }
@@ -208,9 +549,10 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { const up = smooth(1.6, -1.6, x); let y = 0; for (let i = 0; i < 3; i++) y += (.45 + i * .15) * hump(u + x * .6, r0 + i * 17, r0 + 16 + i * 17); /* ribs of rock, slanting across the way up */
     y += 1.5 * kicker(u, slab, 19, 2.4) * lerp(.3, 1, up); /* a slab that ends in a step: high beside the mountain, low on the side of the drop */ y += .8 * hump(u, U1, U1 + 26) * lerp(1, .4, up); y += 1.7 * kicker(u, shelf, 20, 2.4) * lerp(.35, 1, smooth(-1.6, 1.6, x)); /* the second step is the other way round */ for (let i = 0; i < 2; i++) y += .6 * hump(u - x * .6, rocks + i * 18, rocks + 17 + i * 18); return x < 0 ? y * smooth(1.5, .5, -x - W.wide(u)) /* not into the rock wall behind it */ : y; };
   const U1 = U(812);
+  untame(W, 5);
   place(W, (W, g, q) => {
     const tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], snow = [0xe6edf4, 0xdde6ef, 0xeef3f8], n = W.n, e = u => W.wide(u), D = u => W.get(W.D, clamp(u, 0, n)), hi = u => smooth(-13, -20, D(u)), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m;
-    Build.land(W, { R: 32, nx: 40, step: 1.6, rough: 1.3, dry: 1, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); Build.track(W, 4, n - 4, 0x6d665d, { rut: 0x4a443d, N: 14, faint: 1 });
+    Build.land(W, { R: 32, nx: 40, step: 1.6, rough: 1.3, dry: 1, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); scree(W, g, 51);
     // the mountain stands up beside it: broken rock with snow on top, like the face along the road
     const face = (a, b) => { const k = u => smooth(a, a + 38, u) * smooth(b, b - 38, u), low = u => 2.5 * (1 - smooth(0, .35, k(u))); /* its ends run down into the ground */ Build.cliff(W, a, b, u => { const w = e(u), h = k(u), z = low(u); return [[-w - .45, -.6, .1], [-w - .7, 1.3 * h - .3 - z, .35], [-w - 1.1, 3.2 * h - .3 - z, .5], [-w - 1.9, 5 * h - .4 - z, .7], [-w - 3.4, 6.6 * h - .5 - z, 1]]; }, tones, { step: .8 }); Build.cliff(W, a, b, u => { const w = e(u), h = k(u), z = low(u); return [[-w - 1.7, 4.7 * h - .6 - z, .6], [-w - 2.6, 6.5 * h - .5 - z, 1], [-w - 5, 8.1 * h - .5 - z, 1], [-w - 9, 8.6 * h - 1 - z, 1], [-w - 13, 8.4 * h - 3 - z, .6]]; }, snow, { rough: 1.3 }); };
     face(18, n - 18);
@@ -222,7 +564,7 @@ if (TRACK === 'pass') {
     { const u = U(790), a = W.pos(u - 9, -e(u) - 1.6, 7.6), b = W.pos(u + 9, e(u) + 1.3, 5.4); Build.rod(g, b.clone().setY(b.y - 6), b.clone().setY(b.y + .2), .1, { color: 0x6a4e34, rough: 1 }); Build.rod(g, a.clone().setY(a.y - 5), a.clone().setY(a.y + .2), .1, { color: 0x6a4e34, rough: 1 }); let old = a; const N = 26, yaw = Math.atan2(-(b.z - a.z), b.x - a.x); for (let i = 1; i <= N; i++) { const t = i / N, p = a.clone().lerp(b, t); p.y -= 4 * t * (1 - t); Build.rod(g, old, p, .02, { color: 0xb09a6c, rough: 1, seg: 4 }); g.box(.5, .48, .02, { m: new THREE.Matrix4().makeRotationY(yaw).setPosition((old.x + p.x) / 2, (old.y + p.y) / 2 - .27, (old.z + p.z) / 2).multiply(new THREE.Matrix4().makeRotationX((q() - .5) * .7)), color: cols[i % 5], rough: .9 }); old = p; } }
     // drifts of snow that have slid down on to it
     const lump = (r => { const b = new Geo(); Build.rock(b, new THREE.Vector3(), r, 0xeaf0f6, q, .7); return b.build(); }), L = [lump(.75), lump(.6), lump(.5)]; for (const [u, x] of [[U(836), -2.6], [U(1024), 2.4], [U(1050), -2.8]]) Build.smash(W, { u, x, l: 1, w: 2.4, h: 1.3, name: 'Snow drift', pay: 100, dust: [.92, .95, 1] }, [[0, -1.6, 0], [1, -.5, .1], [0, .5, 0], [1, 1.6, 0], [2, -1, .55], [2, .1, .7], [2, 1.1, .5]].map(([k, d, y], i) => [L[k], (i % 2) * .5, d, y + .25, [0, i * 1.1, 0], .2]));
-    Build.crows(W, [[1016, 1], [1017.5, 3.2], [1019, -.6], [1020, 2.2], [1021.5, -2.4]].map(([s, x]) => [U(s), x])); Build.coins(W, [[slab + 27, -3.4], [slab + 38, -3.4], [shelf + 28, 3], [shelf + 40, 3]]); Build.nose(W, g, q, 'rock'); Build.show(g);
+    Build.crows(W, [[1016, 1], [1017.5, 3.2], [1019, -.6], [1020, 2.2], [1021.5, -2.4]].map(([s, x]) => [U(s), x])); Build.coins(W, [[slab + 27, -3.4], [slab + 38, -3.4], [shelf + 28, 3], [shelf + 40, 3]]); Build.fallenRock(W, g, W.n); Build.nose(W, g, q, 'rock'); Build.show(g);
   });
 }
 if (TRACK === 'pass') {
@@ -233,9 +575,10 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { let y = 0; for (let i = 0; i < 2; i++) y += (.5 + i * .1) * hump(u - x * .5, U0 + i * 18, U0 + 17 + i * 18); /* the way up goes over two ribs of rock */ y -= 1.2 * hump(u, C0, C1) * (1 - bridge(x)); y += 1.35 * kicker(u, C0 - 16, 16, 2.4) * (1 - bridge(x)); /* over the cleft from a slab, or across the snow */
     y += 1.05 * smooth(K0, K0 + 20, u) * smooth(K1 + 2.4, K1, u) * smooth(4.4, .3, Math.abs(x)); /* a back of rock along the middle, that breaks off at its end */ for (let i = 0; i < 2; i++) y += .5 * hump(u + x * .5, K1 + 22 + i * 18, K1 + 39 + i * 18); return x < 0 ? y * smooth(1.5, .5, -x - W.wide(u)) : y; };
   const U0 = U(3006);
+  untame(W, 23, [[C0 - 18, C1 + 6]]);
   place(W, (W, g, q) => {
     const tones = [0x7a6d61, 0x695e54, 0x897c6f, 0x5c534b], snow = [0xe6edf4, 0xdde6ef, 0xeef3f8], ice = [0xbcd9e6, 0xa9cbdc, 0xd3e7ef], n = W.n, e = u => W.wide(u), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m;
-    Build.land(W, { R: 32, nx: 40, step: 1.2, rough: 1.3, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); { const L = [4, C0 - .1, C0 + 2.4, K1, K1 + 2.4, n - 4]; for (const i of [0, 1, 2, 3, 4]) Build.track(W, L[i], L[i + 1], 0x72675c, { rut: 0x4a4139, N: 14, faint: 1 }); }
+    Build.land(W, { R: 32, nx: 40, step: 1.2, rough: 1.3, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); scree(W, g, 52);
     // the mountain beside it, and in one place it hangs out over the track
     const k = u => smooth(18, 56, u) * smooth(n - 18, n - 56, u), low = u => 2.5 * (1 - smooth(0, .35, k(u))), roof = u => smooth(R0, R0 + 9, u) * smooth(R1, R1 - 9, u), wall = u => { const w = e(u), h = k(u), z = low(u), t = roof(u), N = [[-w - .45, -.6], [-w - .7, 1.4 * h - .3 - z], [-w - 1.1, 3 * h - .3 - z], [-w - 1.6, 4.4 * h - .4 - z], [-w - 2.3, 5.6 * h - .4 - z], [-w - 3.2, 6.6 * h - .5 - z], [-w - 4.6, 7.6 * h - .6 - z], [-w - 7.5, 8.3 * h - .9 - z], [-w - 12, 8.2 * h - 3 - z]], O = [[-w - .6, -.6], [-w - 1.9, 1.3], [-w - 2, 3.6], [-w - .6, 6.3], [-w + 3, 7.9], [.6, 8.4], [1.7, 9.6], [-w + 2.5, 11.4], [-w - 10, 11.8]], K = [.1, .35, .5, .6, .6, .6, .8, 1, .8]; return N.map((a, j) => [lerp(a[0], O[j][0], t), lerp(a[1], O[j][1], t), K[j]]); };
     Build.cliff(W, 18, n - 18, wall, tones, { step: .9 }); Build.cliff(W, 18, n - 18, u => { const p = wall(u), t = roof(u), up = lerp(.45 * smooth(.5, 1, k(u)), .55, t); return [[p[6][0] - .5, p[6][1] - .5, .5], [lerp(p[6][0], p[7][0], .3), lerp(p[6][1], p[7][1], .3) + up, .7], [p[7][0], p[7][1] + up, .9], [p[8][0], p[8][1] + up, .8]]; }, snow, { rough: 1.2 });
@@ -255,7 +598,7 @@ if (TRACK === 'pass') {
     for (let i = 0; i < 90; i++) { const u = 20 + q() * (n - 40), d = e(u) + 2 + q() * 5, p = W.pos(u, d, 0); if (onRoadside(p, u, 2.5)) continue; p.y = TRK.ground(p.x, p.z); Build.rock(g, p, .2 + q() * q() * .8, tones[q() * 4 | 0], q, .8); }
     // ice that has come down, and drifts of snow
     const lump = (r, c, tall) => { const b = new Geo(); Build.rock(b, new THREE.Vector3(r, 0, r), r, c, q, tall); return b.build(); }, I = [lump(.62, ice[0], .9), lump(.5, ice[1], 1.1), lump(.42, ice[2], .9)], S = [lump(.75, snow[0], .7), lump(.6, snow[2], .7), lump(.5, snow[0], .7)], heap = (s, x, L, name, dust) => Build.smash(W, { u: U(s), x, l: 1, w: 2.4, h: 1.3, name, pay: 100, dust }, [[0, -1.6, 0], [1, -.5, .1], [0, .5, 0], [1, 1.6, 0], [2, -1, .55], [2, .1, .7], [2, 1.1, .5]].map(([k, d, y], i) => [L[k], (i % 2) * .5, d, y + .25, [0, i * 1.1, 0], .2])); heap(3146, -2.4, I, 'Ice', [.78, .89, .95]); heap(3252, 2.4, S, 'Snow drift', [.92, .95, 1]); heap(3376, -2.6, S, 'Snow drift', [.92, .95, 1]);
-    Build.crows(W, [[3292, 4.6], [3293.5, 2.9], [3295, 5.2], [3297, 3.6], [3298, -3.4]].map(([s, x]) => [U(s), x])); Build.coins(W, [[C0 + 14, 3], [C0 + 25, 3], [K1 + 10, 0], [K1 + 20, 0]]); Build.nose(W, g, q, 'rock'); Build.show(g);
+    Build.crows(W, [[3292, 4.6], [3293.5, 2.9], [3295, 5.2], [3297, 3.6], [3298, -3.4]].map(([s, x]) => [U(s), x])); Build.coins(W, [[C0 + 14, 3], [C0 + 25, 3], [K1 + 10, 0], [K1 + 20, 0]]); Build.fallenRock(W, g, W.n); Build.nose(W, g, q, 'rock'); Build.show(g);
   });
 }
 if (TRACK === 'pass') {
@@ -264,9 +607,10 @@ if (TRACK === 'pass') {
   const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, r0 = U(3612), P0 = U(3674), P1 = P0 + 34, F0 = U(3886), F1 = F0 + 17, B0 = U(3936), H0 = U(3990); Object.assign(W, { t0: U(3604), t1: U(3668), t2: U(3916), t3: U(3984) });
   W.bump = (u, x) => { let y = 0; for (let i = 0; i < 3; i++) y += (.4 + i * .14) * hump(u + x * .6, r0 + i * 17, r0 + 16 + i * 17); /* stones that have slid down lie across it in ridges */ y += 1.6 * kicker(u, P1 - 18, 18, 2.4) * clamp(.65 + x * .055, .2, 1.1); /* the gallery ends in the air, higher on the side of the drop */
     y -= .85 * hump(u, F0, F1); y += 1.15 * kicker(u, F0 - 14, 14, 2.4) * smooth(3.6, 2, Math.abs(x)); /* through the stream, or in the middle over a slab across it */ for (let i = 0; i < 2; i++) y += (.95 - i * .2) * hump(u - x * .4, H0 + i * 24, H0 + 23 + i * 24); return y; };
+  untame(W, 31, [[P0 - 4, P1 + 6], [F0 - 16, F1 + 6]]);
   place(W, (W, g, q) => {
     const n = W.n, e = u => W.wide(u), D = u => W.get(W.D, clamp(u, 0, n)), low = u => smooth(16.5, 21, D(u)), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], wood = [0x6a5038, 0x5c4632, 0x755a40, 0x503c2c], blades = new Geo(), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m, hung = u => smooth(P0 - 2, P0 + 7, u) * smooth(P1 + 5, P1 - 3, u);
-    Build.land(W, { R: 30, nx: 38, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : -4.5 * hung(u) * smooth(0, 2.2, d) }); { const L = [4, P0 - .5, P1 + 2.6, F0 - .1, F0 + 2.4, n - 4]; for (const i of [0, 2, 3, 4]) Build.track(W, L[i], L[i + 1], 0x74695e, { rut: 0x4a4139, N: 14, faint: 1 }); }
+    Build.land(W, { R: 30, nx: 38, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : -4.5 * hung(u) * smooth(0, 2.2, d) }); scree(W, g, 53);
     // the wall that holds up the mountain below the road
     const wallAt = (a, b) => Build.cliff(W, a, b, u => { const w = e(u), h = low(u) * smooth(a, a + 12, u) * smooth(b, b - 12, u), z = 1.2 * (1 - h); return [[-w - .4, -.6 - z, .1], [-w - .8, .9 * h - z, .5], [-w - 1, 1.9 * h - z, .7], [-w - 1.7, 2.9 * h - .1 - z, .9], [-w - 3.6, 3.2 * h - .7 - z, .8]]; }, tones, { step: 1.5, rough: 1.5 }), M = U(3812); wallAt(U(3600), M - 14); wallAt(M + 14, n - 34);
     // the gallery: planks on beams, held up from the rock below, with a rope along the open side
@@ -288,7 +632,7 @@ if (TRACK === 'pass') {
     for (const [s, x, yaw, k, gr] of [[3722, 3, 2.2, 1.1, 0], [3727, 4.6, .5, .95, 1], [3734, 3.2, -1.9, .75, 0], [3950, 3.4, 1.7, 1.15, 0], [3956, 4.4, 2.9, .95, 1], [3959, 3, -.6, 1, 0]]) { const u = U(s); sheep(u, e(u) + x, yaw, k, gr); }
     // baskets a caravan has left standing
     const basket = c => { const b = new Geo(); b.cyl(.47, .27, .74, 14, { at: [0, .37, 0], color: c, rough: 1 }); for (let i = 0; i < 6; i++) { const y = .07 + i * .12, R = .285 + y * .27; b.cyl(R + .015, R, .045, 14, { at: [0, y, 0], color: i % 2 ? 0xb0925a : 0x8c7040, rough: 1 }); } b.cyl(.49, .49, .06, 14, { at: [0, .74, 0], color: 0x8c7040, rough: 1 }); b.add(new THREE.SphereGeometry(.42, 12, 6, 0, TAU, 0, Math.PI / 2), { m: new THREE.Matrix4().makeTranslation(0, .72, 0).multiply(new THREE.Matrix4().makeScale(1, .45, 1)), color: 0xd8cbb0, rough: 1 }); /* woven, and full of wool */ return b.build(); }, BK = [basket(0xb89a62), basket(0xa88850), basket(0xc4a870)]; for (const [s, x] of [[3762, 2.6], [3868, -2.4], [4040, -2.2], [4049, 2.6]]) Build.smash(W, { u: U(s), x, l: .8, w: 1.9, h: 1.7, name: 'Baskets', pay: 100, dust: [.7, .56, .32] }, [[0, -1.35, 0], [1, -.45, 0], [2, .45, 0], [0, 1.35, 0], [1, -.9, .88], [2, .05, .88], [0, .95, .88]].map(([k, d, y], i) => [BK[k], (i % 2) * .3, d, y, [0, i * 1.3, 0], .1]));
-    Build.crows(W, [[4030, .5], [4031, 2.6], [4032.5, -1.4], [4034, 1.6], [4035, -3]].map(([s, x]) => [U(s), x])); Build.coins(W, [[P1 + 9, 3.4], [P1 + 21, 3.4], [B0 + 8, 4.6], [B0 + 20, 4.8], [B0 + 32, 4.6]]); Build.nose(W, g, q, 'rock'); Build.show(g); Build.show(blades, null, { cast: false });
+    Build.crows(W, [[4030, .5], [4031, 2.6], [4032.5, -1.4], [4034, 1.6], [4035, -3]].map(([s, x]) => [U(s), x])); Build.coins(W, [[P1 + 9, 3.4], [P1 + 21, 3.4], [B0 + 8, 4.6], [B0 + 20, 4.8], [B0 + 32, 4.6]]); Build.fallenRock(W, g, W.n); Build.nose(W, g, q, 'rock'); Build.show(g); Build.show(blades, null, { cast: false });
     W.step = (c, dt, G, w) => { if (w.up > 0 || w.u < F0 + 4 || w.u > F1 - 2 || Math.abs(c.v) < 8) return; c.v -= c.v * .06 * dt; for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.74, .84, .88], .6, 14); };
   });
 }
@@ -300,12 +644,13 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { let y = 2.3 * hump(u + x * .5, L0, L1) * clamp(.75 - x * .045, .35, 1.1); /* fallen stone lies across it, higher against the mountain */
     y -= SUNK * (u < A1 ? out(x) * smooth(A0, A0 + 16, u) : lerp(out(x), smooth(-6.6, -3.8, x), smooth(A1, A1 + 2.4, u)) * smooth(A1 + 24, A1 + 5, u)); y += .5 * kicker(u, A1 - 14, 14, 2.4) * (1 - out(x)); /* the inner half breaks off at its end */
     const g = smooth(G0, G0 + 18, u) * smooth(G1, G1 - 16, u); if (g > 0) y += g * (2.3 * smooth(.8, 9, Math.abs(x - bed(u))) - .5); /* the gully */ y += 1.15 * (kicker(u, J0, 15, 2.4) * smooth(.9, -.9, x) + kicker(u, J0 + 13, 15, 2.4) * smooth(-.9, .9, x)); return y; };
+  untame(W, 47, [[A0, A1 + 8], [G0, J2 + 16]]);
   place(W, (W, g, q) => {
     const n = W.n, e = u => W.wide(u), D = u => W.get(W.D, clamp(u, 0, n)), low = u => smooth(16.5, 21, D(u)), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], tar = [0x55544f, 0x4a4945, 0x605e58], blades = new Geo(), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m, lie = p => p.setY(TRK.ground(p.x, p.z)), M = U(6666);
-    Build.land(W, { R: 30, nx: 40, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : 0 }); { const L = [4, A0 + 6, A1 - .1, A1 + 2.4, J0 - 3, J1 - .1, J1 + 2.4, J2 - .1, J2 + 2.4, n - 4], c = i => i === 1 ? [0x6b6963, 0x55534f] : i > 3 && i < 8 ? [0x6e6b64, 0x595650] : [0x74695e, 0x5a5047]; for (let i = 0; i < 9; i++) { const [a, b] = c(i); Build.track(W, L[i], L[i + 1], a, { rut: b, N: 14, fade: [4, n - 4] }); } }
+    Build.land(W, { R: 30, nx: 40, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : 0 }); scree(W, g, 54); /* only broken pieces of the old asphalt are left, further down */
     const wallAt = (a, b) => Build.cliff(W, a, b, u => { const w = e(u), h = low(u) * smooth(a, a + 12, u) * smooth(b, b - 12, u), z = 1.2 * (1 - h); return [[-w - .4, -.6 - z, .1], [-w - .8, .9 * h - z, .5], [-w - 1, 1.9 * h - z, .7], [-w - 1.7, 2.9 * h - .1 - z, .9], [-w - 3.6, 3.2 * h - .7 - z, .8]]; }, tones, { step: 1.5, rough: 1.5 }); wallAt(U(6468), M - 16); wallAt(M + 16, n - 34);
-    // what is left of the asphalt: its line, and the broken edge along the half that has sunk
-    const paint = new THREE.MeshStandardMaterial({ color: 0xd9d2bd, roughness: .95, transparent: true, opacity: .62, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }); for (let u = A0 + 9; u < A1 - 5; u += 7.5) Build.strip(W, u, u + 3 - q() * .8, .5, () => [[-1.05, .05], [-.88, .05]], paint, { cast: false }).renderOrder = 2;
+    // what is left of the asphalt: slabs that have cracked apart, each lying its own way, with earth and weeds between them. No line is left on it. Where the outer half has sunk, a broken edge
+    for (let u = A0 + 6; u < A1 + 1; u += 2.1) for (let x = -7.6; x < (u < A1 - 1 ? 7.4 : .2); x += 2.15) { if (q() < .3) continue; const a = u + (q() - .5) * .7, X = x + (q() - .5) * .6; if (Math.abs(X - .2) < 1 && u > A0 + 9) continue; Build.box(g, W, a, X, -.03 + q() * .03, .8 + q() * 1.3, .1, .8 + q() * 1.2, { color: tar[q() * 3 | 0], rough: 1, yaw: (q() - .5) * .8, roll: -Math.atan((W.pos(a, X + .5).y - W.pos(a, X - .5).y)) + (q() - .5) * .09, pitch: Math.atan((W.pos(a + .5, X).y - W.pos(a - .5, X).y)) + (q() - .5) * .09 }); if (q() < .3) Build.grass(blades, W.pos(a + 1, X + .6, -.03), 0x74783c, .25 + q() * .3, q); }
     for (let u = A0 + 12; u < A1 - .4; u += .7 + q() * .5) { const h = SUNK * smooth(A0, A0 + 16, u); if (h < .25) continue; const x = .1 + q() * .35; Build.box(g, W, u, x + .1, -.03 + q() * .02, .8 + q() * .3, .1, .75 + q() * .3, { color: tar[q() * 3 | 0], rough: 1, yaw: (q() - .5) * .3, roll: h * .5 + q() * .06 }); }
     const slabs = (at, a, b) => { for (let x = a; x < b; x += .95) { const h = W.bump(at - .1, x) - W.bump(at + 2.6, x); if (h < .3) continue; const f = W.bump(at + .5, x); Build.box(g, W, at + .18, x + .4, W.bump(at - .1, x + .4) - f - .12, .8 + q() * .4, .2, .9, { color: tar[q() * 3 | 0], rough: 1, yaw: (q() - .5) * .16 }); Build.rock(g, W.pos(at + .75, x + q() * .4, W.bump(at + 2.6, x) + h * .35 - W.bump(at + .75, x)), .36 + q() * .2, tones[q() * 4 | 0], q, .8); } }; slabs(A1, -e(A1), .4); slabs(J1, -e(J1), .3); slabs(J2, -.3, e(J2) - .4); // broken ends
     for (const [at, a, b] of [[A0 + 6, -8.4, 8.4], [J0 - 3, -8.4, 8.4], [J2 + 2.4, -8.4, .6], [A1 + 1.2, .8, 8.4]]) for (let x = a; x < b; x += .55) if (q() < .8) { const u = at + (q() - .5) * 1.8, l = .5 + q() * .8, X = x + q() * .4; Build.box(g, W, u, X, -.02, l, .1, .4 + q() * .5, { color: tar[q() * 3 | 0], rough: 1, yaw: (q() - .5) * 1.2, roll: -Math.atan((W.pos(u, X + .3).y - W.pos(u, X - .3).y) / .6), pitch: Math.atan((W.pos(u + .4, X).y - W.pos(u - .4, X).y) / .8) }); } // and where it begins and ends it has crumbled
@@ -325,7 +670,7 @@ if (TRACK === 'pass') {
     const crate = c => { const b = new Geo(); for (const z of [-.33, .33]) for (const y of [.09, .25, .41]) b.box(.86, .12, .035, { at: [0, y, z], color: y === .25 ? c : 0xa98a5c, rough: 1 }); for (const x of [-.42, .42]) for (const y of [.09, .25, .41]) b.box(.035, .12, .66, { at: [x, y, 0], color: 0xb39466, rough: 1 }); b.box(.84, .03, .64, { at: [0, .03, 0], color: 0x8a6c44, rough: 1 }); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) b.add(new THREE.SphereGeometry(.075, 9, 7), { at: [-.34 + i * .136, .42 + (i * 3 + j) % 2 * .03, -.23 + j * .152], color: [0xa8241c, 0xc03a22, 0xb8862a, 0x9c1f1c][(i + j * 2) % 4], rough: .45 }); return b.build(); }, K = [crate(0xb39466), crate(0x9c7c50)]; for (const [s, x] of [[6842, 3], [6856, -1.4]]) Build.smash(W, { u: U(s), x, l: .8, w: 1.9, h: 1.4, name: 'Apples', pay: 100, dust: [.6, .16, .1] }, [[0, -1.4, 0], [1, -.45, 0], [0, .5, 0], [1, 1.42, 0], [1, -.95, .5], [0, .05, .5], [1, 1, .5], [0, -.4, 1]].map(([k, d, y], i) => [K[k], (i % 2) * .14, d, y, [0, (i * 37 % 10 - 5) * .04, 0], .02]));
     // the road is closed, and has been for years
     { const u = A0 + 3, x = .8, drum = (() => { const b = new Geo(); for (let i = 0; i < 3; i++) b.cyl(.3, .3, .29, 16, { at: [0, .15 + i * .29, 0], color: i % 2 ? 0xd6d0c2 : 0xa03224, rough: .85 }); b.cyl(.315, .315, .03, 16, { at: [0, .88, 0], color: 0x6a3a28, rough: .9 }); return b.build(); })(), bar = (() => { const b = new Geo(); for (let i = 0; i < 6; i++) b.box(.07, .2, .62, { at: [0, 0, -1.55 + i * .62], color: i % 2 ? 0xd6d0c2 : 0xa03224, rough: .85 }); return b.build(); })(); Build.smash(W, { u, x, l: .4, w: 3.1, h: 1.2, name: 'Road block', pay: 200, dust: [.6, .5, .42] }, [[drum, 0, -2.6, 0, null, .02], [drum, .1, 0, 0, null, .02], [drum, 0, 2.6, 0, null, .02], [bar, 0, -1.35, 1.02, null, .1], [bar, .1, 1.35, 1.02, [0, .05, 0], .1]]); }
-    Build.crows(W, [[6834, -2], [6835.5, 1.2], [6837, 3.4], [6838, -.6], [6839.5, 2.2]].map(([s, x]) => [U(s), x])); Build.coins(W, [[A1 + 10, -3.6], [A1 + 20, -3.6], [G0 + 30, 6.2], [G0 + 50, -6.2], [G0 + 68, 5.6]]); Build.nose(W, g, q, 'rock'); Build.show(g); Build.show(blades, null, { cast: false });
+    Build.crows(W, [[6834, -2], [6835.5, 1.2], [6837, 3.4], [6838, -.6], [6839.5, 2.2]].map(([s, x]) => [U(s), x])); Build.coins(W, [[A1 + 10, -3.6], [A1 + 20, -3.6], [G0 + 30, 6.2], [G0 + 50, -6.2], [G0 + 68, 5.6]]); Build.fallenRock(W, g, W.n); Build.nose(W, g, q, 'rock'); Build.show(g); Build.show(blades, null, { cast: false });
   });
 }
 if (TRACK === 'pass') {
@@ -358,7 +703,7 @@ if (TRACK === 'pass') {
     Build.crows(P, [[9196, -1], [9197.5, 2.4], [9199, .4], [9200.5, -3], [9202, 3.4]].map(([s, x]) => [U(s), x])); Build.coins(P, [[H1 + 26, -3.6], [H1 + 37, -3.6], [M0 + 30, -.8], [M0 + 41, -.8]]); Build.show(g); Build.show(blades, null, { cast: false });
     // the firewood and the crows belong to the open ground itself
     W.smash = P.smash; for (const k of W.smash) { const x = c(k.u); k.x += x; k.W = W; for (const p of k.parts) { p.at[1] += x; p.x = p.at[1]; Game.drawPart(k, p); } } W.crows = P.crows; for (const b of W.crows) { b.x += c(b.u); b.W = W; Game.crowSit(b); }
-    W.step = (c_, dt, G, w) => { const x = w.x - c(w.u); if (!w.up && w.u > H0 + 5 && w.u < H1 - 5 && x < -2 && x > -E && Math.abs(c_.v) > 8) { c_.v -= c_.v * .1 * dt; for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: c_.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c_.v / 50), z: c_.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.36, .36, .28], .6, 14); }
+    W.step = (c_, dt, G, w) => { const x = w.x - c(w.u); if (!w.up && w.u > H0 + 5 && w.u < H1 - 5 && x < -2 && x > -E && Math.abs(c_.v) > 8) { c_.wadeAt = G.time; if (c_.id !== 'tide') c_.v -= c_.v * .1 * dt; for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: c_.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c_.v / 50), z: c_.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.36, .36, .28], .6, 14); }
       for (const k of W.wheels) { if (Math.abs(k.u - w.u) < 5) k.v = Math.max(k.v, Math.min(16, Math.abs(c_.v) * .3)); if (k.v < .05) continue; k.v *= Math.exp(-.5 * dt); k.m.rotation.y -= k.v * dt; k.m.updateMatrix(); } };
   });
 }
@@ -499,7 +844,7 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { const o = x - c(u), w = W.wide(u); return (own(u, o) * smooth(E + 2.4, E - .6, Math.abs(o)) - .75 * smooth(B - 13, B - 3, u) * smooth(B + 13, B + 3, u) * smooth(.6, -2.2, o) /* the ford, and the bed of the brook out to the wall */) * smooth(w - 1.5, w - 6, x); };
   place(W, (W, g, q) => {
     const blades = new Geo(), n = W.n, P = Object.assign(Object.create(W), { pos: (u, x, up, o) => W.pos(u, x + c(u), up, o), wide: () => E }), e = P.wide, out = (u, far) => -W.wide(u) - far /* out: beyond the wall, where solid things stand */, posts = [], post = (u, x, r, l, h) => posts.push({ u, x, r, l, h }), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m, lie = p => p.setY(TRK.ground(p.x, p.z)), wood = { color: 0x6a4e34, rough: 1 }, turned = (u, yaw, p) => new THREE.Matrix4().makeRotationY(W.head(u) + yaw).setPosition(p.x, p.y, p.z), hard = (p, h, w, l, top, o) => TRK.solids.push({ x: p.x, z: p.z, c: Math.cos(h), s: Math.sin(h), w, l, top, ...o });
-    const brook = (u, x, d) => smooth(B - 9, B - 3, u) * smooth(B + 9, B + 3, u) * smooth(9, 5, d) * (x < 0 ? .75 : 0); Build.land(W, { R: 30, nx: 40, step: 1, rough: 1, dry: 1, brow: 2.6, bank: (u, x, d) => -brook(u, x, d) }); fieldWall(W, g, q, 0, 0, -1); { const L = [8, R1 - .1, R1 + 1.6, T1 - .1, T1 + 2.2, E1 - .1, E1 + 2.4, n - 8]; for (let i = 1; i < L.length; i++) Build.track(P, L[i - 1], L[i], 0x7d6d55, { rut: 0x5f503c, N: 14, fade: [8, n - 8] }); }
+    const brook = (u, x, d) => smooth(B - 9, B - 3, u) * smooth(B + 9, B + 3, u) * smooth(9, 5, d) * (x < 0 ? .75 : 0); Build.land(W, { R: 30, nx: 40, step: 1, rough: 1, dry: 1, brow: 2.6, bank: (u, x, d) => -brook(u, x, d) }); fieldWall(W, g, q, 0, 0, -1); 
     // the brook: from under the mill and through the ford, to the foot of the causeway
     const wet = P.pos(B, -5).y + .3; Build.water(Build.shift(P, -8.5), B - 6, B + 9, 15, wet, 0x3a5a58);
     for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const u = B + s * (4.5 + q() * 5), r = .15 + q() * q() * .6, p = lie(W.pos(u, out(u, 1 + r + q() * 4))); if (!onRoadside(p, u, 2 + r)) Build.rock(g, p, r, tones[q() * 4 | 0], q, .7); }
@@ -535,31 +880,48 @@ if (TRACK === 'pass') {
     // what was described from the lane belongs to the open ground itself
     W.smash = P.smash; for (const k of W.smash) { const x = c(k.u); k.x += x; k.W = W; for (const p of k.parts) { p.at[1] += x; p.x = p.at[1]; Game.drawPart(k, p); } } W.crows = P.crows; for (const b of W.crows) { b.x += c(b.u); b.W = W; Game.crowSit(b); }
     { const p = TRK.pos(TRK.LEN - 376, -TRK.W / 2 - 21), f = W.find(p.x, p.z); post(f.u, f.x, 2.4, 2.4, 7); } // the white shrine of the village stands in this field (see js/roads.js)
-    W.posts = posts; W.step = (car, dt, G, w) => { easeRound(W, car, dt, G, w); if (w.up > 0 || Math.abs(w.u - B) > 6 || w.x - c(w.u) > -.8 || Math.abs(car.v) < 8) return; car.v -= car.v * .07 * dt; for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: car.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, car.v / 50), z: car.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.72, .82, .86], .6, 14); };
+    W.posts = posts; W.step = (car, dt, G, w) => { easeRound(W, car, dt, G, w); if (w.up > 0 || Math.abs(w.u - B) > 6 || w.x - c(w.u) > -.8 || Math.abs(car.v) < 8) return; car.wadeAt = G.time; if (car.id !== 'tide') car.v -= car.v * .07 * dt; for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: car.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, car.v / 50), z: car.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.72, .82, .86], .6, 14); };
   });
+}
+// the open fields in the Himalayas are not level either (see fieldSwell): banks lie slantwise across them. Here the ground is the field's own, so they are part of its shape.
+// Level near the road, at the ends, and over each stretch [from, to] (metres along the road) where something built, a jump or water is. The summit slope leans already, so less there
+if (TRACK === 'pass') for (const [id, seed, size, gone] of [
+  ['summit', 11, .55, [[182, 225], [262, 340], [390, 470], [514, 560]]],
+  ['wood', 12, 1.25, [[8912, 8988], [9160, 9215]]],
+  ['valley', 13, 1.25, [[8200, 8250], [8312, 8440], [8604, 8650], [8858, 8940], [9078, 9225], [9430, 9565], [9625, 9732]]],
+  ['lane', 14, 1.25, [[9420, 9535], [9680, 9805]]],
+]) {
+  const W = WAYS.find(W => W.id === id), q = Math.sign(W.D[W.n >> 1]), R = rng(seed), p = [R(), R(), R()].map(v => v * TAU), base = W.bump;
+  W.bump = (u, x) => {
+    const y = base(u, x), d = q * (W.get(W.D, u) + x), s = W.get(W.S, clamp(u, 0, W.n)); let k = size * smooth(12.5, 16.5, d) * smooth(W.wide(u) - .5, W.wide(u) - 4.5, q * x) * smooth(60, 90, u) * smooth(W.n - 60, W.n - 90, u);
+    for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, s) * smooth(b + 12, b, s);
+    for (const o of W.posts || []) if (k) k *= 1 - smooth(o.u - o.l - 14, o.u - o.l - 3, u) * smooth(o.u + o.l + 14, o.u + o.l + 3, u) * smooth(o.r + 7, o.r + 2, Math.abs(x - (o.d == null ? o.x : o.d - W.get(W.D, u))));
+    return k ? y + k * slantBanks(u, d, p) : y;
+  };
 }
 // the herders' tracks up out of the valley, one after each big jump: from the floor, where a car that flew far out over the drop comes down, across the slope and back to the road (change 18). You cannot turn into them from the road
 if (TRACK === 'pass') for (const o of [
-  { id: 'climb', name: 'Up from the valley', pts: path([[2846, 196, -133], [2912, 192, -133], [2990, 176, -124], [3070, 150, -107], [3150, 122, -87], [3230, 94, -66], [3300, 68, -46], [3362, 44, -26], [3414, 24, -10], [3452, 11, -2], [3486, 3.5]]), bare: [3380, 3478], ribs: [[3030, .5, .55, 15], [3180, -.5, .7, 16]], slab: 3290, crows: 3116, coins: [[2975, 0], [3000, -2], [3110, 3], [3240, -3.5], [3300, 0, 6], [3370, 2.5]] },
-  { id: 'climb2', name: 'Up from the gorge', pts: Object.assign([new THREE.Vector3(4374, 109.5, -212), new THREE.Vector3(4485, 101, -184), new THREE.Vector3(4605, 96, -166), new THREE.Vector3(4725, 87, -162), new THREE.Vector3(4840, 74, -176), new THREE.Vector3(4950, 59, -202), new THREE.Vector3(5060, 46, -235), new THREE.Vector3(5175, 51, -272), new THREE.Vector3(5245, 72, -315), new THREE.Vector3(5300, 101, -372), at(7690, 76, -40), at(7790, 54, -13), at(7880, 42, -4), at(7930, 27, -1.5), at(7965, 12, -.3), at(8000, 3.5)], { s0: 6750, s1: 8000 }), bare: [7920, 7992], ribs: [[6930, -.5, .6, 14], [7250, .45, .5, 13], [7420, -.35, .65, 15]], slab: 7620, crows: 7090, coins: [[6880, 1], [6990, -3], [7180, 2.5], [7330, 0], [7500, -2.5], [7620, 0, 6], [7735, 2]] }
+  { id: 'climb', name: 'Up from the valley', seed: 61, join: [3208, 104], pts: path([[2846, 196, -133], [2912, 192, -133], [2990, 176, -124], [3070, 150, -107], [3150, 122, -87], [3230, 94, -66], [3300, 68, -46], [3362, 44, -26], [3414, 24, -10], [3452, 11, -2], [3486, 3.5]]), bare: [3380, 3478], ribs: [[3030, .5, .55, 15], [3180, -.5, .7, 16]], slab: 3290, crows: 3116, coins: [[2975, 0], [3000, -2], [3110, 3], [3240, -3.5], [3300, 0, 6], [3370, 2.5]] },
+  { id: 'climb2', name: 'Up from the gorge', seed: 67, pts: Object.assign([new THREE.Vector3(4374, 109.5, -212), new THREE.Vector3(4485, 101, -184), new THREE.Vector3(4605, 96, -166), new THREE.Vector3(4725, 87, -162), new THREE.Vector3(4840, 74, -176), new THREE.Vector3(4950, 59, -202), new THREE.Vector3(5060, 46, -235), new THREE.Vector3(5175, 51, -272), new THREE.Vector3(5245, 72, -315), new THREE.Vector3(5300, 101, -372), at(7690, 76, -40), at(7790, 54, -13), at(7880, 42, -4), at(7930, 27, -1.5), at(7965, 12, -.3), at(8000, 3.5)], { s0: 6750, s1: 8000 }), bare: [7920, 7992], ribs: [[6930, -.5, .6, 14], [7250, .45, .5, 13], [7420, -.35, .65, 15]], slab: 7620, crows: 7090, coins: [[6880, 1], [6990, -3], [7180, 2.5], [7330, 0], [7500, -2.5], [7620, 0, 6], [7735, 2]] }
 ]) {
   const W = new Way({ id: o.id, side: 1, calm: 1, name: o.name, pay: 900, enter: false, climb: 1, far: 240, w: (u, L) => Math.min(lerp(6.4, 15, smooth(110, 40, u)), flare(6.4, 8.8, 0, 40)(u, L), 6 + (L - u) * .12), soft: 14, carve: 18, deep: .6, keep: -3, pts: o.pts });
   const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; };
   W.bump = (u, x) => o.ribs.reduce((h, [s, k, up, l]) => h + up * hump(u + x * k, U(s), U(s) + l), 0) + .9 * kicker(u, U(o.slab), 15, 2.4) * smooth(4, 2.4, Math.abs(x)); /* ribs of rock and a slab to fly off */
+  const join = o.join && W.find(...o.join).u; untame(W, o.seed, [[U(o.slab), U(o.slab) + 15], ...(join ? [[join - 14, join + 14]] : [])]); // broken, leaning ground; level where the slab stands and where the old bridge comes in
   TRK.bare.push({ q: 1, a: o.bare[0], b: o.bare[1] });
   place(W, (W, g, q) => {
     const n = W.n, e = u => W.wide(u), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], cols = [0x2a5ad8, 0xf4f2ea, 0xd8281e, 0x2a9a4a, 0xf2c21a], wood = { color: 0x6a4e34, rough: 1 }, blades = new Geo(), road = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m;
-    Build.land(W, { R: 30, nx: 38, step: 1.6, rough: 1.4, brow: 5 }); Build.track(W, 4, n - 4, 0x74695e, { rut: 0x4a4139, N: 14, faint: 1, fade: [4, n - 4] });
+    Build.land(W, { R: 30, nx: 38, step: 1.2, rough: 1.4, brow: 5 }); scree(W, g, o.seed + 1); // no track painted on it: the ground itself is the way
     // the foot of it: a tall cairn on each side and prayer flags strung high between two poles, to be seen from far off across the floor
     { const u = 34, A = W.pos(u, -e(u) - 1.2), B = W.pos(u, e(u) + 1.2); for (const p of [A, B]) { let y = p.y - .3; for (let i = 0; i < 7; i++) { const r = 1.25 - i * .14; Build.rock(g, new THREE.Vector3(p.x, y + r * .45, p.z), r, i % 2 ? 0xd8d3c6 : tones[i % 4], q, .65); y += r * .75; } Build.rod(g, new THREE.Vector3(p.x, y - .6, p.z), new THREE.Vector3(p.x, p.y + 9.4, p.z), .12, wood); }
       const a = A.clone().setY(A.y + 9.2), b = B.clone().setY(B.y + 9.2), yaw = Math.atan2(-(b.z - a.z), b.x - a.x), N = 36; let old = a; for (let i = 1; i <= N; i++) { const t = i / N, p = a.clone().lerp(b, t); p.y -= 7 * t * (1 - t); Build.rod(g, old, p, .03, { color: 0xb09a6c, rough: 1, seg: 4 }); g.box(.62, .8, .03, { m: new THREE.Matrix4().makeRotationY(yaw).setPosition((old.x + p.x) / 2, (old.y + p.y) / 2 - .45, (old.z + p.z) / 2).multiply(new THREE.Matrix4().makeRotationX((q() - .5) * .7)), color: cols[i % 5], rough: .9 }); old = p; } }
     // stones along the drop, many painted white, so you see where it goes up
-    for (let u = 40; u < n - 26; u += 3.4) { const a = q(), b = q(), x = e(u) + .7, p = W.pos(u, x, 0); if (road(p, u, 3.4) || a < .15) continue; Build.box(g, W, u, x, .2, 1.4, .8, .55, { color: tones[2], rough: 1, yaw: (b - .5) * .18 }); Build.box(g, W, u, x, .42, .72, .42, .58, { color: b < .6 ? 0xd8d3c6 : 0xc9c3b4, rough: 1, yaw: (b - .5) * .18 }); }
+    for (let u = 40; u < n - 26; u += 3 + q() * q() * 9) { const a = q(), b = q(), x = e(u) + .6 + q() * .7, p = W.pos(u, x, 0); if (road(p, u, 3.4)) continue; if (a < .45) { const r = .35 + b * .6; Build.rock(g, W.pos(u, x, r * .25), r, tones[q() * 4 | 0], q, .8); continue; } const roll = a > .8 ? .35 + q() * .4 : (q() - .5) * .25; Build.box(g, W, u, x, .16, .9 + b * .7, .6 + q() * .35, .5, { color: tones[2], rough: 1, yaw: (b - .5) * .6, roll }); if (a > .62) Build.box(g, W, u, x, .36, .45 + b * .3, .34, .53, { color: b < .6 ? 0xd8d3c6 : 0xc9c3b4, rough: 1, yaw: (b - .5) * .6, roll }); } // old marker stones along the drop: leaning, fallen or gone
     // stone fallen from above, grass, and the ribs and the slab
     for (let i = 0; i < 260; i++) { const u = 24 + q() * (n - 60), s = q() < .7 ? -1 : 1, r = .2 + q() * q() * 1.2, p = W.pos(u, s * (e(u) + 1 + r + q() * (s < 0 ? 7 : 3)), 0); if (road(p, u, 3 + r)) continue; p.y = TRK.ground(p.x, p.z); Build.rock(g, p, r, tones[q() * 4 | 0], q, .8); }
     for (let i = 0; i < 520; i++) { const u = 10 + q() * (n - 40), s = q() < .5 ? -1 : 1, p = W.pos(u, s * (e(u) + .3 + q() * q() * 8), 0); if (road(p, u, 2.2)) continue; p.y = TRK.ground(p.x, p.z) - .05; Build.grass(blades, p, [0x7c7a40, 0x8f8448, 0x5f6c36][i % 3], .35 + q() * .5, q); }
     for (const [s, k] of o.ribs) for (let i = 0; i < 26; i++) { const x = (i / 25 * 2 - 1) * e(U(s)), u = U(s) + 7 - k * x + (q() - .5) * 1.6; Build.rock(g, W.pos(u, x, -.06), .18 + q() * .22, tones[1 + (q() * 3 | 0)], q, .6); }
-    Build.crows(W, [[0, -2], [1.5, 1.4], [3, 3], [4.5, -.4]].map(([s, x]) => [U(o.crows + s), x])); Build.coins(W, o.coins.map(([s, x, m = 0]) => [U(s) + m, x])); Build.show(g); Build.show(blades, null, { cast: false });
+    Build.crows(W, [[0, -2], [1.5, 1.4], [3, 3], [4.5, -.4]].map(([s, x]) => [U(o.crows + s), x])); Build.coins(W, o.coins.map(([s, x, m = 0]) => [U(s) + m, x])); Build.fallenRock(W, g, o.seed + 2); Build.show(g); Build.show(blades, null, { cast: false });
   });
 }
 // the old bridge: a long timber bridge from the far bank over the river, climbing to meet the first herders' track. A car that flies right across the valley drives home over it (change 18)
@@ -567,7 +929,7 @@ if (TRACK === 'pass') {
   const W = new Way({ id: 'ford', side: 1, calm: 1, name: 'The old bridge', enter: false, climb: 1, ford: 1, far: 340, w: u => lerp(9, 5, smooth(20, 90, u)), soft: 10, pts: path([[3040, 318, -130.9], [3092, 308, -133.8], [3130, 282, -135], [3153, 240, -125], [3170, 195, -109], [3186, 152, -90], [3208, 104, -72.5]]) });
   W.step = (c, dt, G, w) => {
     const C = WAYS.find(v => v.id === 'climb'), at = W.pos(w.u, w.x, 0, new THREE.Vector3()), a = W.head(w.u) - c.psi;
-    if (w.u > W.n - 8 && c.v > 0) { const f = C.find(at.x, at.z), cd = G.cd, dx = f.x - w.x; G.onTo(c, C, f.u, f.x, a); if (cd != null && G.P === c) G.cd = cd + dx; } // the far end: it runs on as the herders' track
+    if (w.u > W.n - 8 && c.v > 0) { const f = C.find(at.x, at.z); G.onTo(c, C, f.u, f.x, a); } // the far end: it runs on as the herders' track
     else if (w.u < 1 && c.v <= 0) { c.way = null; G.release(c, { at, v: 0, vy: 0, g: 24 }); c.lift.a = c.lift.a0 = a; } // backed off its foot: on to the ground, where you were
   };
   place(W, (W, g) => {
