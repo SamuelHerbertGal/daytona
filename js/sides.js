@@ -127,7 +127,8 @@ Object.assign(Build, {
 // a jump on the open fields: a fallen tree with earth washed against it, a farm's loading ramp with bales behind it, or the spoil bank of a water ditch. It is the ground's own height, so it is solid from every side
 function farmJump(W, g, kind, a, c, [h, len, drop, w, out], at, earth, q) {
   const soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c), spoil = new THREE.Color(0x6a4a2c), wood = [0x9a7648, 0x86613a, 0xa8824e], P = (u, v, y = 0) => { const x = at(u, c + v); return W.pos(u, x, y - (W.bump?.(u, x) || 0)); }; // v = across from its middle, y = above the field
-  const skin = (u0, u1, half, up, col, mat) => { const nu = Math.round((u1 - u0) * 2), nv = Math.round(half * 4); Build.show(Build.grid(nu, nv, (i, j) => { const u = lerp(u0, u1, i / nu), v = (j / nv * 2 - 1) * half, p = W.pos(u, at(u, c + v), up); return [p.x, p.y, p.z]; }, { col: (i, j, p) => col(lerp(u0, u1, i / nu) - a, (j / nv * 2 - 1) * half, p) }), mat, { cast: true }); };
+  const rag = x => .6 * Math.sin(x * 2.3) + .4 * Math.sin(x * 5.1 + 2); // earth and water have no ruled edges. round = how much the two ends of a patch draw to a point
+  const skin = (u0, u1, half, up, col, mat, round = 0) => { const nu = Math.round((u1 - u0) * 2), nv = Math.round(half * 4), Q = (i, j) => { const t = j / nv * 2 - 1, cut = round * (u1 - u0) / 2 * t ** 6; return [lerp(u0 + .45 * rag(j * .35) + cut, u1 + .45 * rag(j * .35 + 3) - cut, i / nu), t * (half + .45 * rag(i * .4 + (t > 0 ? 7 : 1)))]; }; Build.show(Build.grid(nu, nv, (i, j) => { const [u, v] = Q(i, j), p = W.pos(u, at(u, c + v), up); return [p.x, p.y, p.z]; }, { col: (i, j, p) => { const [u, v] = Q(i, j); return col(u - a, v, p); } }), mat, { cast: true }); };
   if (kind === 'ramp') {
     skin(a, a + len + drop, out, .03, (u, v) => new THREE.Color(Math.abs(v) > w || u > len ? 0x5e4128 : wood[Math.floor(u / .55) % 3]).multiplyScalar(u % .55 < .08 ? .6 : 1), earth); // planks, and timber sides
     for (const v of [-w, w]) { for (let u = 2.5; u <= len; u += 2.5) { const top = h * kicker(a + u, a, len, drop); Build.rod(g, P(a + u, v * 1.06, -.1), P(a + u, v * 1.06, top + .16), .1, { color: 0x5e4128, rough: 1 }); } }
@@ -142,9 +143,9 @@ function farmJump(W, g, kind, a, c, [h, len, drop, w, out], at, earth, q) {
       for (let i = 0; i < 4; i++) Build.rod(g, P(u - .6 + q(), w + .4 + i * .5, .9), P(u + q() * 3 - 1.5, w + 1.6 + q() * 1.6, .2 + q() * 1.2), .09, { color: 0x4a3524, rough: 1 });
     } else { // the ditch it was dug out of, full of water, just beyond
       const u0 = a + len + 3, u1 = u0 + 7, half = out + 3.5, edge = (u, v) => Math.min(smooth(0, 1.6, u - (u0 - a)), smooth(0, 1.6, u1 - a - u), smooth(half, half - 2.5, Math.abs(v)));
-      skin(u0, u1, half, .04, (u, v, p) => new THREE.Color(0x55704a).lerp(new THREE.Color(0x4a3420), 1 - smooth(.35, .75, edge(u, v) + .3 * wob(p[0], p[2]) - .15)), earth);
-      skin(u0 + 1.4, u1 - 1.4, half - 1.8, .06, () => new THREE.Color(0x33504c), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .35, side: THREE.DoubleSide }));
-      for (let i = 0; i < 60; i++) { const v = (q() * 2 - 1) * (half - 1); Build.grass(g, P((i % 2 ? u0 + .6 : u1 - .6) + q() * .6 - .3, v), 0x6c7a30, .5 + q() * .4, q); }
+      skin(u0, u1, half, .04, (u, v, p) => new THREE.Color(0x55704a).lerp(new THREE.Color(0x4a3420), 1 - smooth(.35, .75, edge(u, v) + .3 * wob(p[0], p[2]) - .15)), earth, .7);
+      skin(u0 + 1.4, u1 - 1.4, half - 1.8, .06, () => new THREE.Color(0x33504c), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .35, side: THREE.DoubleSide }), .7);
+      for (let i = 0; i < 60; i++) { const v = (q() * 2 - 1) * (half - 1); Build.grass(g, P((i % 2 ? u0 + .6 : u1 - .6) + (i % 2 ? 2.4 : -2.4) * (v / half) ** 6 + q() * .6 - .3, v), 0x6c7a30, .5 + q() * .4, q); }
       for (let i = 0; i < 14; i++) Build.rock(g, P(a + q() * len, (q() < .5 ? -1 : 1) * (out + q())), .16 + q() * .2, [0x5f4228, 0x7a5633, 0x857a6a][i % 3], q);
     }
   }

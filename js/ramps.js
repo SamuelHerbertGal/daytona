@@ -24,7 +24,8 @@ const LOOKS = {
     for (const k of [-1, 1]) { const z = k * (o.w + .45);
       for (let i = -4; i < 4; i++) { const x = x0 + i * .9 + .45, h = o.H(x, 0) + .35; o.bx(x, z, h / 2, .88, h, .45, { color: stone[(i + 4) % 4], rough: 1 }); o.bx(x, z, h + .08, .9, .18, .6, { color: 0xd8d4c8, rough: .9 }); }
       o.rod([x0, z + k * .18, .7], [x0, z + k * .42, .7], .68, { color: 0x8d8a82, rough: .9 }, 14); o.rod([x0, z + k * .3, .7], [x0, z + k * .46, .7], .52, { color: 0x0b0b0c, rough: 1 }, 14);
-      const a = [x0 - .6, z + k * .3, .04], b = [x0 + .6, z + k * .3, .04], c = [x0 + 2.2, z + k * 6, .04], d = [x0 - 1.4, z + k * 6, .04]; if (k > 0) o.quad(a, b, c, d, { color: 0x33504c, rough: .08, metal: .35 }); else o.quad(d, c, b, a, { color: 0x33504c, rough: .08, metal: .35 });
+      const bank = (f, e) => [x0 + .4 * f + e * (.6 + 1.4 * f) * Math.sqrt(1 - f ** 4) + .3 * Math.sin(f * 11 + e * 2) * f, z + k * (.3 + 5.7 * f), .04]; // the water spreads out unevenly and ends in a rounded pool
+      for (let i = 0; i < 9; i++) { const a = bank(i / 9, -1), b = bank(i / 9, 1), c = bank((i + 1) / 9, 1), d = bank((i + 1) / 9, -1), m = { color: 0x33504c, rough: .08, metal: .35 }; if (k > 0) o.quad(a, b, c, d, m); else o.quad(d, c, b, a, m); }
       for (let i = 0; i < 22; i++) o.tuft(x0 - 2.4 + o.q() * 5.6, z + k * (.8 + o.q() * 5), 0x5c7a2a, .45); } },
   works(o) { // road works: the spoil from a trench, drain pipes waiting beside it and the cones round it
     o.heap({ side: 2, tail: 1.6, col: n => mixc(0x6a4526, 0x9a7044, n) }); o.stones(20, .34, [0x5f4228, 0x8a8a86, 0xa8a49a]);
