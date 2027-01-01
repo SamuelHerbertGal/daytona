@@ -152,6 +152,63 @@ function farmJump(W, g, kind, a, c, [h, len, drop, w, out], at, earth, q) {
   Build.coins(W, [0, 1].map(i => [a + len + 16 + i * 10, at(a + len + 16 + i * 10, c)])); // and what is in it for you
 }
 
+// what the ground of the dirt road fields is like: bare dust along the road, churned mud with wheel ruts and puddles, holes the car drops into, and one stream across a field.
+// All of it lies on the ground in soft, ragged shapes (nothing here is a track leading anywhere). keep = [from, to] stretches along the field to leave alone, deep(u) = how far out there is room
+function roughGround(W, side, seed, deep, keep, streamAt) {
+  let k = seed; const rnd = () => (k = k * 16807 % 2147483647) / 2147483647, L = W.n, free = (u, r) => (streamAt == null || Math.abs(u - streamAt) > r + 4) && keep.every(([a, b]) => u + r < a || u - r > b);
+  const mud = [], pools = [], pits = [], cells = [];
+  for (let u = 75 + rnd() * 30; u < L - 120; u += 70 + rnd() * 60) { // wallows, each its own size and place
+    const ru = 6 + rnd() * 9, rd = 2.6 + rnd() * 2.6, d = lerp(13.5 + rd, Math.max(13.5 + rd, deep(u) - rd - 2), rnd()); if (!free(u, ru + 4)) continue;
+    const m = { u, d, ru, rd, turn: rnd() * 9 }; mud.push(m);
+    for (let i = 0, n = 1 + rnd() * 3 | 0; i < n; i++) pools.push({ u: u + (i - (n - 1) / 2) * ru * .55 + (rnd() - .5) * 2, d: d + (rnd() - .5) * rd * .8, ru: 1.4 + rnd() * 2.2, rd: .8 + rnd() * 1.1, turn: rnd() * 9 });
+  }
+  for (let u = 100 + rnd() * 40; u < L - 120; u += 45 + rnd() * 50) { // holes come in bunches
+    const d = lerp(12.5, Math.max(12.5, deep(u) - 5), rnd());
+    for (let i = 0, n = 3 + rnd() * 5 | 0; i < n; i++) { const h = { u: u + rnd() * 18, d: d + (rnd() - .5) * 5, r: 1 + rnd() * .9 }; if (free(h.u, 3) && (streamAt == null || Math.abs(h.u - streamAt) > 9)) pits.push(h); }
+  }
+  for (const h of pits) for (let i = (h.u - 3) / 8 | 0; i <= (h.u + 3) / 8; i++) (cells[i] = cells[i] || []).push(h);
+  const dip = (u, d) => { let y = 0; for (const h of cells[u / 8 | 0] || []) { const q = Math.hypot(u - h.u, d - h.d) / h.r; if (q < 1) y = Math.max(y, .11 * (1 - q * q)); } return y; };
+  const out = (u, x) => side * (W.get(W.D, u) + x), base = W.bump; W.bump = (u, x) => base(u, x) - dip(u, out(u, x));
+  const wind = u => streamAt + 3 * Math.sin(u * .23) + 1.2 * Math.sin(u * .61), inStream = (u, d, half) => streamAt != null && d > 9.5 && Math.abs(u - wind(d)) < half;
+  const inPatch = (m, u, d) => ((u - m.u) / m.ru) ** 2 + ((d - m.d) / m.rd) ** 2 < .7;
+  const prev = W.step;
+  W.step = (c, dt, G, w) => {
+    prev?.(c, dt, G, w); if (c.way !== w) return; const d = out(w.u, w.x), on = !w.up && d > 9.5; if (!on) { c.wet = 0; return; }
+    const wet = inStream(w.u, d, 1.7) || pools.some(m => inPatch(m, w.u, d)), soft = !wet && mud.some(m => inPatch(m, w.u, d));
+    if (wet && !c.wet && c.v > 10 && c.me) Snd.noise(1400, 250, .45, Math.min(.5, c.v / 90)); c.wet = wet;
+    if (wet || soft) { c.v -= c.v * .05 * dt; c.mud = Math.min(1, (c.mud || 0) + dt * (wet ? .7 : .45)); }
+    if (c.v < 8) return;
+    for (let i = 0, n = wet ? 4 : 2; i < n; i++) { if (!wet && !soft && Math.random() > c.v / 110) continue; G.fx.p(0, W.pos(w.u - 2, w.x + (Math.random() - .5) * 2.4, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 7, y: wet ? 2 + Math.random() * 5 * Math.min(1, c.v / 50) : 1 + Math.random() * 2, z: c.vel.z * .3 + (Math.random() - .5) * 7 }, wet ? .7 : .9, wet ? .3 : .7, wet ? 1.5 : 2.2, wet ? [.62, .66, .62] : soft ? [.2, .13, .07] : [.55, .43, .28], wet ? .6 : .35, wet ? 14 : 2); }
+  };
+  return (g, q) => {
+    const sheet = () => ({ p: [], c: [], i: [] }), earth = sheet(), water = sheet(), V = new THREE.Vector3();
+    const put = (S, u, d, up, col, a) => { W.pos(u, side * d - W.get(W.D, u), up + dip(u, d), V); S.p.push(V.x, V.y, V.z); S.c.push(col[0], col[1], col[2], a); return S.p.length / 3 - 1; };
+    const tri = (S, a, b, c) => { const P = S.p, up = (P[b * 3 + 2] - P[a * 3 + 2]) * (P[c * 3] - P[a * 3]) - (P[b * 3] - P[a * 3]) * (P[c * 3 + 2] - P[a * 3 + 2]); S.i.push(a, up < 0 ? c : b, up < 0 ? b : c); }; // always facing up, or it is lit from underneath
+    const band = (S, A, B) => { for (let i = 0; i < A.length - 1; i++) { tri(S, A[i], B[i], A[i + 1]); tri(S, A[i + 1], B[i], B[i + 1]); } };
+    const blob = (S, m, up, col, solid = .65) => { // a round-ish patch, ragged, fading out at its edge
+      const N = 22, R = [0, .22, .44, solid, (1 + solid) / 2, 1], rings = R.map((r, j) => Array.from({ length: N + 1 }, (_, i) => { const a = i % N / N * Math.PI * 2, f = r * (1 + .2 * Math.sin(a * 3 + m.turn) + .13 * Math.sin(a * 7 + m.turn * 2)), u = m.u + Math.cos(a) * (m.ru || m.r) * f, d = m.d + Math.sin(a) * (m.rd || m.r) * f; return put(S, u, d, up, col(u, d, r), r <= solid ? 1 : r < 1 ? .65 : 0); }));
+      for (let j = 0; j < R.length - 1; j++) band(S, rings[j], rings[j + 1]);
+    };
+    const tint = (c, t) => [c[0] * t, c[1] * t, c[2] * t], shade = (u, d) => .82 + .36 * wob(u * .45, d * .45);
+    // dust thrown off the road: the bare earth bank down from it (the ground you drive on here; the land under it lies lower), and a pale strip of uneven width along the top of the field
+    { let last = null; for (let u = 2; u < L - 2; u += 1.6) { const e = smooth(40, 80, u) * smooth(L - 60, L - 130, u), edge = deep(u), far = Math.min(edge, 13.2 + e * (1 + 5 * wob(u * .07, seed) ** 2)), col = tint([.36, .25, .14], shade(u, 3)), row = edge > 10.4 ? [8.95, 9.8, 10.6, 11.4, 12.2, 12.9].map(d => put(earth, u, Math.min(d, edge), .02, col, d < 12.5 ? 1 : .85)) : null; if (row) row.push(put(earth, u, far, .03, col, 0)); if (row && last) band(earth, last, row); last = row; } }
+    for (let u = 80, i = 0; u < L - 130; u += 9 + q() * 16, i++) blob(earth, { u, d: 11 + q() * Math.max(1, deep(u) - 15), ru: 1.5 + q() * 4, rd: .7 + q() * 2, turn: q() * 9 }, .025, (a, d) => tint(i % 3 ? [.31, .21, .11] : [.2, .13, .065], shade(a, d)), .35); // bald, dry places
+    for (const m of mud) blob(earth, m, .04, (u, d) => { const v = d - m.d - 1.1 * Math.sin(u * .19 + m.turn), rut = Math.abs(Math.abs(v) - .95) < .5; return tint([.135, .083, .043], shade(u * 2, d * 2) * (rut ? .5 : 1)); });
+    for (const m of pools) { blob(earth, { ...m, ru: m.ru + .7, rd: m.rd + .55 }, .05, () => [.06, .038, .022], .75); blob(water, m, .065, () => [.11, .095, .06], .85); }
+    for (const h of pits) { blob(earth, { u: h.u, d: h.d, r: h.r * 1.35, turn: h.u }, .045, (u, d, r) => r > .8 ? [.4, .28, .15] : r > .6 ? [.44, .31, .17] : [.055, .034, .018], .75); if (q() < .3) blob(water, { u: h.u, d: h.d, r: h.r * .5, turn: h.d }, .06, () => [.17, .14, .09], .8); }
+    if (streamAt != null) { // a stream comes out from under the road and runs off under the fence
+      const end = deep(streamAt) + 7, along = (S, half, up, col, soft) => { const R = [-1, -soft, 0, soft, 1], rows = R.map(t => { const row = []; for (let d = 9.2; d <= end; d += .9) { const h = half * (1 + .25 * Math.sin(d * .8 + t * 3) + .15 * Math.sin(d * 2.1)) * (.55 + .45 * smooth(9, 13, d)) * (.15 + .85 * smooth(end, end - 6, d)) /* it comes to nothing beyond the fence */, u = wind(d) + t * h; row.push(put(S, u, d, up, tint(col, shade(u, d)), Math.abs(t) < 1 ? 1 : 0)); } return row; }); for (let j = 0; j < 4; j++) band(S, rows[j], rows[j + 1]); };
+      along(earth, 3.6, .05, [.14, .092, .05], .7); along(water, 1.6, .075, [.07, .11, .095], .7);
+      for (let i = 0; i < 110; i++) { const d = 9.6 + q() * (end - 10), s = i % 2 ? 1 : -1, u = wind(d) + s * (1.7 + q() * 1.7); if (i % 4) Build.grass(g, W.pos(u, side * d - W.get(W.D, u), -.04), [0x5c7030, 0x6c7a30, 0x8a7a3c][i % 3], .45 + q() * .5, q); else Build.rock(g, W.pos(u, side * d - W.get(W.D, u), 0), .12 + q() * .2, [0x8a8274, 0x6f675a, 0x9a8c74][i % 3], q, .6); }
+    }
+    for (const [S, mat] of [[earth, new THREE.MeshLambertMaterial({ vertexColors: true })], [water, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .16, metalness: .12 })]]) {
+      if (!S.i.length) continue; Object.assign(mat, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: S === water ? -3 : -2, polygonOffsetUnits: -4 });
+      const G = new THREE.BufferGeometry(), n = S.p.length / 3; G.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(S.c, 4)); G.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => i % 3 === 1 ? 1 : 0), 3)); G.setIndex(S.i);
+      const M = new THREE.Mesh(G, mat); M.receiveShadow = true; M.renderOrder = S === water ? 2 : 1; M.matrixAutoUpdate = false; Game.scene.add(M);
+    }
+  };
+}
+
 if (TRACK === 'dirt' || TRACK === 'highway') {
   const DIRT = TRACK === 'dirt', edge = TRK.W / 2;
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
@@ -168,6 +225,8 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
       (W.posts = W.posts || []).push({ u: (a + b) / 2, d: r.d, r: r.w / 2, l: (b - a) / 2 + 3, h: r.hgt, firm: 1 }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     // other things that stand on a field: the big barn under the jump, the piers and the crane of the unfinished bridge, the post of the speed camera (each at s, d metres from the middle of the road)
     for (const [at_, s, d, r, l, h] of [['stubble', 1944, 34, 12.5, 23, 14], ['farm3', 3340, 22, 1, 3.8, 8], ['farm3', 3364, 34, .9, .9, 36], ['farm4', 5700, edge + 2.2, .15, .15, 5]]) if (at_ === id) { let u = 0; while (u < L && W.S[u] < s) u++; (W.posts = W.posts || []).push({ u, d: side * d, r, l, h }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
+    // what the ground is like (dirt road only). Left alone: the jumps with what lies behind them, and what stands on the field
+    const ground = DIRT && roughGround(W, side, 1000 + Math.round(s0) * 7, u => Math.min(out(u), side * W.get(W.D, u) + W.wide(u)), [...(jump ? [[jump[0] - 6, jump[0] + 40]] : []), ...(W.posts || []).map(p => [p.u - p.l - 4, p.u + p.l + 4])], id === 'stubble' ? (() => { let u = 0; while (u < L && W.S[u] < 2288) u++; return u; })() : null);
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
       for (const [u, kind, c] of lumps) {
@@ -181,6 +240,7 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
       const e = u => side * (W.wide(u) + .5), wood = [0x8a6a44, 0x7a5c3a, 0x6a4e30]; // the fence at the far side, and at both ends in to the road
       for (let u = 1; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
       for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (out(u) - 13); if (d < (DIRT ? 11.5 : edge + 4.5)) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
+      if (ground) ground(g, q);
       Build.show(g);
     });
   }
