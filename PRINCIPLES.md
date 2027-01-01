@@ -7,7 +7,7 @@ Check every change against this list.
 1. **The player is in control.** The road or the situation never decides what the car can do. A key does the same thing everywhere: S alone brakes to a stop, S with up, left or right drifts. Nothing pulls you into an exit or fires for you.
 2. **Freedom, but with a point.** Side trips are short, interesting and lead back to the race. You can change your mind about an exit, and you never end up lost in an empty field.
 3. **Subtlety over clutter.** Special things should feel special. Few objects on the track, few menus, no easy rewards.
-4. **Things look natural and belong where they are.** Hay on the dirt road, rock in the mountains, a tow truck in the city. If something stops the car, you can see it: no invisible walls.
+4. **Things look natural and belong where they are.** Hay on the dirt road, rock in the mountains, a tow truck in the city. If something stops the car, you can see it: no invisible walls. A ramp or jump is a solid thing: from any side you drive up it, stop against it, glance off it or jump it, and you never end up inside it.
 5. **Variety.** No two jumps alike, and not the same events together every time.
 6. **Consistent, realistic graphics.** If one effect looks good, they all should.
 7. **Reward exploration and cleverness.** Hidden things to find, and tricks that combine weather, weapons and drifting. Unlocks are hard but reachable, and a challenge is never a chore.

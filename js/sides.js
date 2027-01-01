@@ -506,3 +506,24 @@ if (TRACK === 'pass') {
     W.posts = posts; W.step = (car, dt, G, w) => { easeRound(W, car, dt, G, w); if (w.up > 0 || Math.abs(w.u - B) > 6 || w.x - c(w.u) > -.8 || Math.abs(car.v) < 8) return; car.v -= car.v * .07 * dt; for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(w.u - 1, w.x + (i - 1) * .9, .3, G.v[0]), { x: car.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, car.v / 50), z: car.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.5, [.72, .82, .86], .6, 14); };
   });
 }
+if (TRACK === 'pass') {
+  // the herders' track up out of the valley: from the floor, where a car that flew far out over the drop comes down, across the slope and back to the road (change 18). You cannot turn into it from the road
+  const W = new Way({ id: 'climb', side: 1, calm: 1, name: 'Up from the valley', pay: 900, enter: false, far: 240, w: (u, L) => Math.min(lerp(6.4, 15, smooth(110, 40, u)), flare(6.4, 8.8, 0, 40)(u, L), 6 + (L - u) * .12), soft: 14, carve: 18, deep: .6, keep: -3, pts: path([[2846, 196, -133], [2912, 192, -133], [2990, 176, -124], [3070, 150, -107], [3150, 122, -87], [3230, 94, -66], [3300, 68, -46], [3362, 44, -26], [3414, 24, -10], [3452, 11, -2], [3486, 3.5]]) });
+  const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; };
+  W.bump = (u, x) => .55 * hump(u + x * .5, U(3030), U(3030) + 15) + .7 * hump(u - x * .5, U(3180), U(3180) + 16) + .9 * kicker(u, U(3290), 15, 2.4) * smooth(4, 2.4, Math.abs(x)); /* two ribs of rock and a slab to fly off */
+  TRK.bare.push({ q: 1, a: 3380, b: 3478 });
+  place(W, (W, g, q) => {
+    const n = W.n, e = u => W.wide(u), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], cols = [0x2a5ad8, 0xf4f2ea, 0xd8281e, 0x2a9a4a, 0xf2c21a], wood = { color: 0x6a4e34, rough: 1 }, blades = new Geo(), road = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m;
+    Build.land(W, { R: 30, nx: 38, step: 1.6, rough: 1.4, brow: 5 }); Build.track(W, 4, n - 4, 0x74695e, { rut: 0x4a4139, N: 14, faint: 1, fade: [4, n - 4] });
+    // the foot of it: a tall cairn on each side and prayer flags strung high between two poles, to be seen from far off across the floor
+    { const u = 34, A = W.pos(u, -e(u) - 1.2), B = W.pos(u, e(u) + 1.2); for (const p of [A, B]) { let y = p.y - .3; for (let i = 0; i < 7; i++) { const r = 1.25 - i * .14; Build.rock(g, new THREE.Vector3(p.x, y + r * .45, p.z), r, i % 2 ? 0xd8d3c6 : tones[i % 4], q, .65); y += r * .75; } Build.rod(g, new THREE.Vector3(p.x, y - .6, p.z), new THREE.Vector3(p.x, p.y + 9.4, p.z), .12, wood); }
+      const a = A.clone().setY(A.y + 9.2), b = B.clone().setY(B.y + 9.2), yaw = Math.atan2(-(b.z - a.z), b.x - a.x), N = 36; let old = a; for (let i = 1; i <= N; i++) { const t = i / N, p = a.clone().lerp(b, t); p.y -= 7 * t * (1 - t); Build.rod(g, old, p, .03, { color: 0xb09a6c, rough: 1, seg: 4 }); g.box(.62, .8, .03, { m: new THREE.Matrix4().makeRotationY(yaw).setPosition((old.x + p.x) / 2, (old.y + p.y) / 2 - .45, (old.z + p.z) / 2).multiply(new THREE.Matrix4().makeRotationX((q() - .5) * .7)), color: cols[i % 5], rough: .9 }); old = p; } }
+    // stones along the drop, many painted white, so you see where it goes up
+    for (let u = 40; u < n - 26; u += 3.4) { const a = q(), b = q(), x = e(u) + .7, p = W.pos(u, x, 0); if (road(p, u, 3.4) || a < .15) continue; Build.box(g, W, u, x, .2, 1.4, .8, .55, { color: tones[2], rough: 1, yaw: (b - .5) * .18 }); Build.box(g, W, u, x, .42, .72, .42, .58, { color: b < .6 ? 0xd8d3c6 : 0xc9c3b4, rough: 1, yaw: (b - .5) * .18 }); }
+    // stone fallen from above, grass, and the ribs and the slab
+    for (let i = 0; i < 260; i++) { const u = 24 + q() * (n - 60), s = q() < .7 ? -1 : 1, r = .2 + q() * q() * 1.2, p = W.pos(u, s * (e(u) + 1 + r + q() * (s < 0 ? 7 : 3)), 0); if (road(p, u, 3 + r)) continue; p.y = TRK.ground(p.x, p.z); Build.rock(g, p, r, tones[q() * 4 | 0], q, .8); }
+    for (let i = 0; i < 520; i++) { const u = 10 + q() * (n - 40), s = q() < .5 ? -1 : 1, p = W.pos(u, s * (e(u) + .3 + q() * q() * 8), 0); if (road(p, u, 2.2)) continue; p.y = TRK.ground(p.x, p.z) - .05; Build.grass(blades, p, [0x7c7a40, 0x8f8448, 0x5f6c36][i % 3], .35 + q() * .5, q); }
+    for (const [s, k] of [[3030, 1], [3180, -1]]) for (let i = 0; i < 26; i++) { const x = (i / 25 * 2 - 1) * e(U(s)), u = U(s) + 7 - k * x * .5 + (q() - .5) * 1.6; Build.rock(g, W.pos(u, x, -.06), .18 + q() * .22, tones[1 + (q() * 3 | 0)], q, .6); }
+    Build.crows(W, [[3116, -2], [3117.5, 1.4], [3119, 3], [3120.5, -.4]].map(([s, x]) => [U(s), x])); Build.coins(W, [[U(2975), 0], [U(3000), -2], [U(3110), 3], [U(3240), -3.5], [U(3300) + 6, 0], [U(3370), 2.5]]); Build.show(g); Build.show(blades, null, { cast: false });
+  });
+}
