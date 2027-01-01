@@ -259,6 +259,23 @@ function roughGround(W, side, seed, deep, keep, streamAt) {
   };
 }
 
+// open fields are not level: old banks and furrows lie slantwise across them, so a car out there leans one way and then the other. Only raised above the ground that is there, and drawn
+// with the ground's own material, so it is the land itself. gone = [[from, to], ...] stretches that stay flat (jumps, things that stand there, water)
+function fieldSwell(W, side, seed, from, out, gone) {
+  const R = rng(seed), p = [R(), R(), R()].map(v => v * TAU), crest = a => (.5 + .5 * Math.sin(a)) ** 2;
+  const height = (u, d) => { let k = smooth(from, from + 3.5, d) * smooth(out(u) - 1.2, out(u) - 5, d) * smooth(70, 95, u) * smooth(W.n - 120, W.n - 150, u); for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, u) * smooth(b + 12, b, u); return k && k * (1.15 * (.65 + .35 * Math.sin(u / 53 + p[1])) * crest((u / 37 + d / 13) * TAU + p[0]) + .36 * crest((u / 17 - d / 19) * TAU + p[2])); };
+  const base = W.bump; W.bump = (u, x) => base(u, x) + height(u, side * (W.get(W.D, u) + x));
+  return () => { // in pieces along the field, so that what is far behind is not drawn
+    const mat = landMaterial(), V = new THREE.Vector3(), DD = 1.2, DU = 2;
+    for (let a = 70; a < W.n - 120; a += 120) {
+      const P = [], T = [], I = [], H = [], nu = Math.ceil(Math.min(120, W.n - 120 - a) / DU), far = Math.max(out(a), out(a + 60), out(a + 120)), nd = Math.ceil((far - from) / DD);
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nd; j++) { const u = Math.min(a + i * DU, W.n - 120), d = Math.min(from + j * DD, out(u)), h = height(u, d); W.pos(u, side * d - W.get(W.D, u), h > .01 ? .012 : -.06, V); P.push(V.x, V.y, V.z); H.push(h); T.push(TRACK === 'highway' ? smooth(10300, 12000, W.get(W.S, u)) : 0); }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nd; j++) { const k = i * (nd + 1) + j, m = k + nd + 1; if (Math.max(H[k], H[k + 1], H[m], H[m + 1]) <= .01) continue; if (side > 0) I.push(k, k + 1, m, m, k + 1, m + 1); else I.push(k, m, k + 1, k + 1, m, m + 1); }
+      if (!I.length) continue; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1)); G.setIndex(I); G.computeVertexNormals(); const M = new THREE.Mesh(G, mat); M.receiveShadow = true; M.matrixAutoUpdate = false; Game.scene.add(M);
+    }
+  };
+}
+
 if (TRACK === 'dirt' || TRACK === 'highway') {
   const DIRT = TRACK === 'dirt', edge = TRK.W / 2;
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
@@ -277,6 +294,7 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
     for (const [at_, s, d, r, l, h] of [['stubble', 1944, 34, 12.5, 23, 14], ['farm3', 3340, 22, 1, 3.8, 8], ['farm3', 3364, 34, .9, .9, 36], ['farm4', 5700, edge + 2.2, .15, .15, 5]]) if (at_ === id) { let u = 0; while (u < L && W.S[u] < s) u++; (W.posts = W.posts || []).push({ u, d: side * d, r, l, h }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     // what the ground is like (dirt road only). Left alone: the jumps with what lies behind them, and what stands on the field
     const ground = DIRT && roughGround(W, side, 1000 + Math.round(s0) * 7, u => Math.min(out(u), side * W.get(W.D, u) + W.wide(u)), [...(jump ? [[jump[0] - 6, jump[0] + 40]] : []), ...(W.posts || []).map(p => [p.u - p.l - 4, p.u + p.l + 4])], id === 'stubble' ? (() => { let u = 0; while (u < L && W.S[u] < 2288) u++; return u; })() : null);
+    const swell = fieldSwell(W, side, 400 + Math.round(s0), DIRT ? 12.5 : edge + 6, out, [...(jump ? [[jump[0] - 8, jump[0] + 45]] : []), ...(W.posts || []).map(p => [p.u - p.l - 6, p.u + p.l + 6]), ...(id === 'stubble' ? [[W.S.findIndex(s => s >= 2278), W.S.findIndex(s => s >= 2300)]] : [])]);
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
       for (const [u, kind, c] of lumps) {
@@ -291,6 +309,7 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
       for (let u = 1; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
       for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (out(u) - 13); if (d < (DIRT ? 11.5 : edge + 4.5)) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
       if (ground) ground(g, q);
+      swell();
       Build.show(g);
     });
   }
