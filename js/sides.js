@@ -486,6 +486,8 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
         easeRound(W, c, dt, G, w);
         // the freight train is solid: drive into its side and you are shouldered off it, unhurt. It is as long as its roof (see trainStep in roofs.js)
         const T = trainPad; if (T.v && (w.up || 0) < 3.3) { const on = lapGap(c.s, T.s), lat = W.get(W.D, w.u) + w.x - TRAIN.d, need = 1.65 + c.wid / 2 + .1 - Math.abs(lat); if (need > 0 && on > -c.len / 2 - Math.max(0, c.v - T.v) * .4 && on < T.flat + c.len / 2 + Math.max(0, T.v - c.v) * .4) { w.x += (Math.sign(lat) || -1) * Math.min(need, 16 * dt); G.follow(c); } }
+        // on the line you feel the sleepers go by under you, and hear them
+        if (!w.up && c.me && c.v > 3 && Math.abs(W.get(W.D, w.u) + w.x - TRAIN.d) < 1.9) { const k = Math.min(1, c.v / 30); w.pitch += (Math.random() - .5) * .022 * k; w.roll += (Math.random() - .5) * .03 * k; G.jolt(c, .1 + .1 * k); if (!(c.clack > G.time)) { c.clack = G.time + clamp(6 / c.v, .11, .5); Snd.noise(700, 160, .06, .22 * k + .05); } return; }
         if (w.up || c.v < 8 || W.get(W.D, w.u) + w.x < edge + 1.5) return; for (let i = 0; i < 2; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (i - .5) * 1.4, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 6, y: 1 + Math.random() * 4 * Math.min(1, c.v / 50), z: c.vel.z * .3 + (Math.random() - .5) * 6 }, .9, .5, 2.4, [.66, .48, .3], .45, 5); };
     });
   }
