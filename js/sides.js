@@ -25,7 +25,12 @@ Object.assign(Game, {
     const w = c.way, W = w.W, up = W.side && !c.wreck ? w.up || 0 : 0, vy = w.vy, p = W.side && W.pos(w.u, w.x, 0, new THREE.Vector3()); sideBase.backOn.call(this, c, rim); if (!W.side || c.way) return;
     if (up > .2) { c.air = 1; c.airT = 0; c.tr = 0; c.from = null; c.h = up + clamp(p.y - TRK.pos(c.s, c.d, 0, this.sv1).y, -1, 1); c.vh = vy; c.easeY = 0; c.noCut = 1; } if (!c.wreck) { const q = nearRoad(p, c.s), far = slopeD(q.s, q.d) - c.d; if (Math.abs(far) > 4) c.ease = clamp(far, -6, 6); }
   },
-  wayStep(c, dt) { if (c.way.W.side) this.sideHop(c, dt); return sideBase.wayStep.call(this, c, dt); },
+  wildRide(c, dt) { // on broken ground: it slides towards the low side, shakes and throws up dust
+    const w = c.way, W = w.W, v = Math.abs(c.v); if (w.up > .05 || v < .5 || c.wreck) return; const lean = W.lean(w.u), edge = Math.max(0, W.wide(w.u) - c.wid / 2), by = -lean * Math.min(v, 42) * .2 * dt; if (by) { w.x = by > 0 ? Math.max(w.x, Math.min(edge, w.x + by)) : Math.min(w.x, Math.max(-edge, w.x + by)) /* never past the edge: going over it takes steering */; this.follow(c); }
+    if (v > 12 && Math.random() < dt * (8 + Math.abs(lean) * 30)) this.fx.smoke(W.pos(w.u - c.len / 2, w.x + (Math.random() - .5) * c.wid, .2, this.sv3 = this.sv3 || new THREE.Vector3()), { x: c.vel.x * .25 + (Math.random() - .5) * 3, y: 1 + Math.random() * 2, z: c.vel.z * .25 + (Math.random() - .5) * 3 }, .8, .35, .3);
+    if (c.me && v > 20 && Math.random() < dt * 4) this.jolt(c, Math.min(.09, v * .0018));
+  },
+  wayStep(c, dt) { if (c.way.W.wild) this.wildRide(c, dt); if (c.way.W.side) this.sideHop(c, dt); return sideBase.wayStep.call(this, c, dt); },
   wreckRoll(c, dt) { if (c.way?.W.side) this.sideHop(c, dt); return sideBase.wreckRoll.call(this, c, dt); },
   view(dt) { // the camera rides along evenly over the bumps, and does not drop off the end of a jump behind the car
     const P = this.P, w = P.way, W = w?.W; if (!W?.side || !W.bump || P.out) return sideBase.view.call(this, dt); const b = W.bump, here = b(w.u, w.x) + (w.up || 0); let top = here; for (let k = 1; k < 10; k++) top = Math.max(top, b(w.u - k, w.x)); const to = here + clamp(top - here - .5, 0, 1.4) * .4; /* a slow car that rolls off the end of a jump: the camera looks over the edge at it */ w.eyeY = w.eyeY == null ? to : damp(w.eyeY, to, 9, dt); W.bump = () => w.eyeY - (w.up || 0); const roll = w.roll; w.roll = roll * .4; /* the car leans, the picture only a little */ try { sideBase.view.call(this, dt); } finally { W.bump = b; w.roll = roll; }
@@ -123,6 +128,27 @@ Object.assign(Build, {
   },
   coins(W, L) { const k = Game.picks.find(p => p.k === 'cash')?.m; if (k) for (const [u, x] of L) { const m = k.clone(), p = W.pos(u, x), q = nearRoad(p, W.get(W.S, u)), d = slopeD(q.s, q.d); Game.scene.add(m); Game.picks.push({ k: 'cash', m, s: q.s, d, h: p.y - TRK.pos(q.s, d).y, t: 0 }); } },
 });
+
+// a side path is not a second road: the ground on it is broken into dips and humps, it leans one way and then the other, and the car slides to the low side.
+// Call it when the path's own shape (W.bump) is made and before it is drawn. keep = [[from, to], ...] stretches that stay as they are: planks, water, ice
+function untame(W, seed, keep = []) {
+  const R = rng(seed), p = [R(), R(), R(), R(), R()].map(v => v * TAU), own = W.bump || (() => 0), tilt = W.tilt, D = u => W.D[clamp(Math.round(u), 0, W.n)] ?? 30;
+  // 0 near the road and at the two ends, where you get on and off; 1 out on its own
+  const free = u => { let k = smooth(15.5, 21, Math.abs(D(u))) * smooth(24, 60, u) * smooth(W.n - 24, W.n - 60, u); for (const [a, b] of keep) k *= 1 - smooth(a - 14, a, u) * smooth(b + 14, b, u); return k; };
+  const rough = (u, x) => .6 * Math.sin((u + .9 * x) / 26 * TAU + p[0]) * Math.sin((u - .6 * x) / 43 * TAU + p[1]) + .34 * Math.sin((u - 1.5 * x) / 17 * TAU + p[2]) * (.6 + .4 * Math.sin(u / 31 + p[3])) + .16 * Math.sin(x * .85 + u / 9 + p[4]) * Math.sin(u / 5.2);
+  W.bump = (u, x) => own(u, x) + free(u) * smooth(2.6, .4, Math.abs(x) - W.wide(u)) * rough(u, x);
+  // how much higher its right side is than its left: mostly tipped towards the drop, then twisted the other way, never the same for long
+  const lean = u => -.07 + .27 * Math.sin(u / 74 * TAU + p[1]) + .09 * Math.sin(u / 33 * TAU + p[2]);
+  W.tilt = (u, n) => { const l = lean(u); return lerp(tilt ? tilt(u, n) : 0, l > 0 ? l * smooth(19.5, 25.5, Math.abs(D(u))) /* twisted the other way only well out, or the mountain comes up through it */ : l, free(u)); };
+  W.wild = 1;
+}
+// what lies on such ground: patches of bare earth showing through, slabs of rock standing a little out of it and loose stones, all small enough to drive over. No track is painted on it
+function scree(W, g, seed) {
+  const R = rng(seed), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650, 0x4e463e], soil = Build.soil(0x6f604f, 0x4c3f32);
+  for (let u = 20; u < W.n - 30; u += 3.5 + R() * 5) { const x = (R() * 2 - 1) * (W.wide(u) - 2.2), L = 6 + R() * 11, w = 1.1 + R() * 2.4, off = R() * 6, S = Build.shift(W, x), m = Build.track(Object.assign(Object.create(S), { pos: (a, b, up, o) => S.pos(a, b + .9 * Math.sin(a * .45 + off), up + .01, o) }), u, u + L, 0x6f604f, { N: 5, w: a => w * Math.sin(clamp((a - u) / L, .04, .96) * Math.PI) * (1 + .3 * Math.sin(a * 1.7 + off)) }); m.material = soil; m.renderOrder = 1.5; }
+  for (let u = 18; u < W.n - 22; u += .55 + R() * .8) { const x = (R() * 2 - 1) * (W.wide(u) - .3), r = .06 + R() * R() * .13; Build.rock(g, W.pos(u, x, r * .2), r, tones[R() * 5 | 0], R, .6); }
+  for (let u = 30; u < W.n - 34; u += 5 + R() * 8) { const x = (R() * 2 - 1) * (W.wide(u) - 1.5); for (let k = 0; k < 4; k++) { const r = .3 + R() * .55, a = u + (R() - .5) * 2.6, b = x + (R() - .5) * 2.2; Build.rock(g, W.pos(a, b, -r * .08), r, tones[R() * 5 | 0], R, .24); } } // ledges of bare rock that break through
+}
 
 // a jump on the open fields: a fallen tree with earth washed against it, a farm's loading ramp with bales behind it, or the spoil bank of a water ditch. It is the ground's own height, so it is solid from every side
 function farmJump(W, g, kind, a, c, [h, len, drop, w, out], at, earth, q) {
@@ -268,9 +294,10 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { const up = smooth(1.6, -1.6, x); let y = 0; for (let i = 0; i < 3; i++) y += (.45 + i * .15) * hump(u + x * .6, r0 + i * 17, r0 + 16 + i * 17); /* ribs of rock, slanting across the way up */
     y += 1.5 * kicker(u, slab, 19, 2.4) * lerp(.3, 1, up); /* a slab that ends in a step: high beside the mountain, low on the side of the drop */ y += .8 * hump(u, U1, U1 + 26) * lerp(1, .4, up); y += 1.7 * kicker(u, shelf, 20, 2.4) * lerp(.35, 1, smooth(-1.6, 1.6, x)); /* the second step is the other way round */ for (let i = 0; i < 2; i++) y += .6 * hump(u - x * .6, rocks + i * 18, rocks + 17 + i * 18); return x < 0 ? y * smooth(1.5, .5, -x - W.wide(u)) /* not into the rock wall behind it */ : y; };
   const U1 = U(812);
+  untame(W, 5);
   place(W, (W, g, q) => {
     const tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], snow = [0xe6edf4, 0xdde6ef, 0xeef3f8], n = W.n, e = u => W.wide(u), D = u => W.get(W.D, clamp(u, 0, n)), hi = u => smooth(-13, -20, D(u)), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m;
-    Build.land(W, { R: 32, nx: 40, step: 1.6, rough: 1.3, dry: 1, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); Build.track(W, 4, n - 4, 0x6d665d, { rut: 0x4a443d, N: 14, faint: 1 });
+    Build.land(W, { R: 32, nx: 40, step: 1.6, rough: 1.3, dry: 1, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); scree(W, g, 51);
     // the mountain stands up beside it: broken rock with snow on top, like the face along the road
     const face = (a, b) => { const k = u => smooth(a, a + 38, u) * smooth(b, b - 38, u), low = u => 2.5 * (1 - smooth(0, .35, k(u))); /* its ends run down into the ground */ Build.cliff(W, a, b, u => { const w = e(u), h = k(u), z = low(u); return [[-w - .45, -.6, .1], [-w - .7, 1.3 * h - .3 - z, .35], [-w - 1.1, 3.2 * h - .3 - z, .5], [-w - 1.9, 5 * h - .4 - z, .7], [-w - 3.4, 6.6 * h - .5 - z, 1]]; }, tones, { step: .8 }); Build.cliff(W, a, b, u => { const w = e(u), h = k(u), z = low(u); return [[-w - 1.7, 4.7 * h - .6 - z, .6], [-w - 2.6, 6.5 * h - .5 - z, 1], [-w - 5, 8.1 * h - .5 - z, 1], [-w - 9, 8.6 * h - 1 - z, 1], [-w - 13, 8.4 * h - 3 - z, .6]]; }, snow, { rough: 1.3 }); };
     face(18, n - 18);
@@ -293,9 +320,10 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { let y = 0; for (let i = 0; i < 2; i++) y += (.5 + i * .1) * hump(u - x * .5, U0 + i * 18, U0 + 17 + i * 18); /* the way up goes over two ribs of rock */ y -= 1.2 * hump(u, C0, C1) * (1 - bridge(x)); y += 1.35 * kicker(u, C0 - 16, 16, 2.4) * (1 - bridge(x)); /* over the cleft from a slab, or across the snow */
     y += 1.05 * smooth(K0, K0 + 20, u) * smooth(K1 + 2.4, K1, u) * smooth(4.4, .3, Math.abs(x)); /* a back of rock along the middle, that breaks off at its end */ for (let i = 0; i < 2; i++) y += .5 * hump(u + x * .5, K1 + 22 + i * 18, K1 + 39 + i * 18); return x < 0 ? y * smooth(1.5, .5, -x - W.wide(u)) : y; };
   const U0 = U(3006);
+  untame(W, 23, [[C0 - 18, C1 + 6]]);
   place(W, (W, g, q) => {
     const tones = [0x7a6d61, 0x695e54, 0x897c6f, 0x5c534b], snow = [0xe6edf4, 0xdde6ef, 0xeef3f8], ice = [0xbcd9e6, 0xa9cbdc, 0xd3e7ef], n = W.n, e = u => W.wide(u), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m;
-    Build.land(W, { R: 32, nx: 40, step: 1.2, rough: 1.3, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); { const L = [4, C0 - .1, C0 + 2.4, K1, K1 + 2.4, n - 4]; for (const i of [0, 1, 2, 3, 4]) Build.track(W, L[i], L[i + 1], 0x72675c, { rut: 0x4a4139, N: 14, faint: 1 }); }
+    Build.land(W, { R: 32, nx: 40, step: 1.2, rough: 1.3, bank: (u, x, d) => x < 0 ? 5 * smooth(1.2, 4.4, d) * smooth(14, 40, u) * smooth(n - 14, n - 40, u) : 0 }); scree(W, g, 52);
     // the mountain beside it, and in one place it hangs out over the track
     const k = u => smooth(18, 56, u) * smooth(n - 18, n - 56, u), low = u => 2.5 * (1 - smooth(0, .35, k(u))), roof = u => smooth(R0, R0 + 9, u) * smooth(R1, R1 - 9, u), wall = u => { const w = e(u), h = k(u), z = low(u), t = roof(u), N = [[-w - .45, -.6], [-w - .7, 1.4 * h - .3 - z], [-w - 1.1, 3 * h - .3 - z], [-w - 1.6, 4.4 * h - .4 - z], [-w - 2.3, 5.6 * h - .4 - z], [-w - 3.2, 6.6 * h - .5 - z], [-w - 4.6, 7.6 * h - .6 - z], [-w - 7.5, 8.3 * h - .9 - z], [-w - 12, 8.2 * h - 3 - z]], O = [[-w - .6, -.6], [-w - 1.9, 1.3], [-w - 2, 3.6], [-w - .6, 6.3], [-w + 3, 7.9], [.6, 8.4], [1.7, 9.6], [-w + 2.5, 11.4], [-w - 10, 11.8]], K = [.1, .35, .5, .6, .6, .6, .8, 1, .8]; return N.map((a, j) => [lerp(a[0], O[j][0], t), lerp(a[1], O[j][1], t), K[j]]); };
     Build.cliff(W, 18, n - 18, wall, tones, { step: .9 }); Build.cliff(W, 18, n - 18, u => { const p = wall(u), t = roof(u), up = lerp(.45 * smooth(.5, 1, k(u)), .55, t); return [[p[6][0] - .5, p[6][1] - .5, .5], [lerp(p[6][0], p[7][0], .3), lerp(p[6][1], p[7][1], .3) + up, .7], [p[7][0], p[7][1] + up, .9], [p[8][0], p[8][1] + up, .8]]; }, snow, { rough: 1.2 });
@@ -324,9 +352,10 @@ if (TRACK === 'pass') {
   const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, r0 = U(3612), P0 = U(3674), P1 = P0 + 34, F0 = U(3886), F1 = F0 + 17, B0 = U(3936), H0 = U(3990); Object.assign(W, { t0: U(3604), t1: U(3668), t2: U(3916), t3: U(3984) });
   W.bump = (u, x) => { let y = 0; for (let i = 0; i < 3; i++) y += (.4 + i * .14) * hump(u + x * .6, r0 + i * 17, r0 + 16 + i * 17); /* stones that have slid down lie across it in ridges */ y += 1.6 * kicker(u, P1 - 18, 18, 2.4) * clamp(.65 + x * .055, .2, 1.1); /* the gallery ends in the air, higher on the side of the drop */
     y -= .85 * hump(u, F0, F1); y += 1.15 * kicker(u, F0 - 14, 14, 2.4) * smooth(3.6, 2, Math.abs(x)); /* through the stream, or in the middle over a slab across it */ for (let i = 0; i < 2; i++) y += (.95 - i * .2) * hump(u - x * .4, H0 + i * 24, H0 + 23 + i * 24); return y; };
+  untame(W, 31, [[P0 - 4, P1 + 6], [F0 - 16, F1 + 6]]);
   place(W, (W, g, q) => {
     const n = W.n, e = u => W.wide(u), D = u => W.get(W.D, clamp(u, 0, n)), low = u => smooth(16.5, 21, D(u)), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], wood = [0x6a5038, 0x5c4632, 0x755a40, 0x503c2c], blades = new Geo(), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m, hung = u => smooth(P0 - 2, P0 + 7, u) * smooth(P1 + 5, P1 - 3, u);
-    Build.land(W, { R: 30, nx: 38, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : -4.5 * hung(u) * smooth(0, 2.2, d) }); { const L = [4, P0 - .5, P1 + 2.6, F0 - .1, F0 + 2.4, n - 4]; for (const i of [0, 2, 3, 4]) Build.track(W, L[i], L[i + 1], 0x74695e, { rut: 0x4a4139, N: 14, faint: 1 }); }
+    Build.land(W, { R: 30, nx: 38, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : -4.5 * hung(u) * smooth(0, 2.2, d) }); scree(W, g, 53);
     // the wall that holds up the mountain below the road
     const wallAt = (a, b) => Build.cliff(W, a, b, u => { const w = e(u), h = low(u) * smooth(a, a + 12, u) * smooth(b, b - 12, u), z = 1.2 * (1 - h); return [[-w - .4, -.6 - z, .1], [-w - .8, .9 * h - z, .5], [-w - 1, 1.9 * h - z, .7], [-w - 1.7, 2.9 * h - .1 - z, .9], [-w - 3.6, 3.2 * h - .7 - z, .8]]; }, tones, { step: 1.5, rough: 1.5 }), M = U(3812); wallAt(U(3600), M - 14); wallAt(M + 14, n - 34);
     // the gallery: planks on beams, held up from the rock below, with a rope along the open side
@@ -360,9 +389,10 @@ if (TRACK === 'pass') {
   W.bump = (u, x) => { let y = 2.3 * hump(u + x * .5, L0, L1) * clamp(.75 - x * .045, .35, 1.1); /* fallen stone lies across it, higher against the mountain */
     y -= SUNK * (u < A1 ? out(x) * smooth(A0, A0 + 16, u) : lerp(out(x), smooth(-6.6, -3.8, x), smooth(A1, A1 + 2.4, u)) * smooth(A1 + 24, A1 + 5, u)); y += .5 * kicker(u, A1 - 14, 14, 2.4) * (1 - out(x)); /* the inner half breaks off at its end */
     const g = smooth(G0, G0 + 18, u) * smooth(G1, G1 - 16, u); if (g > 0) y += g * (2.3 * smooth(.8, 9, Math.abs(x - bed(u))) - .5); /* the gully */ y += 1.15 * (kicker(u, J0, 15, 2.4) * smooth(.9, -.9, x) + kicker(u, J0 + 13, 15, 2.4) * smooth(-.9, .9, x)); return y; };
+  untame(W, 47, [[A0, A1 + 8], [G0, J2 + 16]]);
   place(W, (W, g, q) => {
     const n = W.n, e = u => W.wide(u), D = u => W.get(W.D, clamp(u, 0, n)), low = u => smooth(16.5, 21, D(u)), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650], tar = [0x55544f, 0x4a4945, 0x605e58], blades = new Geo(), onRoadside = (p, u, m) => Math.abs(nearRoad(p, W.get(W.S, clamp(u, 0, n)), 4).d) < TRK.W / 2 + m, lie = p => p.setY(TRK.ground(p.x, p.z)), M = U(6666);
-    Build.land(W, { R: 30, nx: 40, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : 0 }); { const L = [4, A0 + 6, A1 - .1, A1 + 2.4, J0 - 3, J1 - .1, J1 + 2.4, J2 - .1, J2 + 2.4, n - 4], c = i => i === 1 ? [0x6b6963, 0x55534f] : i > 3 && i < 8 ? [0x6e6b64, 0x595650] : [0x74695e, 0x5a5047]; for (let i = 0; i < 9; i++) { const [a, b] = c(i); Build.track(W, L[i], L[i + 1], a, { rut: b, N: 14, fade: [4, n - 4] }); } }
+    Build.land(W, { R: 30, nx: 40, step: 1, rough: 1.2, brow: 2.6, bank: (u, x, d) => x < 0 ? 2.7 * smooth(.7, 2.6, d) * low(u) : 0 }); scree(W, g, 54); { const L = [A0 + 6, A1 - .1, A1 + 2.4]; for (const i of [0, 1]) Build.track(W, L[i], L[i + 1], 0x6b6963, { rut: 0x55534f, N: 14 }); } /* only the piece of old asphalt is left */
     const wallAt = (a, b) => Build.cliff(W, a, b, u => { const w = e(u), h = low(u) * smooth(a, a + 12, u) * smooth(b, b - 12, u), z = 1.2 * (1 - h); return [[-w - .4, -.6 - z, .1], [-w - .8, .9 * h - z, .5], [-w - 1, 1.9 * h - z, .7], [-w - 1.7, 2.9 * h - .1 - z, .9], [-w - 3.6, 3.2 * h - .7 - z, .8]]; }, tones, { step: 1.5, rough: 1.5 }); wallAt(U(6468), M - 16); wallAt(M + 16, n - 34);
     // what is left of the asphalt: its line, and the broken edge along the half that has sunk
     const paint = new THREE.MeshStandardMaterial({ color: 0xd9d2bd, roughness: .95, transparent: true, opacity: .62, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }); for (let u = A0 + 9; u < A1 - 5; u += 7.5) Build.strip(W, u, u + 3 - q() * .8, .5, () => [[-1.05, .05], [-.88, .05]], paint, { cast: false }).renderOrder = 2;
