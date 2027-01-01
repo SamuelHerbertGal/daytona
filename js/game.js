@@ -1,6 +1,6 @@
 // Race simulation, camera, rendering and HUD.
 const LAPS = TRK.laps, CARS_ON_TRACK = 10;
-const PAY = [12000, 8000, 6000, 4500, 3200, 2200, 1400, 800, 300, 0];
+const PAY = [30000, 18000, 12000, 8000, 5500, 4000, 2800, 1800, 1000, 500];
 const WEAPONS = [
   { id: 'pistol', name: 'Roof pistol', price: 1500, ammo: 60, rate: 4, dmg: 9, range: 90, blurb: 'Cheap, accurate, reliable. Sets off red barrels and shatters glass.' },
   { id: 'grenade', name: 'Grenades', price: 4500, ammo: 6, rate: 1, dmg: 45, range: 60, blurb: 'Lobbed ahead, or dropped behind while you look back. Hits everyone nearby. Two bring down a brick wall, three open the vault.' },
@@ -228,7 +228,7 @@ const Game = {
     if (racing && P.fin && !P.out) { P.out = 1; this.finish(); }
     const lap = clamp(Math.floor(P.s / TRK.LAP) + 1, 1, LAPS); if (racing && lap > P.lap) { P.lap = lap; if (racing && lap > 1 && this.players.length < 2) this.autosave(); if (lap > 1) UI.msg(TRK.long ? `Stage ${lap}: ${RD.stages[lap - 1]}` : lap === LAPS ? 'White flag. Last lap!' : `Lap ${lap} of ${LAPS}`, 1); } });
   },
-  finish() { if (this.views < 2) Save.opt.q = [this.scale, this.msaa || 4]; const place = this.rank.indexOf(this.P); if (this.players.every(p => p.out)) this.state = 'over'; if (this.P === this.players[0]) Save.races++; if (!place) Save.wins++; this.scored?.(place, items); const items = this.payday(place), pay = items.reduce((a, q) => a + q[1], 0), rec = pay > (Save.bestPay || 0); if (rec) Save.bestPay = pay; Save.race = null; Save.money += pay; const t = this.time; if (!Save.best || t < Save.best) Save.best = t; save(); this.result = this.P.result = { place, pay, t, items, rec }; Snd.play('go'); if (this.state === 'over') { const rank = this.rank, r = this.players[0].result; this.raceOver?.(rank); setTimeout(() => { if (this.rank === rank || this.state === 'over') UI.results(r, rank); }, 1800); } },
+  finish() { if (this.views < 2) Save.opt.q = [this.scale, this.msaa || 4]; const place = this.rank.indexOf(this.P); if (this.players.every(p => p.out)) this.state = 'over'; if (this.P === this.players[0]) Save.races++; if (!place) Save.wins++; this.scored?.(place, items); const items = this.payday(place), pay = items.reduce((a, q) => a + q[1], 0), rec = pay > (Save.bestRace || 0); if (rec) Save.bestRace = pay; Save.race = null; Save.money += pay; const t = this.time; if (!Save.best || t < Save.best) Save.best = t; save(); this.result = this.P.result = { place, pay, t, items, rec }; Snd.play('go'); if (this.state === 'over') { const rank = this.rank, r = this.players[0].result; this.raceOver?.(rank); setTimeout(() => { if (this.rank === rank || this.state === 'over') UI.results(r, rank); }, 1800); } },
   // ---- put a car in the world ----
   place(c, dt) {
     const g = c.G, p = this.v[1]; TRK.pos(c.s, c.d, 0, p); TRK.basis(c.s, c.d, this.M); const old = this.v[2].copy(c.wpos); g.position.copy(p); g.position.y += (c.wy || 0) + c.h + this.groundY(c.s, c.d); g.quaternion.setFromRotationMatrix(this.M); g.rotateY(Math.PI - c.psi - (c.slide || 0)); /* models face +z */ if (c.slide && !c.h) { g.translateY(Math.abs(c.slide) * .13); g.rotateZ(c.slide * .15); } // in a drift the whole car banks into the turn
