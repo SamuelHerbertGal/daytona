@@ -124,15 +124,45 @@ Object.assign(Build, {
   coins(W, L) { const k = Game.picks.find(p => p.k === 'cash')?.m; if (k) for (const [u, x] of L) { const m = k.clone(), p = W.pos(u, x), q = nearRoad(p, W.get(W.S, u)), d = slopeD(q.s, q.d); Game.scene.add(m); Game.picks.push({ k: 'cash', m, s: q.s, d, h: p.y - TRK.pos(q.s, d).y, t: 0 }); } },
 });
 
+// a jump on the open fields: a fallen tree with earth washed against it, a farm's loading ramp with bales behind it, or the spoil bank of a water ditch. It is the ground's own height, so it is solid from every side
+function farmJump(W, g, kind, a, c, [h, len, drop, w, out], at, earth, q) {
+  const soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c), spoil = new THREE.Color(0x6a4a2c), wood = [0x9a7648, 0x86613a, 0xa8824e], P = (u, v, y = 0) => { const x = at(u, c + v); return W.pos(u, x, y - (W.bump?.(u, x) || 0)); }; // v = across from its middle, y = above the field
+  const skin = (u0, u1, half, up, col, mat) => { const nu = Math.round((u1 - u0) * 2), nv = Math.round(half * 4); Build.show(Build.grid(nu, nv, (i, j) => { const u = lerp(u0, u1, i / nu), v = (j / nv * 2 - 1) * half, p = W.pos(u, at(u, c + v), up); return [p.x, p.y, p.z]; }, { col: (i, j, p) => col(lerp(u0, u1, i / nu) - a, (j / nv * 2 - 1) * half, p) }), mat, { cast: true }); };
+  if (kind === 'ramp') {
+    skin(a, a + len + drop, out, .03, (u, v) => new THREE.Color(Math.abs(v) > w || u > len ? 0x5e4128 : wood[Math.floor(u / .55) % 3]).multiplyScalar(u % .55 < .08 ? .6 : 1), earth); // planks, and timber sides
+    for (const v of [-w, w]) { for (let u = 2.5; u <= len; u += 2.5) { const top = h * kicker(a + u, a, len, drop); Build.rod(g, P(a + u, v * 1.06, -.1), P(a + u, v * 1.06, top + .16), .1, { color: 0x5e4128, rough: 1 }); } }
+    for (const v of [-1.1, .9]) Build.bales(W, a + len + 4, at(a + len + 4, c + v)); // what it takes you over
+  } else {
+    const heap = kind === 'log' ? turf : spoil;
+    skin(a, a + len + drop, out, .03, (u, v, p) => heap.clone().lerp(soil, smooth(.15, .7, kicker(a + u, a, len, drop) * smooth(out, w * .4, Math.abs(v)) + .25 * wob(p[0] * .7, p[2] * .7) - .1)).multiplyScalar((u > len ? .6 : .8 + .4 * u / len) * (.85 + .3 * wob(p[0], p[2]))), earth);
+    for (let i = 0; i < 46; i++) { const u = q() * (len + drop), v = (i % 2 ? 1 : -1) * (out - .45 + q() * .9); Build.grass(g, P(a + u, v), [0x6c7a30, 0x5c7a2a, 0x8a7a3c][i % 3], .25 + q() * .35, q); } // grown in round its sides, not cut out with a knife
+    if (kind === 'log') { // the trunk lies along the lip, what is left of its crown at both ends
+      const u = a + len + .35; Build.rod(g, P(u, -w - .3, 1), P(u, w + .3, 1), .55, { r2: .42, seg: 10, color: 0x4a3524, rough: 1 }); for (const v of [-w - .3, w + .3]) Build.rod(g, P(u, v, 1), P(u, v * 1.02, 1), .36, { seg: 10, color: 0xb48a5a, rough: 1 });
+      for (let i = 0; i < 70; i++) { const v = w + .5 + q() * 2.4; Build.grass(g, P(u - 2 + q() * 4, v, q() * .7), [0x4a6a24, 0x5c7a2a, 0x7a7a30][i % 3], .45 + q() * .35, q); }
+      for (let i = 0; i < 4; i++) Build.rod(g, P(u - .6 + q(), w + .4 + i * .5, .9), P(u + q() * 3 - 1.5, w + 1.6 + q() * 1.6, .2 + q() * 1.2), .09, { color: 0x4a3524, rough: 1 });
+    } else { // the ditch it was dug out of, full of water, just beyond
+      const u0 = a + len + 3, u1 = u0 + 7, half = out + 3.5, edge = (u, v) => Math.min(smooth(0, 1.6, u - (u0 - a)), smooth(0, 1.6, u1 - a - u), smooth(half, half - 2.5, Math.abs(v)));
+      skin(u0, u1, half, .04, (u, v, p) => new THREE.Color(0x55704a).lerp(new THREE.Color(0x4a3420), 1 - smooth(.35, .75, edge(u, v) + .3 * wob(p[0], p[2]) - .15)), earth);
+      skin(u0 + 1.4, u1 - 1.4, half - 1.8, .06, () => new THREE.Color(0x33504c), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .35, side: THREE.DoubleSide }));
+      for (let i = 0; i < 60; i++) { const v = (q() * 2 - 1) * (half - 1); Build.grass(g, P((i % 2 ? u0 + .6 : u1 - .6) + q() * .6 - .3, v), 0x6c7a30, .5 + q() * .4, q); }
+      for (let i = 0; i < 14; i++) Build.rock(g, P(a + q() * len, (q() < .5 ? -1 : 1) * (out + q())), .16 + q() * .2, [0x5f4228, 0x7a5633, 0x857a6a][i % 3], q);
+    }
+  }
+  Build.coins(W, [0, 1].map(i => [a + len + 16 + i * 10, at(a + len + 16 + i * 10, c)])); // and what is in it for you
+}
+
 if (TRACK === 'dirt' || TRACK === 'highway') {
   const DIRT = TRACK === 'dirt', edge = TRK.W / 2;
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
   // Each: side, from, to, how far out the fence stands. On the right of the dirt road it stands nearer, in front of the barn. On the highway only the right side (the left is the middle barrier and the oncoming lanes), and a wider road, so everything stands further out
   for (const [id, side, s0, s1, far] of DIRT ? [['home', 1, 30, 505, 36], ['paddock', -1, 72, 505, 33] /* from behind the grandstand */, ['orchard', -1, 838, 1096, 36], ['stubble', 1, 1215, 2785, 25], ['fallow', -1, 1465, 2160, 36], ['meadows', -1, 2685, 3700, 36], ['runup', 1, 3015, 3310, 36]] : [['farm0', 1, 100, 1540, s => lerp(28, 39, smooth(940, 1040, s))] /* right after the start: nearer the road in front of the tower blocks, then wider (a tower block stands near its end) */, ['farm2', 1, 2115, 2750, 44], ['farm3', 1, 3192, 4240, 44], ['farm4', 1, 5080, 6515, 44], ['farm5', 1, 7300, 8690, 44], ['farm6', 1, 9360, 10570, 44] /* up to the second rest stop */]) {
     const W = openGround(id, side, s0, s1, far), L = W.n, out = u => typeof far === 'function' ? far(s0 + u) : far /* how far out the fence stands, u metres along */; W.carve = 0; // the ground stays as it is
-    const lumps = []; for (let u = 95, i = 0; u < L - (L < 500 ? 70 : 140) /* a short field has something up to nearer its end */; u += 85, i++) lumps.push([u, i % 3, DIRT ? 16.5 + (i * 5.3) % (out(u) - 22) : edge + 10 + (i * 5.3) % (out(u) - edge - 15)]); /* how far along, what, and how far out a heap lies */ // something every second or two: by turns a heap of earth to fly off, hay, crows
+    const lumps = []; for (let u = 95, i = 0; u < L - (L < 500 ? 70 : 140) /* a short field has something up to nearer its end */; u += 85, i++) lumps.push([u, i % 3, DIRT ? 16.5 + (i * 5.3) % (out(u) - 22) : edge + 10 + (i * 5.3) % (out(u) - edge - 15)]); /* how far along, what, and how far out */ // something every second or two: hay, crows, money
+    // here and there something to fly off, each one different and made of what is round it (never a row of look-alike heaps): [kind, where along the road]
+    const J = (DIRT ? { home: ['ramp', 380], orchard: ['log', 933], meadows: ['ditch', 3035] } : { farm2: ['ditch', 2210], farm5: ['ramp', 7650] })[id], jump = J && lumps.find(l => !l[1] && s0 + l[0] === J[1]), JUMP = J && { log: [1.5, 12, 3, 3.6, 4.8], ditch: [1.2, 11, 2.5, 3.4, 4.8], ramp: [1.5, 10, 1.5, 2.3, 3.2] }[J[0]]; // [height, length, drop behind, half width, where its sides reach the ground]
+    const rise = (u, d) => { if (!jump) return 0; const [h, len, drop, w, out] = JUMP; return h * kicker(u, jump[0], len, drop) * smooth(out, w, Math.abs(d - jump[2])); };
     const at = (u, d) => side * d - W.get(W.D, u); // d metres out from the middle of the road, as a place across the field
-    W.bump = (u, x) => { const d = side * (W.get(W.D, u) + x); let y = DIRT ? -.62 * smooth(9, 12.5, d) : -.6 * clamp((d - edge - .2) / 3.8, 0, 1) /* down the bank of the road */; for (const [a, kind, c] of lumps) if (!kind && u > a - 1 && u < a + 24) y += 1.6 * kicker(u, a, 16, 6) * smooth(5, 1.2, Math.abs(d - c)); return y; };
+    W.bump = (u, x) => { const d = side * (W.get(W.D, u) + x); let y = DIRT ? -.62 * smooth(9, 12.5, d) : -.6 * clamp((d - edge - .2) / 3.8, 0, 1) /* down the bank of the road */; return y + rise(u, d); };
     for (const r of DIRT ? RAMPS.filter(r => !r.trail && r.s > s0 && r.s < s1 && r.d * side + r.w / 2 > 8) : []) { let a = 0; while (W.S[a] < r.s) a++; let b = a; while (W.S[b] < r.s + r.len) b++; // a jump on the road that reaches a little way into the field: a car eases past its side
       (W.posts = W.posts || []).push({ u: (a + b) / 2, d: r.d, r: r.w / 2, l: (b - a) / 2 + 3, h: r.hgt, firm: 1 }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     // other things that stand on a field: the big barn under the jump, the piers and the crane of the unfinished bridge, the post of the speed camera (each at s, d metres from the middle of the road)
@@ -140,12 +170,13 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
       for (const [u, kind, c] of lumps) {
-        if (!kind) Build.show(Build.grid(23, 14, (i, j) => { const half = 2.6 + 2.4 * Math.sqrt(Math.max(0, Math.sin(Math.PI * i / 22))), v = W.pos(u + i, at(u + i, c + (j / 7 - 1) * half), .03); /* rounded at both ends */ return [v.x, v.y, v.z]; }, { col: (i, j, p) => turf.clone().lerp(soil, smooth(.15, .7, kicker(u + i, u, 16, 6) * smooth(5, 1.2, Math.abs(j / 7 - 1) * (2.6 + 2.4 * Math.sqrt(Math.max(0, Math.sin(Math.PI * i / 22))))) + .25 * wob(p[0] * .7, p[2] * .7) - .1)).multiplyScalar((i > 16 ? .6 : .8 + .4 * i / 16) * (.85 + .3 * wob(p[0], p[2]))) }), earth, { cast: true }); // the heap of earth: grown over at its foot, bare and lighter up to its crest, dark behind it
+        if (!kind) continue; // the jumps are built below
         const d = lerp(DIRT ? 15 : edge + 7, out(u) - 6, q()), x = at(u, d);
         if (kind === 1) { Build.bales(W, u, x); Build.bales(W, u + 9, at(u + 9, d + (q() - .5) * 6)); }
         else if (kind === 2) { Build.crows(W, [0, 1, 2, 3, 4, 5].map(i => [u + i * 1.3 + q(), at(u, d + (q() - .5) * 6)])); Build.coins(W, [0, 1, 2].map(i => [u + 22 + i * 12, at(u + 22 + i * 12, out(u) - 4)])); }
         else Build.coins(W, [[u + 30, at(u + 30, d)]]);
       }
+      if (jump) farmJump(W, g, J[0], jump[0], jump[2], JUMP, at, earth, q);
       const e = u => side * (W.wide(u) + .5), wood = [0x8a6a44, 0x7a5c3a, 0x6a4e30]; // the fence at the far side, and at both ends in to the road
       for (let u = 1; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
       for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (out(u) - 13); if (d < (DIRT ? 11.5 : edge + 4.5)) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
