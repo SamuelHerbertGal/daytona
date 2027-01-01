@@ -332,6 +332,77 @@ function farmyard(W, side, u0, at) {
   };
 }
 
+// the first city, right of the highway: no farm fields between the tower blocks. A building site with a plank ramp up a spoil heap, then a petrol station's forecourt,
+// then the gravel lot behind it. The big things are solid (the car is eased round them), the small ones fly apart. s = along the road, d = metres right of its middle
+function townYards(W, side, at) {
+  const U = s => { let u = 0; while (u < W.n && W.S[u] < s) u++; return u; }, END = U(975), FOOT = U(372), LEN_ = 10, TOP = 1.5;
+  const rise = (u, d) => u < FOOT - 1 || u > FOOT + 14 ? 0 : TOP * kicker(u, FOOT, LEN_, 2.5) * smooth(3.4, 2.1, Math.abs(d - 19.5));
+  const solid = (s, d, r, l, h) => (W.posts = W.posts || []).push({ u: U(s), d: side * d, r, l, h, town: 1, firm: 1 });
+  solid(262, 18, 1.5, 2.1, 1.7) /* drain pipes */; solid(318, 23, 1.4, 2.4, 3.2) /* the digger */; solid(452, 22.5, 1.3, 1.9, 1.6) /* a skip */;
+  for (const s of [640, 664]) for (const d of [16.5, 24]) solid(s, d, .22, .22, 5); for (const s of [646, 658]) solid(s, 20.2, .45, .7, 1.8); solid(866, 23.5, 1.3, 1.9, 1.6);
+  const draw = (W, g, q) => {
+    const P = (s, d, y = 0) => W.pos(U(s), at(U(s), d), y), box = (s, d, y, l, h, w, o) => Build.box(g, W, U(s), at(U(s), d), y, l, h, w, o), rod = (a, b, r, o) => Build.rod(g, a, b, r, o), make = f => { const k = new Geo(); f(k); return k.build(); }, thing = (s, d, o, parts) => Build.smash(W, { u: U(s), x: at(U(s), d), pay: 50, ...o }, parts);
+    const conc = { color: 0xb4b0a6, rough: .9 }, steel = { color: 0x8a9096, rough: .45, metal: .7 }, black = { color: 0x1a1b1e, rough: .85 }, yellow = { color: 0xe0a414, rough: .5 }, wood = { color: 0x9a7648, rough: .95 }, glass = { color: 0x24343e, rough: .15, metal: .5 }, mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+    // what the ground is: trodden earth, concrete, gravel. It lies on the ground you drive on and dips under at its rim, so it ends in nothing
+    const floor = (s0, s1, d0, deep, col, up) => { const a = U(s0), b = U(s1), nu = Math.round(b - a), far = u => Math.min(deep, side * W.get(W.D, u) + W.wide(u) + .5), nv = Math.round((deep - d0) / .7); Build.show(Build.grid(nu, nv, (i, j) => { const u = lerp(a, b, i / nu), f = Math.max(d0, far(u)), d = lerp(d0, f, j / nv), rim = !i || i === nu || !j; const p = W.pos(u, at(u, d + (!j ? .35 * Math.sin(u * .7) : 0)), rim ? -.7 : up); return [p.x, p.y, p.z]; }, { col: (i, j, p) => col(p[0], p[2], lerp(a, b, i / nu), lerp(d0, deep, j / nv)) }), mat, { cast: false }); };
+    const shade = (c, x, z, k = .3) => new THREE.Color(c).multiplyScalar(1 - k / 2 + k * wob(x * .35, z * .35));
+    floor(150, 545, 12.6, 40, (x, z) => shade(0x8a6a48, x, z, .45).lerp(new THREE.Color(0x5a4430), smooth(.45, .75, wob(x * .11, z * .11))), .06);
+    floor(575, 735, 12.6, 40, (x, z, u, d) => shade(0xa9a69c, x, z, .14).multiplyScalar(wob(x * .9, z * .9) > .72 && Math.abs(d - 20) < 3 ? .6 : (u % 6 < .7 ? .84 : 1)), .075);
+    floor(765, 955, 12.6, 40, (x, z) => shade(0x7c766c, x, z, .5), .065);
+    for (const [a, b] of [[160, 540], [780, 950]]) for (let i = 0; i < (b - a) * .5; i++) { const s = a + q() * (b - a), d = 13 + q() * 14; if (d > 27 || (s > 366 && s < 392 && Math.abs(d - 19.5) < 4)) continue; Build.rock(g, P(s, d, .04), .06 + q() * q() * .15, [0x9a8a70, 0x6e5a42, 0xb4b0a6][q() * 3 | 0], q, .6); }
+    // along the far side: a painted hoarding round the site, a low white wall behind the forecourt, wire netting round the lot
+    const e = u => side * (W.wide(u) + .55), yaw = u => -side * Math.atan(W.wide(u + 1.5) - W.wide(u - 1.5));
+    for (let u = 1; u < END - 1; u += 3) { const s = W.S[u + 1], x = e(u + 1.5), L = Math.hypot(3, W.wide(u + 3) - W.wide(u)) + .06, o = { yaw: -side * Math.atan((W.wide(u + 3) - W.wide(u)) / 3) };
+      if (s < 555) { Build.box(g, W, u + 1.5, x, .55, L, 2.5, .12, { color: Math.floor(u / 12) % 3 ? 0x2a5a8a : 0xd8d4c8, rough: .8, ...o }); Build.box(g, W, u + 1.5, x, 1.86, L, .14, .2, { color: 0x5a4430, rough: .95, ...o }); }
+      else if (s < 752) { Build.box(g, W, u + 1.5, x, .1, L, 1.5, .3, { color: 0xe4e0d4, rough: .9, ...o }); Build.box(g, W, u + 1.5, x, .92, L, .14, .4, { color: 0x2a7a4a, rough: .7, ...o }); }
+      else { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); rod(a.clone().setY(a.y - .5), a.clone().setY(a.y + 1.9), .07, steel); for (const h of [.3, .65, 1, 1.35, 1.85]) rod(a.clone().setY(a.y + h), b.clone().setY(b.y + h), h > 1.8 ? .045 : .016, steel); for (let k = 0; k < 6; k++) { const m = a.clone().lerp(b, k / 6), n = a.clone().lerp(b, (k + 1) / 6); rod(m.clone().setY(m.y + .2), n.clone().setY(n.y + 1.8), .012, steel); rod(m.clone().setY(m.y + 1.8), n.clone().setY(n.y + .2), .012, steel); } } }
+    // ---- the building site ----
+    box(214, 30.4, 1.4, 6, 2.6, 2.5, { color: 0xd8d2c0, rough: .8 }); box(214, 30.4, 2.78, 6.2, .18, 2.7, steel); box(212.6, 29.1, 1.05, 1, 2, .1, { color: 0x2a4a66, rough: .7 }); for (const s of [214.6, 216]) box(s, 29.1, 1.6, 1, .9, .1, glass);
+    const pipe = (s, d, y, r) => { const a = P(s - 1.9, d, y), b = P(s + 1.9, d, y), m = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())).setPosition(a.clone().lerp(b, .5)), L = a.distanceTo(b); g.add(new THREE.CylinderGeometry(r, r, L, 18, 1, true), { m, ...conc }); g.add(new THREE.CylinderGeometry(r * .8, r * .8, L, 18, 1, true), { m, color: 0x4a4844, rough: 1 }); for (const k of [-.5, .5]) g.add(new THREE.TorusGeometry(r * .9, r * .11, 6, 20), { m: m.clone().multiply(new THREE.Matrix4().makeTranslation(0, k * L, 0)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), ...conc }); };
+    pipe(262, 17.25, .55, .58); pipe(262, 18.65, .55, .58); pipe(262, 17.95, 1.55, .58);
+    { const s = 318, d = 23; for (const w of [-1.05, 1.05]) { box(s, d + w, .36, 3.8, .66, .55, black); box(s, d + w, .36, 3.2, .34, .6, steel); } box(s - .4, d, 1.15, 2.8, .9, 2.2, yellow); box(s + .1, d - .55, 2.25, 1.4, 1.35, .95, yellow); box(s + .1, d - .55, 2.35, 1.44, .85, 1, glass); box(s + .1, d - .55, 2.97, 1.5, .12, 1.05, yellow); rod(P(s + .8, d + .4, 1.3), P(s + 3.2, d + .4, 3.5), .2, yellow); rod(P(s + 3.2, d + .4, 3.5), P(s + 4.5, d + .4, .9), .15, yellow); rod(P(s + .9, d + .4, 1.1), P(s + 2.2, d + .4, 2.6), .07, steel); box(s + 4.6, d + .4, .5, .8, .6, 1.1, { ...black, pitch: .4 }); }
+    const skip = (s, d) => { box(s, d, .75, 3, 1.15, 2.2, yellow); box(s, d, 1.34, 3.2, .1, 2.4, black); for (const k of [-1, 1]) box(s + k * 1.6, d, .85, .5, .9, 2.1, { ...yellow, pitch: k * .55 }); for (let i = 0; i < 7; i++) box(s - 1.2 + i * .4, d + (q() - .5) * 1.2, 1.4 + q() * .15, .25 + q() * .4, .12, .9, { ...wood, yaw: q() * 3 }); };
+    skip(452, 22.5);
+    // planks up a spoil heap, and what it throws you over
+    Build.show(Build.grid(20, 8, (i, j) => { const u = FOOT + i / 20 * LEN_, d = 17.6 + j / 8 * 3.8, p = W.pos(u, at(u, d), .11); return [p.x, p.y, p.z]; }, { col: (i, j) => new THREE.Color([0x9a7648, 0x86613a, 0xa8824e][j / 2 & 1 ? 1 : i / 7 | 0]).multiplyScalar(j % 2 ? 1 : .86) }), mat, { cast: true });
+    for (const d of [17.6, 21.4]) for (let k = 2; k <= LEN_; k += 2) rod(W.pos(FOOT + k - .1, at(FOOT + k, d), -rise(FOOT + k - .1, d) - .2), W.pos(FOOT + k - .1, at(FOOT + k, d), .22), .09, { color: 0x5e4128, rough: 1 });
+    const drum = make(k => { k.cyl(.3, .3, .9, 14, { color: 0x2a6a8a, rough: .5, metal: .5 }); for (const y of [-.25, .25]) k.add(new THREE.TorusGeometry(.305, .02, 5, 16), { at: [0, y, 0], rot: [Math.PI / 2, 0, 0], ...steel }); });
+    thing(391, 19.5, { l: .8, w: 1.4, h: 1, name: 'Drum roll', dust: [.4, .55, .65] }, [[drum, -.3, -.8, .45, null, .3], [drum, .2, -.05, .45, null, .3], [drum, -.2, .75, .45, null, .3]]);
+    Build.coins(W, [404, 416].map(s => [U(s), at(U(s), 19.5)]));
+    const brick = make(k => { k.box(.5, .2, .24, { color: 0xa84a30, rough: .95 }); }), pallet = make(k => { k.box(1.3, .08, 1.1, wood); });
+    for (const [s, d] of [[236, 19], [345, 16], [492, 23]]) { const parts = [[pallet, 0, 0, .08, null, .05]]; for (let y = 0; y < 3; y++) for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) parts.push([brick, -.3 + i * .6, -.4 + j * .27, .24 + y * .21, null, .1]); thing(s, d, { l: .8, w: .7, h: .9, name: 'Bricks!', dust: [.65, .3, .2] }, parts); }
+    const barrow = make(k => { k.box(.9, .35, .62, { at: [0, .5, 0], color: 0x4a6a3a, rough: .6, metal: .4 }); k.add(new THREE.TorusGeometry(.17, .07, 6, 14), { at: [.52, .22, 0], ...black }); for (const s of [-1, 1]) { k.box(1.5, .05, .05, { at: [-.15, .38, s * .25], ...steel }); k.box(.05, .36, .05, { at: [-.35, .18, s * .25], ...steel }); } });
+    thing(290, 24, { l: .9, w: .6, h: .8, name: 'Wheeled away', dust: [.55, .43, .28] }, [[barrow, 0, 0, 0, null, 0]]);
+    const panel = make(k => k.box(1.1, 2.2, .08, { color: 0x2a8a9a, rough: .6 })), lid = make(k => k.box(1.2, .1, 1.2, { color: 0xe4e4e0, rough: .6 }));
+    thing(489, 16.5, { l: .6, w: .6, h: 2.2, name: 'Flat pack', dust: [.5, .7, .75] }, [[panel, -.55, 0, 1.15, [0, Math.PI / 2, 0], .06], [panel, 0, -.55, 1.15, null, .06], [panel, 0, .55, 1.15, null, .06], [panel, .55, 0, 1.15, [0, Math.PI / 2, 0], .06], [lid, 0, 0, 2.3, null, .06]]);
+    // a building going up behind the hoarding
+    for (let f = 1; f <= 3; f++) box(300, 33.5, f * 3.2 - .6, 26 - (f === 3) * 9, .3, 8, conc); for (let s = 288; s <= 312; s += 6) for (const d of [30, 37]) { rod(P(s, d, -1), P(s, d, s < 305 ? 10.2 : 7), .22, conc); for (const k of [-.1, .1]) rod(P(s + k, d, s < 305 ? 10.2 : 7), P(s + k, d, s < 305 ? 11.2 : 8), .03, { color: 0x8a4a2a, rough: 1 }); }
+    // ---- the filling station ----
+    for (const s of [640, 664]) for (const d of [16.5, 24]) rod(P(s, d, -.3), P(s, d, 4.7), .16, { color: 0xd8d8d4, rough: .5, metal: .4 });
+    box(652, 20.25, 5, 30, .55, 10, { color: 0xe8e6de, rough: .5 }); for (const d of [15.2, 25.3]) box(652, d, 5, 30.1, .6, .12, { color: 0x1f8a52, glow: .5, rough: .5 }); for (const s of [644, 652, 660]) box(s, 20.25, 4.7, 2, .06, .7, { color: 0xfff4d8, glow: 1.6 });
+    box(652, 20.2, .13, 17, .14, 1.4, { color: 0xd8c44a, rough: .8 }); for (const s of [646, 658]) { box(s, 20.2, 1.05, .9, 1.7, .6, { color: 0x1f8a52, rough: .4 }); box(s, 20.2, 2.05, 1, .35, .68, { color: 0xe8e6de, glow: .35 }); for (const k of [-1, 1]) { box(s, 20.2 + k * .32, 1.4, .6, .4, .05, { color: 0x101418, glow: .1 }); box(s + .25, 20.2 + k * .34, .95, .12, .4, .08, black); } }
+    rod(P(610, 29.9, -.3), P(610, 29.9, 6.6), .14, steel); box(610, 29.9, 6, .3, 3, 2.4, { color: 0x1f8a52, rough: .5 }); for (let i = 0; i < 3; i++) for (const k of [-1, 1]) { box(610 + k * .17, 29.9, 6.8 - i * .85, .04, .55, 1.9, { color: 0x101418, rough: .5 }); for (let j = 0; j < 3; j++) box(610 + k * .2, 29.9 - .55 + j * .55, 6.8 - i * .85, .04, .38, .3, { color: [0xffc21a, 0xff5030, 0xe8e6de][i], glow: 1.4 }); }
+    box(690, 33, 1.6, 16, 4.2, 6, { color: 0xd8d0bc, rough: .9 }); box(690, 33, 3.86, 16.6, .35, 6.6, { color: 0x1f8a52, rough: .6 }); for (const s of [685, 689, 695]) { box(s, 29.95, 1.7, 3, 2, .1, { color: 0xffe0a0, glow: .6 }); box(s, 29.9, 1.7, .09, 2, .1, black); } box(692, 29.95, 1.35, 1.2, 2.5, .12, glass);
+    const tyre = make(k => k.add(new THREE.TorusGeometry(.34, .14, 8, 18), { rot: [Math.PI / 2, 0, 0], ...black })), stack = (s, d, n) => thing(s, d, { l: .6, w: .6, h: n * .27 + .2, name: 'Retreads', dust: [.25, .25, .27] }, Array.from({ length: n }, (_, i) => [tyre, (q() - .5) * .1, (q() - .5) * .1, .15 + i * .27, null, .15]));
+    stack(702, 23.5, 5); stack(704, 22.4, 3); stack(620, 17, 4); stack(795, 17, 4); stack(827, 24, 5); stack(829, 22.8, 4); stack(912, 20, 5);
+    const can = make(k => { k.cyl(.24, .24, .7, 12, { color: 0xb02a20, rough: .45, metal: .5 }); k.cyl(.1, .1, .08, 8, { at: [0, .39, 0], ...steel }); });
+    thing(628, 25, { l: .8, w: .8, h: .9, name: 'Oil change', dust: [.35, .25, .15] }, [[can, -.3, -.25, .35, null, .24], [can, .3, 0, .35, null, .24], [can, -.1, .35, .35, null, .24]]);
+    const shelf = make(k => k.box(1.6, .06, .5, steel)), jug = make(k => { k.box(.24, .34, .24, { color: 0x2a7ad8, rough: .35 }); k.cyl(.04, .04, .07, 8, { at: [0, .2, 0], color: 0xe8e6de, rough: .5 }); });
+    thing(676, 24.8, { l: .9, w: .5, h: 1.2, name: 'Wipers on', dust: [.4, .6, .85] }, [[shelf, 0, 0, .4, null, .05], [shelf, 0, 0, .95, null, .05], ...[-.55, -.18, .18, .55].flatMap(x => [[jug, x, 0, .6, null, .13], [jug, x, 0, 1.15, null, .13]])]);
+    const bin = make(k => { k.box(.7, 1, .7, { at: [0, .6, 0], color: 0x2a6a3a, rough: .6 }); k.box(.76, .1, .76, { at: [0, 1.15, 0], ...black }); for (const s of [-1, 1]) k.cyl(.1, .1, .08, 10, { at: [s * .3, .1, .3], rot: [0, 0, Math.PI / 2], ...black }); });
+    thing(718, 18, { l: 1.4, w: .6, h: 1.2, name: 'Bin day', dust: [.35, .45, .3] }, [[bin, -.6, 0, 0, null, 0], [bin, .6, .1, 0, [0, .2, 0], 0]]);
+    // ---- the lot behind it ----
+    skip(866, 23.5);
+    const crate = make(k => { k.box(.9, .9, .9, wood); for (const y of [-.38, .38]) k.box(.94, .1, .94, { at: [0, y, 0], color: 0x6e5436, rough: 1 }); });
+    for (const [s, d] of [[812, 20], [890, 16.5], [936, 22]]) thing(s, d, { l: 1, w: 1, h: 1.8, name: 'Crated', dust: [.6, .45, .25] }, [[crate, -.5, -.35, .45, null, .45], [crate, .5, .2, .45, [0, .3, 0], .45], [crate, 0, -.05, 1.35, [0, -.2, 0], .45]]);
+    for (const [s, d, c, n] of [[800, 33, 0x8a3a2a, 1], [815, 34, 0x2a5a8a, 2], [858, 33, 0x4a6a4a, 1], [922, 34, 0x9a7a2a, 2]]) for (let i = 0; i < n; i++) { box(s + i * .7, d, 1.1 + i * 2.6, 12, 2.6, 2.5, { color: c, rough: .65, metal: .3 }); for (let x = -5.5; x <= 5.5; x += .9) box(s + i * .7 + x, d - 1.28, 1.1 + i * 2.6, .12, 2.4, .05, { color: 0x2a2c30, rough: .8 }); }
+    Build.coins(W, [840, 852, 902].map(s => [U(s), at(U(s), 19)]));
+    Build.crows(W, [530, 531.5, 533, 748, 750, 751.5].map((s, i) => [U(s), at(U(s), 17 + i % 3 * 2.5)]));
+  };
+  const dust = (c, G, w) => { const d = side * (W.get(W.D, w.u) + w.x), s = W.get(W.S, w.u); if (w.up || c.v < 8 || d < TRK.W / 2 + 1.5 || s > 955 || s > 575 && s < 735) return; for (let i = 0; i < 2; i++) if (Math.random() < c.v / 80) G.fx.p(0, W.pos(w.u - 2, w.x + (i - .5) * 1.4, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 6, y: 1 + Math.random() * 2, z: c.vel.z * .3 + (Math.random() - .5) * 6 }, .8, .5, 2, [.5, .4, .28], .35, 3); };
+  return { END, rise, draw, dust, U, gone: [[0, U(545)], [U(575), U(755)], [U(765), END]] };
+}
+
 if (TRACK === 'dirt' || TRACK === 'highway') {
   const DIRT = TRACK === 'dirt', edge = TRK.W / 2;
   // the farmland beside the road, open ground out to a rail fence (see openGround): no track is painted on it, you drive on the fields themselves. They lie a little lower than the road.
@@ -344,6 +415,8 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
     const rise = (u, d) => { if (!jump) return 0; const [h, len, drop, w, out] = JUMP; return h * kicker(u, jump[0], len, drop) * smooth(out, w, Math.abs(d - jump[2])); };
     const at = (u, d) => side * d - W.get(W.D, u); // d metres out from the middle of the road, as a place across the field
     W.bump = (u, x) => { const d = side * (W.get(W.D, u) + x); let y = DIRT ? -.62 * smooth(9, 12.5, d) : -.6 * clamp((d - edge - .2) / 3.8, 0, 1) /* down the bank of the road */; return y + rise(u, d); };
+    const town = id === 'farm0' && townYards(W, side, at);
+    if (town) { const ground = W.bump; W.bump = (u, x) => ground(u, x) + town.rise(u, side * (W.get(W.D, u) + x)); for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i][0] < town.END + 15) lumps.splice(i, 1); W.step = (c, dt, G, w) => { easeRound(W, c, dt, G, w); town.dust(c, G, w); }; }
     for (const r of DIRT ? RAMPS.filter(r => !r.trail && r.s > s0 && r.s < s1 && r.d * side + r.w / 2 > 8) : []) { let a = 0; while (W.S[a] < r.s) a++; let b = a; while (W.S[b] < r.s + r.len) b++; // a jump on the road that reaches a little way into the field: a car eases past its side
       (W.posts = W.posts || []).push({ u: (a + b) / 2, d: r.d, r: r.w / 2, l: (b - a) / 2 + 3, h: r.hgt, firm: 1 }); W.step = (c, dt, G, w) => easeRound(W, c, dt, G, w); }
     // other things that stand on a field: the big barn under the jump, the piers and the crane of the unfinished bridge, the post of the speed camera (each at s, d metres from the middle of the road)
@@ -353,7 +426,7 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
     if (yard) for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i][0] > yard[0] - 30 && lumps[i][0] < yard[1]) lumps.splice(i, 1);
     const farm = yard && farmyard(W, side, yard[0], at);
     const ground = DIRT && roughGround(W, side, 1000 + Math.round(s0) * 7, u => Math.min(out(u), side * W.get(W.D, u) + W.wide(u)), [...(jump ? [[jump[0] - 6, jump[0] + 40]] : []), ...(yard ? [yard] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 4, p.u + p.l + 4])], id === 'stubble' ? (() => { let u = 0; while (u < L && W.S[u] < 2288) u++; return u; })() : null, yard);
-    const swell = fieldSwell(W, side, 400 + Math.round(s0), DIRT ? 12.5 : edge + 6, out, [...(jump ? [[jump[0] - 8, jump[0] + 45]] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 6, p.u + p.l + 6]), ...(yard ? [yard] : []), ...(id === 'stubble' ? [[W.S.findIndex(s => s >= 2278), W.S.findIndex(s => s >= 2300)]] : [])]);
+    const swell = fieldSwell(W, side, 400 + Math.round(s0), DIRT ? 12.5 : edge + 6, out, [...(jump ? [[jump[0] - 8, jump[0] + 45]] : []), ...(W.posts || []).filter(p => !p.yard).map(p => [p.u - p.l - 6, p.u + p.l + 6]), ...(yard ? [yard] : []), ...(town ? town.gone : []), ...(id === 'stubble' ? [[W.S.findIndex(s => s >= 2278), W.S.findIndex(s => s >= 2300)]] : [])]);
     const earth = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), soil = new THREE.Color(0x9a7040), turf = new THREE.Color(0x66702c);
     place(W, (W, g, q) => {
       for (const [u, kind, c] of lumps) {
@@ -365,10 +438,12 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
       }
       if (jump) farmJump(W, g, J[0], jump[0], jump[2], JUMP, at, earth, q);
       const e = u => side * (W.wide(u) + .5), wood = [0x8a6a44, 0x7a5c3a, 0x6a4e30]; // the fence at the far side, and at both ends in to the road
-      for (let u = 1; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
-      for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (out(u) - 13); if (d < (DIRT ? 11.5 : edge + 4.5)) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
+      const first = town ? town.END - 1 : 1; // the first city has its own boundary
+      for (let u = first; u < L - 3; u += 3) { const a = W.pos(u, e(u)), b = W.pos(u + 3, e(u + 3)); Build.rod(g, a.clone().setY(a.y - .2), a.clone().setY(a.y + 1.25), .09, { color: wood[2], rough: .95 }); for (const h of [.55, 1.05]) Build.rod(g, a.clone().setY(a.y + h), b.clone().setY(b.y + h), .06, { color: wood[q() * 2 | 0], rough: .95 }); }
+      for (let i = 0; i < L * .7; i++) { const u = 8 + q() * (L - 16), d = side * (W.get(W.D, u) + e(u)) - .7 - q() * q() * (out(u) - 13); if (d < (DIRT ? 11.5 : edge + 4.5) || town && u < town.END) { q(); continue; } Build.grass(g, W.pos(u, at(u, d), -.05), [0x8a7a3c, 0x7a8238, 0x9a8a48][i % 3], .3 + q() * .4, q); }
       if (ground) ground(g, q);
       if (farm) farm(W, g, q);
+      if (town) town.draw(W, g, q);
       swell();
       Build.show(g);
     });
