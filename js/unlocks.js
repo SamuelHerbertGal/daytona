@@ -7,7 +7,7 @@ const LOCKS = {
   grain: ['gun', 'hook'], heist: ['car', 'interceptor'], barn: ['special', 'stampede'], faith: ['special', 'boulder'],
 };
 CARS.push(
-  { id: 'tide', name: 'Tidebreaker', lock: 'water', price: 120000, top: 99, acc: 1.5, grip: 1.22, hp: 125, blurb: 'Drives on water. The lake is a road now, and your nitro fills up while you cross it.', paint: 0x12c4c8, colors: [0x12c4c8, 0xf4f6f8, 0xff6a3a, 0x14243c] },
+  { id: 'tide', name: 'Tidebreaker', lock: 'water', price: 120000, top: 99, acc: 1.5, grip: 1.22, hp: 125, blurb: 'Wet is home. It drives on the lake, keeps its grip in the rain, and water under its wheels fills the nitro.', paint: 0x12c4c8, colors: [0x12c4c8, 0xf4f6f8, 0xff6a3a, 0x14243c] },
   { id: 'tank', name: 'Vault Breaker', lock: 'vault', price: 120000, top: 93, acc: 1.35, grip: 1.08, hp: 300, mass: 3.2, blurb: 'Three tons of armor and a plow. Brick, steel, traffic: drive straight through it.', paint: 0x3a4048, colors: [0x3a4048, 0xd8a018, 0x7a1418, 0x4a5a34] },
   { id: 'jet', name: 'Jetstar', lock: 'roof', price: 160000, top: 108, acc: 1.75, grip: 1.28, hp: 120, blurb: 'A jet engine with a car attached. Comes with a fresh rocket every single lap.', paint: 0xf2f4f6, colors: [0xf2f4f6, 0x101216, 0xe01a28, 0x3a1a8c] },
   { id: 'interceptor', name: 'Interceptor', lock: 'heist', price: 90000, top: 104, acc: 1.7, grip: 1.3, hp: 160, mass: 1.3, blurb: 'You borrowed a police car. Traffic pulls over when it hears you coming, and the real police take twice as long to get angry.', paint: 0xf0f2f4, colors: [0xf0f2f4, 0x14171c, 0x123a8c, 0x5a1216] },
@@ -133,6 +133,15 @@ Object.assign(Game, {
   },
   diveBomb(c) { // hit the ground hard with the wings open
     c.wing = c.dive = 0; const p = c.wpos.clone().setY(c.wpos.y + .5); this.fx.boom(p, c.vel, 1.2); this.fx.rings[this.fx.ri].s = 4; Snd.play('boom'); this.shake = 1; this.award('stunt', 'Dive bomb', 1200); this.blastAt = c.G.position; this.blastProps(c.s, c.d, 14, 80, c); this.blastAt = null; for (const o of this.cars) if (o !== c && !o.wreck && !o.haul && Math.abs(this.gap(o, c)) < 22 && this.inReach(c.G.position, o.G.position, 22)) this.hurt(o, 999, c, 0, 'stomp');
+  },
+  // The Tidebreaker is at home in the wet. Rain fills its nitro slowly; puddles, mud and shallow water quickly. It leaves a wake you can see. Snow and ice are ordinary ground to it
+  wetHome(c, dt) {
+    if (c.id !== 'tide' || this.T.snow || c.air || c.lift || c.ride || c.roof || c.space || c.heli || c.skims || !c.way && c.h > .5 || c.d < -50 && this.onLake(c) /* the lake has its own: boating */) return;
+    const deep = this.T.wet && c.patch > 0 || this.time - (c.wadeAt ?? -9) < .15 /* set by the side paths with water in them */ || this.spills?.some(w => w.t > 1.4 && w.t < SPILL - 2 && Math.abs(lapGap(c.s, w.s)) < w.L * .85);
+    if (!deep && !this.T.wet || c.v < 8) return;
+    c.nitro = Math.min(1, c.nitro + dt * (deep ? .3 : .07)); if (!c.wetTold && this.time > 3) { c.wetTold = 1; UI.msg('Wet: your nitro is filling up'); }
+    const side = this.wk = (this.wk || new THREE.Vector3()).setFromMatrixColumn(c.G.matrixWorld, 0), at = this.wk2 = this.wk2 || new THREE.Vector3();
+    for (const q of [-1, 1]) { if (!deep && Math.random() > .6) continue; const out = q * (deep ? 3 + Math.random() * 4 : 2 + Math.random() * 2); c.G.localToWorld(at.set(q * c.wid * .55, .15, -c.len * .48)); this.fx.p(0, at, { x: c.vel.x * .78 + side.x * out, y: deep ? 3.5 + Math.random() * 3 : 1.8 + Math.random() * 1.6, z: c.vel.z * .78 + side.z * out }, deep ? .6 : .45, .4, deep ? 2 : 1.3, [.74, .85, .96], deep ? .4 : .24, 14); } // the same drops and mist as any other water here
   },
   boating(c, dt) { // the Tidebreaker on the lake
     c.nitro = Math.min(1, c.nitro + dt * .22); c.boat = (c.boat || 0) + dt; if (c.boat > 1) { c.boat = 0; this.award('stunt', 'Driving on water', 350, false); } if (this.T.wet && !(c.charged > 0) && c.boatLap !== c.lap) { c.boatLap = c.lap; this.charge(c, 'The storm water charged you up!'); }
