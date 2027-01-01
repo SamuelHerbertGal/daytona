@@ -227,8 +227,11 @@ function cityGround({ pts, away }) {
   const box = (b, m, col) => { c.fillStyle = col; c.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => { const a = i * (b.w + m), e = j * (b.l + m); c.lineTo(X(b.x + a * b.c + e * b.s), Z(b.z - a * b.s + e * b.c)); }); c.fill(); };
   const taken = (x, z, m) => TRK.solids.some(b => { const i = x - b.x, j = z - b.z; return Math.abs(i * b.c - j * b.s) < b.w + m && Math.abs(i * b.s + j * b.c) < b.l + m; });
   // car parks and greens in the open spots
-  const parks = [];
-  for (let x = x0 + 300; x < x0 + size - 300; x += 38) for (let z = z0 + 300; z < z0 + size - 300; z += 38) { const r = Q(), a = away(x, z); if (a < 66 || a > 330 || r > .62 || taken(x, z, 15) || CITY.inEdge(x, z) < 16) continue; box({ x, z, c: 1, s: 0, w: 14, l: 13 }, 2, '#f00'); box({ x, z, c: 1, s: 0, w: 14, l: 13 }, 0, r < .42 ? '#00f' : '#ff0'); if (r < .42) parks.push([x, z]); }
+  const parks = [], greens = [], plot = (x, z, w, l, car) => { box({ x, z, c: 1, s: 0, w, l }, 2, '#f00'); box({ x, z, c: 1, s: 0, w, l }, 0, car ? '#00f' : '#ff0'); (car ? parks : greens).push([x, z, w, l]); };
+  for (let x = x0 + 300; x < x0 + size - 300; x += 34) for (let z = z0 + 300; z < z0 + size - 300; z += 34) { const r = Q(), a = away(x, z); if (a < 60 || a > 330 || CITY.inEdge(x, z) < 14) continue;
+    if (!taken(x, z, 15)) plot(x, z, 14, 13, r < .45);
+    else for (const [i, j] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) if (away(x + i, z + j) > 60 && !taken(x + i, z + j, 9.5)) plot(x + i, z + j, 7, 7); // a small green where a big one does not fit
+  }
   for (const b of TRK.solids) if (b.top > 2) box(b, 3.5, '#f00');
   const line = (L, w, col, dash = []) => { c.strokeStyle = col; c.lineWidth = w * k; c.lineCap = 'butt'; c.lineJoin = 'round'; c.setLineDash(dash.map(d => d * k)); c.beginPath(); L.forEach(([x, z], i) => i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z))); c.stroke(); c.setLineDash([]); };
   const cross = RD.streets.map(s => { const a = TRK.pos(s, -RD.W / 2 - 150, 0, V), A = [a.x, a.z], b = TRK.pos(s, RD.W / 2 + 150, 0, V); return [A, [b.x, b.z]]; });
@@ -238,7 +241,7 @@ function cityGround({ pts, away }) {
       const ok = away(x, z) > BACKSTREET - 2.5 && !(q > 0 && inPitZone(s)) && !taken(x, z, 5) && !nearWays(x, z, 6) && (!last || (x - last[0]) * Math.cos(h) - (z - last[1]) * Math.sin(h) > 1.2 /* inside a sharp bend there is no room */); if (ok) L.push([x, z]); else end(); } end(); }
   for (const L of runs) line(L, 19, '#f00'); for (const L of runs) line(L, 11.5, '#0f0'); for (const L of cross) line(L, 13, '#0f0');
   for (const L of runs) line(L, .8, '#0ff', [4, 5]);
-  CITY.runs = runs; CITY.cross = cross; CITY.parks = parks; // streets.js sets things out along them
+  CITY.runs = runs; CITY.cross = cross; CITY.parks = parks; CITY.greens = greens; // streets.js sets things out along them
   const tex = new THREE.CanvasTexture(cv); tex.flipY = false; tex.anisotropy = 8; CITY.map.value = tex; CITY.box.value.set(x0, z0, size, size);
 }
 
