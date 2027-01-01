@@ -19,6 +19,19 @@ const LOOKS = {
   ledge(o) { // a shelf of rock that the road was cut around. Darker than the road, so you can see it coming
     o.strata(STONE.slate); o.stones(22, .8, STONE.slate); for (let i = 0; i < 16; i++) o.tuft(o.q() * o.len, o.edge(1.2) * .97, 0x6f7a3a, .3); },
   redrock(o) { o.strata(STONE.red); o.stones(14, .6, STONE.red); for (let i = 0; i < 6; i++) o.tuft(o.q() * o.len, o.edge(2.4) * 1.15, 0x8a7a40, .45); },
+  culvert(o) { // the road climbs over a drain: a stone headwall on each side, the pipe coming out of it and the water running away
+    LOOKS.hump(o); const x0 = o.len, stone = STONE.field;
+    for (const k of [-1, 1]) { const z = k * (o.w + .45);
+      for (let i = -4; i < 4; i++) { const x = x0 + i * .9 + .45, h = o.H(x, 0) + .35; o.bx(x, z, h / 2, .88, h, .45, { color: stone[(i + 4) % 4], rough: 1 }); o.bx(x, z, h + .08, .9, .18, .6, { color: 0xd8d4c8, rough: .9 }); }
+      o.rod([x0, z + k * .18, .7], [x0, z + k * .42, .7], .68, { color: 0x8d8a82, rough: .9 }, 14); o.rod([x0, z + k * .3, .7], [x0, z + k * .46, .7], .52, { color: 0x0b0b0c, rough: 1 }, 14);
+      const bank = (f, e) => [x0 + .4 * f + e * (.6 + 1.4 * f) * Math.sqrt(1 - f ** 4) + .3 * Math.sin(f * 11 + e * 2) * f, z + k * (.3 + 5.7 * f), .04]; // the water spreads out unevenly and ends in a rounded pool
+      for (let i = 0; i < 9; i++) { const a = bank(i / 9, -1), b = bank(i / 9, 1), c = bank((i + 1) / 9, 1), d = bank((i + 1) / 9, -1), m = { color: 0x33504c, rough: .08, metal: .35 }; if (k > 0) o.quad(a, b, c, d, m); else o.quad(d, c, b, a, m); }
+      for (let i = 0; i < 22; i++) o.tuft(x0 - 2.4 + o.q() * 5.6, z + k * (.8 + o.q() * 5), 0x5c7a2a, .45); } },
+  works(o) { // road works: the spoil from a trench, drain pipes waiting beside it and the cones round it
+    o.heap({ side: 2, tail: 1.6, col: n => mixc(0x6a4526, 0x9a7044, n) }); o.stones(20, .34, [0x5f4228, 0x8a8a86, 0xa8a49a]);
+    for (const [x, k, y] of [[3, 1.1, .5], [6.6, 1.5, .5], [10.4, 1, .5]]) o.loose(x, o.w + k, y, .8, .5, g => { g.cyl(.5, .5, 2.6, 14, { m: o.mt(x, o.w + k, y).multiply(new THREE.Matrix4().makeRotationZ(1.571)), color: 0xb9b6ae, rough: .95 }); for (const e of [-1.31, 1.31]) g.cyl(.36, .36, .03, 14, { m: o.mt(x + e, o.w + k, y).multiply(new THREE.Matrix4().makeRotationZ(1.571)), color: 0x17181a, rough: 1 }); });
+    o.loose(-2.5, o.w - .4, .6, .7, .1, g => { for (const e of [-.8, .8]) g.box(.08, 1, .5, { m: o.mt(-2.5, o.w - .4 + e, .5), color: 0x44474c, rough: .7 }); for (let i = 0; i < 6; i++) g.box(.1, .3, .34, { m: o.mt(-2.5, o.w - 1.25 + i * .34, .82), color: i % 2 ? 0xf2f2ee : 0xd8231c, rough: .6, glow: .12 }); }, 1);
+    for (const x of [-3.5, 1, 6, 11, 16]) o.cone(x, -o.w - .35); },
   hump(o) { // a rise in the road itself
     o.ribbon(o.road, z => o.r.d + z); for (let i = 0; i < 26; i++) o.tuft(o.q() * (o.len + o.back), (i % 2 ? 1 : -1) * (o.w - .4 - o.q() * .5), 0x6d8432, .3); },
   bluff(o) { // the bank of the lake, washed out underneath
