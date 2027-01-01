@@ -136,6 +136,7 @@ Object.assign(Game, {
   },
   // The Tidebreaker is at home in the wet. Rain fills its nitro slowly; puddles, mud and shallow water quickly. It leaves a wake you can see. Snow and ice are ordinary ground to it
   wetHome(c, dt) {
+    if (FLOATS[c.id] && TRACK === 'pass' && TRK.riverLine?.some(l => !l.wet)) for (const l of TRK.riverLine) if (!l.wet) this.riverRound(l); // at the start of the race, not in mid-fall
     if (c.id !== 'tide' || this.T.snow || c.air || c.lift || c.ride || c.roof || c.space || c.heli || c.skims || !c.way && c.h > .5 || c.d < -50 && this.onLake(c) /* the lake has its own: boating */) return;
     const deep = this.T.wet && c.patch > 0 || this.time - (c.wadeAt ?? -9) < .15 /* set by the side paths with water in them */ || this.spills?.some(w => w.t > 1.4 && w.t < SPILL - 2 && Math.abs(lapGap(c.s, w.s)) < w.L * .85);
     if (!deep && !this.T.wet || c.v < 8) return;
