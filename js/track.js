@@ -223,7 +223,7 @@ function infieldBank(G, add, grass, V, R, upd) { // the grassy bank round the in
   let p = [], uv = [], ix = [], k = 0; const n = prof.length, flush = () => { if (k > 1) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); q.setIndex(ix); q.computeVertexNormals(); add(q, grass); } p = []; uv = []; ix = []; k = 0; };
   for (let s = PIT.half; s <= 4000 - PIT.half; s += 5) {
     const L = BANK.lim(s);
-    const end = smooth(PIT.half, PIT.half + 40, foldS(s)); for (const [o, y] of prof) { TRK.pos(s, L + o, 0, V); const f = camp?.find(V.x, V.z), gap = f && f.u > 0 && f.u < camp.n ? smooth(camp.wide(f.u) + .8, camp.wide(f.u) + 11, Math.abs(f.x)) : 1 /* the camp road goes through it */, h = gap * (y + (o > -2 ? BANK.h * smooth(BANK.w, -2, o) : BANK.h)), rough = o < 9 && o > -18 ? Math.sin(s * .07 + o) * .12 : 0; p.push(V.x, -.63 + (h + rough * gap) * end, V.z); uv.push(L + o, s); }
+    const end = smooth(PIT.half, PIT.half + 40, foldS(s)); for (const [o, y] of prof) { TRK.pos(s, L + o, 0, V); const f = camp?.find(V.x, V.z), gap = f && f.u > 0 && f.u < camp.n ? smooth(camp.wide(f.u) + 3.5, camp.wide(f.u) + 13, Math.abs(f.x)) : 1 /* the camp road goes through it */, h = gap * (y + (o > -2 ? BANK.h * smooth(BANK.w, -2, o) : BANK.h)), rough = o < 9 && o > -18 ? Math.sin(s * .07 + o) * .12 : 0; p.push(V.x, -.63 + (h + rough * gap) * end, V.z); uv.push(L + o, s); }
     if (k++) for (let j = 0; j < n - 1; j++) { const a = (k - 2) * n + j, b = a + n; ix.push(a, b, a + 1, b, b + 1, a + 1); }
   } flush();
 }

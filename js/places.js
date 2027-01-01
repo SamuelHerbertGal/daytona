@@ -248,10 +248,11 @@ if (TRACK === 'eight') {
 if (TRACK === 'oval') {
   // the camp road: off the front stretch before the turn, over the grass bank, winding between the fans' motorhomes and out on to the back stretch
   { const road = (s, d) => TRK.pos(s, d, 0, new THREE.Vector3()), at = (x, z) => new THREE.Vector3(x, -.55, z); // where it crosses the bank there is a gap in it: see infieldBank
-    const P = [road(512, -2), road(545, -6), road(575, -14), at(590, -180), at(562, -232), at(518, -272), at(494, -320), at(518, -368), at(566, -406), at(596, -466), at(604, -540), at(580, -612), road(1470, -14), road(1510, -6), road(1545, -2)];
+    const P = [road(512, -2), road(545, -6), road(575, -14), at(594, -163), at(618, -215), at(621, -290), at(604, -368), at(608, -450), at(623, -525), at(605, -595), at(568, -635), road(1470, -14), road(1510, -6), road(1545, -2)];
     const open = (u, q) => { const W = WAYS.find(w => w.id === 'camp'), n = nearRoad(W.pos(u, q * (W.wide(u) + .5)), W.get(W.S, u), 6); return n.d > BANK.lim(n.s) - 1.5; }; // where the infield is open to drive on anyway, there is no fence and you simply drive off the camp road
-    place(new Way({ id: 'camp', name: 'Through the campsite', pay: 600, w: flare(4.8, 8, 80, 60), soft: 7, pts: Object.assign(P, { s0: 512, s1: 1545 }), edge: (u, q) => open(u, q) ? 'ground' : 'wall' }), (W, g, q) => {
-      Build.track(W, 2, W.n - 2, 0x8a7458, { rut: 0x66553f });
+    const lean = W => { const V = new THREE.Vector3(); W.J.forEach((j, i) => { if (j) W.J[i] = (TRK.pos(W.S[i], W.D[i] + 3.5, 0, V).y - TRK.pos(W.S[i], W.D[i] - 3.5, 0, V).y) / 7; }); }; // where it leaves and joins it leans as the ground under the lane itself does, not as the whole road
+    place(new Way({ id: 'camp', name: 'Through the campsite', pay: 600, loose: .0003, rub: 40 /* see wayStep: loose dirt takes a little speed, running along the fence or the grass verge a lot more */, w: flare(4.8, 8, 80, 60), soft: 7, pts: Object.assign(P, { s0: 512, s1: 1545 }), edge: (u, q) => open(u, q) ? 'ground' : 'wall' }), (W, g, q) => {
+      lean(W); Build.track(W, 2, W.n - 2, 0x8a7458, { rut: 0x66553f });
       for (const k of [-1, 1]) Build.fieldFence(W, g, k); Build.show(g);
     });
     const C = WAYS[WAYS.length - 1], V = new THREE.Vector3();
