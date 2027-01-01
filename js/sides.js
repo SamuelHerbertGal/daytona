@@ -140,11 +140,32 @@ function untame(W, seed, keep = []) {
   // how much higher its right side is than its left: mostly tipped towards the drop, then twisted the other way, never the same for long
   const lean = u => -.07 + .27 * Math.sin(u / 74 * TAU + p[1]) + .09 * Math.sin(u / 33 * TAU + p[2]);
   W.tilt = (u, n) => { const l = lean(u); return lerp(tilt ? tilt(u, n) : 0, l > 0 ? l * smooth(19.5, 25.5, Math.abs(D(u))) /* twisted the other way only well out, or the mountain comes up through it */ : l, free(u)); };
+  // no neat way on or off: where it meets the road a jagged spill of broken rock lies along the road's edge. It can be driven over anywhere, with a hop, and has one low dip at each end
+  const hw = TRK.W / 2, q = Math.sign(W.D.reduce((a, d) => a + (d || 0), 0)), at = u => q * D(u), dips = [], base = W.bump;
+  for (const [from, step] of [[0, 1], [W.n, -1]]) for (let u = from; u >= 0 && u <= W.n; u += step) if (at(u) > hw + 1) { dips.push(u + step * 4); break; }
+  const high = u => (.5 + .14 * Math.sin(u / 2.2 + p[0]) + .08 * Math.sin(u / 5.1 + p[2])) * smooth(8, 20, u) * smooth(W.n - 8, W.n - 20, u) * dips.reduce((k, c) => k * (1 - .9 * hump(u, c - 9, c + 9)), 1) * keep.reduce((k, [a, b]) => k * (1 - smooth(a - 6, a, u) * smooth(b + 6, b, u)), 1);
+  W.bump = (u, x) => { const e = q * (D(u) + x) - hw; return base(u, x) + (e > .2 && e < 3.6 ? high(u) * hump(e, .2, 3.6) * smooth(1.6, .2, Math.abs(x) - W.wide(u)) : 0); };
+  W.spill = { q, high, x: (u, e) => q * (hw + e) - D(u) };
   W.wild = 1;
 }
+// the broken bank of that spill, its stones, and pieces of the road's edge that have broken off into it
+function rockSpill(W, g, R) {
+  const { high, x } = W.spill, tones = [0x6a6159, 0x5d5650, 0x4e463e, 0x7d7268], inside = (u, v) => Math.abs(v) < W.wide(u) + .8, on = u => high(u) > .1 && inside(u, x(u, 1.6));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide }), col = new THREE.Color();
+  for (let a = 8, b; a < W.n - 8; a = b + 1) { // torn-up ground, every corner at its own height and shade
+    b = a; if (!on(a)) continue; while (b < W.n - 8 && on(b + 1)) b++; if (b - a < 3) continue; const nu = Math.round((b - a) / .8), nv = 7, K = [];
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { const u = a + (b - a) * i / nu, rim = !j || j === nv || !i || i === nu; K.push([u + (rim ? 0 : (R() - .5) * .5), rim ? (j ? 3.4 + R() * .9 : .05 + R() * .35) : .2 + 3.4 * j / nv + (R() - .5) * .35, rim ? -.03 : .02 + R() * R() * .3 * Math.min(1, high(u) * 2.4), R()]); }
+    const at = (i, j) => K[i * (nv + 1) + j];
+    Build.show(Build.grid(nu, nv, (i, j) => { const [u, e, up] = at(i, j), p = W.pos(u, x(u, e), up); return [p.x, p.y, p.z]; }, { col: (i, j) => col.setHex(tones[at(i, j)[3] * 4 | 0]) }), mat, { cast: true });
+  }
+  for (let u = 9; u < W.n - 9; u += 1.5 + R() * R() * 7) { const mid = .6 + R() * 2.8; for (let k = 2 + R() * 6 | 0; k > 0; k--) { const a = u + (R() - .5) * 2.2, e = Math.max(.25, mid + (R() - .5) * 1.8), v = x(a, e), h = high(a); if (h < .12 || !inside(a, v)) continue; const r = (.12 + R() * R() * .42) * Math.min(1, h * 2.4); Build.rock(g, W.pos(a, v, r * .1), r, tones[R() * 4 | 0], R, .7); } }
+  for (let u = 10; u < W.n - 10; u += .8 + R() * 2.4) { const e = -.15 + R() * 1.1, v = x(u, e), h = high(u); if (h < .12 || !inside(u, v)) continue; Build.rock(g, W.pos(u, v, .04), .3 + R() * .45, R() < .5 ? 0x45433f : 0x6b6963, R, .2); }
+}
+
 // what lies on such ground: patches of bare earth showing through, slabs of rock standing a little out of it and loose stones, all small enough to drive over. No track is painted on it
 function scree(W, g, seed) {
   const R = rng(seed), tones = [0x7d7268, 0x6a6159, 0x8c8075, 0x5d5650, 0x4e463e], soil = Build.soil(0x6f604f, 0x4c3f32);
+  rockSpill(W, g, rng(seed + 7));
   for (let u = 20; u < W.n - 30; u += 3.5 + R() * 5) { const x = (R() * 2 - 1) * (W.wide(u) - 2.2), L = 6 + R() * 11, w = 1.1 + R() * 2.4, off = R() * 6, S = Build.shift(W, x), m = Build.track(Object.assign(Object.create(S), { pos: (a, b, up, o) => S.pos(a, b + .9 * Math.sin(a * .45 + off), up + .01, o) }), u, u + L, 0x6f604f, { N: 5, w: a => w * Math.sin(clamp((a - u) / L, .04, .96) * Math.PI) * (1 + .3 * Math.sin(a * 1.7 + off)) }); m.material = soil; m.renderOrder = 1.5; }
   for (let u = 18; u < W.n - 22; u += .55 + R() * .8) { const x = (R() * 2 - 1) * (W.wide(u) - .3), r = .06 + R() * R() * .13; Build.rock(g, W.pos(u, x, r * .2), r, tones[R() * 5 | 0], R, .6); }
   for (let u = 30; u < W.n - 34; u += 5 + R() * 8) { const x = (R() * 2 - 1) * (W.wide(u) - 1.5); for (let k = 0; k < 4; k++) { const r = .3 + R() * .55, a = u + (R() - .5) * 2.6, b = x + (R() - .5) * 2.2; Build.rock(g, W.pos(a, b, -r * .08), r, tones[R() * 5 | 0], R, .24); } } // ledges of bare rock that break through
