@@ -106,11 +106,18 @@ Object.assign(Game, {
 
 if (TRACK === 'dirt') {
   // the creek: down the bank, along the water and up the other side, while the road goes round
-  place(new Way({ id: 'creek', shapes: 1, name: 'Through the creek', pay: 500, w: flare(4.6, 8), soft: 8, carve: 13, pts: path([[564, -1], [596, -4.5], [628, -13, -.4], [660, -25, -3.6], [698, -30, -5.4], [736, -26, -4.6], [768, -18, -1.6], [800, -8.5], [830, -4]]) }), (W, g, q) => {
-    untame(W, 71); Build.land(W, { R: 25, rough: 1.4 }); scree(W, g, 72, FARM_EARTH); /* a creek bed, not a lane: no track on it, and the water lies level over its humps and hollows */ const wet = u => smooth(82, 96, u) * smooth(W.n - 82, W.n - 96, u);
-    Build.water(W, 78, W.n - 78, 4.4, W.pos(W.n / 2, 0).y + .32);
+  const reach = u => smooth(66, 88, u) * smooth(172, 140, u); // where the creek bed is laid level for its water
+  const laid = W => { const Y = W.Y, mid = Y[W.n >> 1]; for (let i = 0; i <= W.n; i++) Y[i] = lerp(Y[i], mid, reach(i)); W.G = Y.map((_, i) => (Y[Math.min(W.n, i + 2)] - Y[Math.max(0, i - 2)]) / (Math.min(W.n, i + 2) - Math.max(0, i - 2))); return W; };
+  place(laid(new Way({ id: 'creek', shapes: 1, name: 'Through the creek', pay: 500, w: flare(4.6, 8), soft: 8, carve: 13, pts: path([[564, -1], [596, -4.5], [628, -13, -.4], [660, -25, -3.6], [698, -30, -5.4], [736, -26, -4.6], [768, -18, -1.6], [800, -8.5], [830, -4]]) })), (W, g, q) => {
+    untame(W, 71);
+    // a long reach of real water at the bottom: the bed lies level just under the surface and comes up gently at both ends
+    const L = W.pos(W.n / 2, 0).y + .32, own = W.bump, tilt = W.tilt; W.tilt = (u, n) => tilt(u, n) * (1 - .85 * reach(u));
+    W.bump = (u, x) => { const y = own(u, x), k = smooth(78, 92, u) * smooth(150, 138, u) * smooth(7.6, 4.8, Math.abs(x)); return k ? lerp(y, L - .24 + .07 * Math.sin(u / 2.3 + x * .8) - W.get(W.Y, u) - x * W.lean(u), k) : y; };
+    Build.land(W, { R: 25, rough: 1.4 }); scree(W, g, 72, FARM_EARTH); /* a creek bed, not a lane: no track on it, and the water lies level over it */
+    Build.water(W, 80, 156, 4.6, L);
     for (let i = 0; i < 90; i++) { const u = lerp(40, W.n - 40, q()), x = (q() < .5 ? -1 : 1) * (W.wide(u) + .7 + q() * q() * 7), c = W.pos(u, x), r = .18 + q() * q() * .8; if (Math.abs(nearRoad(c, W.get(W.S, u)).d) < TRK.W / 2 + 4) continue; c.y += (Math.abs(x) - W.wide(u)) * .12; Build.rock(g, c, r, [0x8a8378, 0x6f685e, 0x9a9284, 0x7a7266][q() * 4 | 0], q, .7); if (i % 2) Build.grass(g, W.pos(u + q() * 3, x * 1.1, (Math.abs(x) - W.wide(u)) * .15), 0x5c7030, .5 + q() * .6, q); } Build.fieldFence(W, g, -1); Build.nose(W, g, q, 'hay'); Build.show(g);
-    W.step = (c, dt, G) => { const w = wet(c.way.u); if (!c.way.up && W.pos(c.way.u, c.way.x).y < W.pos(W.n / 2, 0).y + .37) c.wadeAt = G.time; /* only where the water really lies over the ground */ if (w > .4 && c.v > 8) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(c.way.u - 1, c.way.x + (i - 1) * .9, .2, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.6, [.72, .8, .82], .5, 14); };
+    // only where the car really is in it: a splash going in, spray behind, and it holds back every car but the one made for it
+    W.step = (c, dt, G) => { const u = c.way.u, x = c.way.x, wet = !c.way.up && u > 80 && u < 156 && Math.abs(x) < 5 && W.pos(u, x).y < L - .05; if (wet && !c.creek && c.v > 10 && c.me) Snd.noise(1400, 250, .45, Math.min(.5, c.v / 90)); c.creek = wet; if (!wet) return; c.wadeAt = G.time; if (c.id !== 'tide') c.v -= c.v * .12 * dt; if (c.v > 8) for (let i = 0; i < 3; i++) G.fx.p(0, W.pos(u - 1, x + (i - 1) * .9, .3, G.v[0]), { x: c.vel.x * .35 + (Math.random() - .5) * 8, y: 2 + Math.random() * 5 * Math.min(1, c.v / 50), z: c.vel.z * .35 + (Math.random() - .5) * 8 }, .7, .3, 1.6, [.72, .8, .82], .5, 14); };
   });
   // the old railway: up its bank, and off the end of what is left of the bridge
   place(new Way({ id: 'rail', name: 'End of the line', pay: 800, shapes: 1, w: flare(3.4, 7, 60, 0), soft: 9, end: 'jump', hop: 2.5, edge: (u, q) => u < 84 ? 'wall' : 'lip', pts: path([[2790, 2], [2826, 5.5], [2856, 12.5, .5], [2884, 20, 2.8], [2914, 26.5, 5], [2946, 29.5, 6], [2978, 27.5, 6.2], [3006, 21, 6.5]]) }), (W, g, q) => {
