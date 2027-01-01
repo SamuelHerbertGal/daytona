@@ -371,6 +371,16 @@ const ROADSIDE = {
     // the rows of shop roofs are one long drive: wherever a house is missing (bends, odd corners) one stands that follows the road, and a footbridge takes you over each side street
     { const Q = rng(2020), IN = hw + 7, OUT = IN + 20, slab = (s0, s1, da, db, y0, y1) => { const b = new THREE.BoxGeometry(1, 1, 1), p = b.attributes.position; for (let i = 0; i < p.count; i++) { TRK.pos(p.getX(i) < 0 ? s0 : s1, (p.getZ(i) < 0) === (da < db) ? da : db, 0, V); p.setXYZ(i, V.x, p.getY(i) < 0 ? y0 : y1, V.z); } b.computeVertexNormals(); return b; };
       const free = (s, d, h) => { TRK.pos(s, d, 0, V); return away(V.x, V.z) > Math.abs(d) - 2 && (!nearWays(V.x, V.z, 1) || TRK.ways.every(W => { const f = W.find(V.x, V.z); return f.u <= -1 || f.u >= W.n + 1 || Math.abs(f.x) >= W.wide(clamp(f.u, 0, W.n)) + 1 || W.id === 'under' && f.u > W.r0 && f.u < W.r1; }) /* the car park's tunnel is below the ground: a house stands over it */) && !TRK.solids.some(b => { const X = V.x - b.x, Z = V.z - b.z; return b.top > h + .5 && Math.abs(X * b.c - Z * b.s) < b.w && Math.abs(X * b.s + Z * b.c) < b.l; }); };
+      // one house of such a row (or a footbridge): from s0 to s1, from inner to OUT metres beside the road on side q, its roof h high
+      const roofHouse = (q, s0, s1, inner, h, tone, street) => { const l = s1 - s0, mid = (s0 + s1) / 2, tar = [0x55575b, 0x7d776c, 0x6a625a, 0x8c8a84][tone], put = (da, db, y0, y1, c, o = {}, e0 = s0, e1 = s1) => g.add(slab(e0, e1, q * da, q * db, y0, y1), { color: c, rough: .9, ...o });
+        TRK.pads.push({ s: s0, len: .001, flat: l, d: q * (inner + OUT) / 2, w: OUT - inner, hgt: h + .04, roof: 1, perch: 1 });
+        TRK.pos(mid, q * (inner + OUT) / 2, 0, V); o.solid(V.x, V.z, TRK.head(mid), l * (1 + Math.abs(TRK.k(mid)) * OUT), OUT - inner, h - .1, street ? { low: h - .7 } : {});
+        if (street) { put(inner, OUT, h - .45, h, 0x8a8d90); for (const d of [inner + .2, (inner + OUT) / 2, OUT - .8]) put(d, d + .6, h - 1.05, h - .45, 0x4a5058, { metal: .5, rough: .5 }); for (const d of [inner, OUT - .35]) put(d, d + .35, h - .02, h + .025, 0xe4e4de); }
+        else { const m = slab(s0, s1, q * inner, q * OUT, -.1, h), uv = m.attributes.uv, W = OUT - inner; for (let i = 0; i < uv.count; i++) { const roof = i >= 8 && i < 16, e = i >= 16 ? l : W; uv.setXY(i, roof ? .02 : uv.getX(i) * e / 16, roof ? .02 : uv.getY(i) * h / 32); } B[tone].push(m);
+          put(inner + .1, OUT - .1, h - .02, h + .02, tar); put(inner + .2, OUT - .3, h, h + .06, tar - 0x121212, {}, s0, s0 + .14);
+          put(inner - .06, inner, .3, 2.9, 0xffe2b0, { glow: .28 }, s0 + .5, s1 - .5); put(inner - .9, inner, 3.4, 3.65, [0xb0231c, 0x1c5a8a, 0x2a6a3a, 0xc88a1a][tone], { rough: .8 }); }
+        put(OUT - .5, OUT - .1, h, h + .7, 0x7c746a); // the low wall at the back
+      };
       for (const q of [-1, 1]) { const row = TRK.pads.filter(p => p.shop && Math.sign(p.d) === q).sort((a, b) => a.s - b.s); row.forEach((a, i) => {
         const b = row[(i + 1) % row.length], from = a.s + a.flat, gap = (b.s - from + LEN * 2) % LEN; if (gap < .3 || gap > LEN / 2) return;
         const cuts = [0, gap]; for (const x of RD.streets) { const g = (x - from + LEN * 2) % LEN; for (const e of [g - 9, g + 9]) if (e > 0 && e < gap) cuts.push(e); } cuts.sort((m, n) => m - n);
@@ -385,17 +395,10 @@ const ROADSIDE = {
           L.push({ l, s0, s1, mid, street, inner, tone, h: low, ok });
         } }
         for (let i = 1; i < L.length; i++) L[i].h = Math.max(L[i].h, L[i - 1].h - .6); for (let i = L.length - 2; i >= 0; i--) L[i].h = Math.max(L[i].h, L[i + 1].h - .6); // up to it and down again in steps
-        for (const { l, s0, s1, mid, street, inner, tone, h, ok } of L) { if (!ok) continue;
-          const tar = [0x55575b, 0x7d776c, 0x6a625a, 0x8c8a84][tone], put = (da, db, y0, y1, c, o = {}, e0 = s0, e1 = s1) => g.add(slab(e0, e1, q * da, q * db, y0, y1), { color: c, rough: .9, ...o });
-          TRK.pads.push({ s: s0, len: .001, flat: l, d: q * (inner + OUT) / 2, w: OUT - inner, hgt: h + .04, roof: 1, perch: 1 });
-          TRK.pos(mid, q * (inner + OUT) / 2, 0, V); o.solid(V.x, V.z, TRK.head(mid), l * (1 + Math.abs(TRK.k(mid)) * OUT), OUT - inner, h - .1, street ? { low: h - .7 } : {});
-          if (street) { put(inner, OUT, h - .45, h, 0x8a8d90); for (const d of [inner + .2, (inner + OUT) / 2, OUT - .8]) put(d, d + .6, h - 1.05, h - .45, 0x4a5058, { metal: .5, rough: .5 }); for (const d of [inner, OUT - .35]) put(d, d + .35, h - .02, h + .025, 0xe4e4de); }
-          else { const m = slab(s0, s1, q * inner, q * OUT, -.1, h), uv = m.attributes.uv, W = OUT - inner; for (let i = 0; i < uv.count; i++) { const roof = i >= 8 && i < 16, e = i >= 16 ? l : W; uv.setXY(i, roof ? .02 : uv.getX(i) * e / 16, roof ? .02 : uv.getY(i) * h / 32); } B[tone].push(m);
-            put(inner + .1, OUT - .1, h - .02, h + .02, tar); put(inner + .2, OUT - .3, h, h + .06, tar - 0x121212, {}, s0, s0 + .14);
-            put(inner - .06, inner, .3, 2.9, 0xffe2b0, { glow: .28 }, s0 + .5, s1 - .5); put(inner - .9, inner, 3.4, 3.65, [0xb0231c, 0x1c5a8a, 0x2a6a3a, 0xc88a1a][tone], { rough: .8 }); }
-          put(OUT - .5, OUT - .1, h, h + .7, 0x7c746a); // the low wall at the back
-        }
+        for (const { s0, s1, street, inner, tone, h, ok } of L) if (ok) roofHouse(q, s0, s1, inner, h, tone, street);
       }); }
+      // past the garage the roofs go on, behind the pit lane where it joins the road again: from the garage roof up in small steps to the shops
+      [5.08, 5.5, 5.95, 6.4, 6.85].forEach((h, i) => roofHouse(1, 2700 + i * 16.2, 2700 + (i + 1) * 16.2, IN + 7, h, (i + 1) % 4));
     }
     { const Q = rng(3030), corner = 30; // the closing row: side by side with no gap, the fronts a little in and out
       for (const [ax, az, dx, dz, len, rot] of [[X0, Z0, 1, 0, X1 - X0, 0], [X0, Z1, 1, 0, X1 - X0, 0], [X0, Z0, 0, 1, Z1 - Z0, Math.PI / 2], [X1, Z0, 0, 1, Z1 - Z0, Math.PI / 2]]) {
