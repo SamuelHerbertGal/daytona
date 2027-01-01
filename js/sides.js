@@ -530,3 +530,28 @@ if (TRACK === 'pass') for (const o of [
     Build.crows(W, [[0, -2], [1.5, 1.4], [3, 3], [4.5, -.4]].map(([s, x]) => [U(o.crows + s), x])); Build.coins(W, o.coins.map(([s, x, m = 0]) => [U(s) + m, x])); Build.show(g); Build.show(blades, null, { cast: false });
   });
 }
+// the old bridge: a long timber bridge from the far bank over the river, climbing to meet the first herders' track. A car that flies right across the valley drives home over it (change 18)
+if (TRACK === 'pass') {
+  const W = new Way({ id: 'ford', side: 1, calm: 1, name: 'The old bridge', enter: false, climb: 1, ford: 1, far: 340, w: u => lerp(9, 5, smooth(20, 90, u)), soft: 10, pts: path([[3040, 318, -130.9], [3092, 308, -133.8], [3130, 282, -135], [3153, 240, -125], [3170, 195, -109], [3186, 152, -90], [3208, 104, -72.5]]) });
+  W.step = (c, dt, G, w) => {
+    const C = WAYS.find(v => v.id === 'climb'), at = W.pos(w.u, w.x, 0, new THREE.Vector3()), a = W.head(w.u) - c.psi;
+    if (w.u > W.n - 8 && c.v > 0) { const f = C.find(at.x, at.z), cd = G.cd, dx = f.x - w.x; G.onTo(c, C, f.u, f.x, a); if (cd != null && G.P === c) G.cd = cd + dx; } // the far end: it runs on as the herders' track
+    else if (w.u < 1 && c.v <= 0) { c.way = null; G.release(c, { at, v: 0, vy: 0, g: 24 }); c.lift.a = c.lift.a0 = a; } // backed off its foot: on to the ground, where you were
+  };
+  place(W, (W, g) => {
+    // a handrail on both sides, from where the bridge leaves the ground behind. It is solid
+    for (let u = 12; u < W.n - 30; u += 4) for (const k of [-1, 1]) { const x = v => k * (W.wide(v) + .3), a = W.pos(u, x(u), 0), b = W.pos(u + 4, x(u + 4), 0), up = v => new THREE.Vector3(v.x, v.y + .95, v.z), h = Math.atan2(-(b.z - a.z), b.x - a.x); Build.rod(g, a.clone().setY(a.y - .3), up(a), .11, { color: 0x4e3a28, rough: 1 }); Build.rod(g, up(a), up(b), .09, { color: 0x6a4e34, rough: 1 }); TRK.solids.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, c: Math.cos(h), s: Math.sin(h), w: 2.1, l: .25, top: (a.y + b.y) / 2 + 2.2, low: Math.min(a.y, b.y) - .6 }); }
+    const n = W.n, q = rng(47), wood = { color: 0x6a4e34, rough: 1 }, dark = { color: 0x4e3a28, rough: 1 }, cols = [0x2a5ad8, 0xf4f2ea, 0xd8281e, 0x2a9a4a, 0xf2c21a];
+    for (let u = .6; u < n; u += 1.25) Build.box(g, W, u, (q() - .5) * .25, -.11, 1.12, .2, W.wide(u) * 2 + .6, { color: [0x8a6a46, 0x7c5e3e, 0x947452][q() * 3 | 0], rough: 1, yaw: (q() - .5) * .03, pitch: Math.atan(W.get(W.G, u)) });
+    for (let u = 0; u < n - 3; u += 3) for (const k of [-1, 1]) Build.rod(g, W.pos(u, k * (W.wide(u) + .25), .12), W.pos(u + 3, k * (W.wide(u + 3) + .25), .12), .17, dark); // the logs along its two edges, low enough to drive over
+    // trestles: two posts down to the ground or into the river, braced where they are tall. They are solid
+    for (let u = 12; u < n - 6; u += 14) {
+      const feet = []; for (const k of [-1, 1]) { const p = W.pos(u, k * (W.wide(u) - .4), -.3), y = Math.min(p.y, Build.ground(p)) - 1.5, h = p.y - y; if (h < 2.2) continue; Build.rod(g, new THREE.Vector3(p.x, y, p.z), p, .34, wood); feet.push([p, Math.max(y + 2, p.y - 9)]); TRK.solids.push({ x: p.x, z: p.z, c: 1, s: 0, w: .45, l: .45, top: p.y - .6 }); }
+      if (feet.length === 2) { const [[a, ya], [b, yb]] = feet; Build.rod(g, a.clone().setY(a.y - .25), b.clone().setY(b.y - .25), .24, dark); if (a.y - ya > 3) { Build.rod(g, a.clone().setY(ya), b.clone().setY(b.y - .6), .13, dark); Build.rod(g, b.clone().setY(yb), a.clone().setY(a.y - .6), .13, dark); } }
+    }
+    // at the foot: tall poles with prayer flags strung between them, to be seen from far off along the bank
+    { const u = 5, A = W.pos(u, -W.wide(u) - 1), B = W.pos(u, W.wide(u) + 1); for (const p of [A, B]) { Build.rod(g, p.clone().setY(p.y - 1), p.clone().setY(p.y + 9.4), .16, wood); TRK.solids.push({ x: p.x, z: p.z, c: 1, s: 0, w: .3, l: .3, top: p.y + 9.4 }); for (let i = 0; i < 4; i++) Build.rock(g, p.clone().setY(p.y + i * .5), .9 - i * .16, i % 2 ? 0xd8d3c6 : 0x7d7268, q, .65); }
+      const a = A.clone().setY(A.y + 9.2), b = B.clone().setY(B.y + 9.2), yaw = Math.atan2(-(b.z - a.z), b.x - a.x), N = 36; let old = a; for (let i = 1; i <= N; i++) { const t = i / N, p = a.clone().lerp(b, t); p.y -= 7 * t * (1 - t); Build.rod(g, old, p, .03, { color: 0xb09a6c, rough: 1, seg: 4 }); g.box(.62, .8, .03, { m: new THREE.Matrix4().makeRotationY(yaw).setPosition((old.x + p.x) / 2, (old.y + p.y) / 2 - .45, (old.z + p.z) / 2), color: cols[i % 5], rough: .9 }); old = p; } }
+    Build.show(g);
+  });
+}
