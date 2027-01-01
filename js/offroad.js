@@ -6,6 +6,7 @@ const RISE = TRACK !== 'oval' ? null : { s0: 3036, s1: 3452, w: 4.6, d: s => ler
 // how much of the ramp you are on: at its foot the banked road comes up to the ramp, so the car first climbs the bank and then levels out
 const onRise = (c, dt = 0) => { const at = TRK.wrap(c.s), to = at > 3238 ? 1 : smooth(8.9, 10.9, c.d), k = c.riseK ?? 1; return c.riseK = k + clamp(to - k, -5 * dt, 5 * dt); };
 const TENT = { d: 77, y: 9 };
+if (!ROAD) Object.assign(window, { TRAILS: [], TRAILY: () => 0 }); // the speedway and the figure-8 have no such ground (roads.js is not loaded there)
 const besideC = c => ROAD && TRAILS.length ? trailIn(TRK.wrap(c.s), Math.sign(c.d)) : null;
 
 Object.assign(Game, {
