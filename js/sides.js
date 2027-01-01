@@ -282,9 +282,9 @@ function roughGround(W, side, seed, deep, keep, streamAt, yard) {
 const slantBanks = (u, d, p) => { const crest = a => (.5 + .5 * Math.sin(a)) ** 2; return 1.15 * (.65 + .35 * Math.sin(u / 53 + p[1])) * crest((u / 37 + d / 13) * TAU + p[0]) + .36 * crest((u / 17 - d / 19) * TAU + p[2]); };
 // open fields are not level: old banks and furrows lie slantwise across them, so a car out there leans one way and then the other. Only raised above the ground that is there, and drawn
 // with the ground's own material, so it is the land itself. gone = [[from, to], ...] stretches that stay flat (jumps, things that stand there, water)
-function fieldSwell(W, side, seed, from, out, gone) {
+function fieldSwell(W, side, seed, from, out, gone, shape /* (u, d) => height, instead of the slanting banks */) {
   const R = rng(seed), p = [R(), R(), R()].map(v => v * TAU);
-  const height = (u, d) => { let k = smooth(from, from + 3.5, d) * smooth(out(u) - 1.2, out(u) - 5, d) * smooth(70, 95, u) * smooth(W.n - 120, W.n - 150, u); for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, u) * smooth(b + 12, b, u); return k && k * slantBanks(u, d, p); };
+  const height = shape || ((u, d) => { let k = smooth(from, from + 3.5, d) * smooth(out(u) - 1.2, out(u) - 5, d) * smooth(70, 95, u) * smooth(W.n - 120, W.n - 150, u); for (const [a, b] of gone) if (k) k *= 1 - smooth(a - 12, a, u) * smooth(b + 12, b, u); return k && k * slantBanks(u, d, p); });
   const base = W.bump; W.bump = (u, x) => base(u, x) + height(u, side * (W.get(W.D, u) + x));
   return () => { // in pieces along the field, so that what is far behind is not drawn
     const mat = landMaterial(), V = new THREE.Vector3(), DD = 1.2, DU = 2;
@@ -371,6 +371,47 @@ if (TRACK === 'dirt' || TRACK === 'highway') {
       if (farm) farm(W, g, q);
       swell();
       Build.show(g);
+    });
+  }
+  // the desert after the dry river: the freight train's line, and dunes beyond it, out to a broken ledge of red rock. Their crests lie slantwise and wander, long on the side you climb and short on the side you drop off
+  if (!DIRT) {
+    // how far out it goes: where the red hills come in close, to their foot (measured on the land: [s, metres from the middle of the road])
+    const HILL = [[11825, 35], [12000, 36], [12120, 50], [12360, 50], [12480, 39], [12600, 34], [12960, 34], [13080, 38], [13260, 50], [14040, 50], [14160, 39], [14340, 40], [14460, 44], [14645, 52]];
+    const hill = s => { let i = 1; while (i < HILL.length - 1 && HILL[i][0] < s) i++; const [a, x] = HILL[i - 1], [b, y] = HILL[i]; return lerp(x, y, clamp((s - a) / (b - a), 0, 1)); };
+    const W = openGround('dunes', 1, 11825, 14645, s => Math.min(hill(s), 45 + 3 * Math.sin(s / 61) + 2 * Math.sin(s / 23 + 1))); W.carve = 0;
+    const crest = v => { const p = v - Math.floor(v); return p < .7 ? smooth(0, .7, p) : smooth(1, .7, p); }, far = u => W.get(W.D, u) + W.wide(u) /* metres out to the rock */;
+    const line = d => smooth(17.2, 18.7, d) * smooth(25, 23.3, d) /* on the bed of the railway */;
+    const dune = (u, d) => { const k = smooth(24.5, 29, d) * smooth(60, 100, u) * smooth(W.n - 110, W.n - 160, u); return k && k * ((1.25 + .75 * Math.sin(u / 97 + d / 17)) * crest((u + d * 1.6 + 9 * Math.sin(d / 9 + u / 47)) / 41) + (.3 + .15 * Math.sin(u / 31)) * crest((u - d * 2.1 + 5 * Math.sin(u / 19)) / 17)); };
+    const height = (u, d) => dune(u, d) + 1.1 * smooth(far(u) - 6, far(u), d) * smooth(26, 31, far(u)); /* sand has drifted up against the rock */
+    W.bump = (u, x) => { const d = W.get(W.D, u) + x; return lerp(-.6 * clamp((d - edge - .2) / 3.8, 0, 1), .18, line(d)) + height(u, d); };
+    const swell = fieldSwell(W, 1, 0, edge, u => far(u) + 1.5, [], height);
+    { let u = 0; while (u < W.n && W.S[u] < 11902) u++; W.posts = [{ u, d: 30, r: .35, l: .35, h: 11 }]; } // the near leg of the billboard that stands out here
+    place(W, (W, g, q) => {
+      const make = f => { const k = new Geo(); f(k); return k.build(); }, at = (u, d) => d - W.get(W.D, u), dry = { color: 0x8a6a40, rough: 1 }, green = { color: 0x4a6a32, rough: .95 }, bone = { color: 0xe4dcc4, rough: .8 };
+      const weed = make(k => { for (let i = 0; i < 16; i++) k.add(new THREE.TorusGeometry(.34 + q() * .16, .014, 4, 11, 3.5 + q() * 2.6), { rot: [q() * 3.1, q() * 3.1, q() * 3.1], ...dry }); });
+      const trunk = make(k => k.cyl(.26, .3, 1.1, 9, green)), top = make(k => { k.cyl(.23, .26, .9, 9, green); k.add(new THREE.SphereGeometry(.23, 9, 6), { at: [0, .45, 0], ...green }); }), arm = make(k => { k.cyl(.15, .15, .55, 8, { rot: [0, 0, Math.PI / 2], ...green }); k.cyl(.13, .15, .75, 8, { at: [.27, .36, 0], ...green }); k.add(new THREE.SphereGeometry(.13, 8, 5), { at: [.27, .74, 0], ...green }); });
+      const skull = make(k => { k.add(new THREE.SphereGeometry(.26, 10, 8), { scale: [1, .8, .9], ...bone }); k.cyl(.09, .16, .4, 8, { at: [0, -.06, .3], rot: [1.5, 0, 0], ...bone }); for (const s of [-1, 1]) { k.cyl(.035, .07, .45, 6, { at: [s * .36, .1, -.02], rot: [0, 0, -s * 1.25], ...bone }); k.add(new THREE.SphereGeometry(.07, 6, 5), { at: [s * .11, .03, .2], color: 0x2a2018, rough: 1 }); } }), rib = make(k => k.add(new THREE.TorusGeometry(.55, .045, 5, 12, Math.PI), bone));
+      for (let u = 130, i = 0; u < W.n - 150; u += 70 + q() * 50, i++) { // something every second or two, each time something else
+        const d = lerp(27, far(u) - 4, q()), x = at(u, d), kind = i % 5;
+        if (kind === 0) for (let j = 0; j < 3; j++) Build.smash(W, { u: u + j * 5, x: at(u + j * 5, d + (q() - .5) * 7), l: .6, w: 1, h: 1, name: 'Tumbleweed', pay: 50, dust: [.6, .45, .25] }, [[weed, 0, 0, .45, null, .35]]);
+        else if (kind === 1) { Build.crows(W, [0, 1, 2, 3, 4].map(j => [u + j * 1.4 + q(), at(u, d + (q() - .5) * 6)])); Build.coins(W, [0, 1, 2].map(j => [u + 22 + j * 12, at(u + 22 + j * 12, far(u) - 5)])); }
+        else if (kind === 2) Build.smash(W, { u, x, l: .6, w: 1.4, h: 2.2, name: 'Prickly', pay: 50, dust: [.4, .55, .25] }, [[trunk, 0, 0, .55, null, .28], [top, 0, 0, 1.55, null, .24], [arm, 0, .42, 1.05, [0, -Math.PI / 2, 0], .16], [arm, 0, -.42, 1.35, [0, Math.PI / 2, 0], .16]]);
+        else if (kind === 3) Build.smash(W, { u, x, l: 1.4, w: 1.4, h: .9, name: 'Old bones', pay: 50, dust: [.85, .8, .68] }, [[skull, -1.2, 0, .25, [0, q() * 3, 0], .2], [rib, 0, 0, .05, null, .06], [rib, .45, .03, .05, null, .06], [rib, .9, -.02, .02, null, .06]]);
+        else Build.coins(W, [0, 1, 2].map(j => [u + j * 12, at(u + j * 12, d)]));
+      }
+      // the ledge: broken red rock, higher in some places than others. It runs down to nothing where it comes in to the road
+      const rock = [0xa65434, 0x9a4a2c, 0x8a3e26, 0xb0603a], h = u => (1.7 + .6 * Math.sin(u / 29) + .35 * Math.sin(u / 7.3 + 2)) * smooth(edge + 2, edge + 4, far(u)) * (1 - smooth(13, 14.5, far(u)) * smooth(25, 23.5, far(u))) /* it breaks off where the railway goes through */;
+      let u0 = 0, u1 = W.n; while (u0 < W.n && far(u0) < edge + 2.5) u0++; while (u1 > u0 && far(u1) < edge + 2.5) u1--;
+      for (let a = u0; a < u1; a += 140) Build.cliff(W, a, Math.min(u1, a + 140), u => { const w = W.wide(u) + .5, k = h(u), z = 4 * Math.max(0, .45 - k) /* where it breaks off it goes under the ground, so nothing lies across the sleepers */; return [[w, -.8 - z], [w + .35, .65 * k - z], [w + 1.3, k - z], [w + 2.8, .8 * k - z], [w + 3.8, -1.6 - z]]; }, rock, { rough: .9 });
+      for (let i = 0; i < W.n * .16; i++) { const u = u0 + q() * (u1 - u0), d = far(u) - .2 - q() * q() * 9, r = .14 + q() * q() * .36; if (d > edge + 4 && Math.abs(d - 21) > 3) Build.rock(g, W.pos(u, at(u, d), .02), r, rock[q() * 4 | 0], q, .7); } // stones that have come off it
+      for (let i = 0; i < W.n * .3; i++) { const u = 20 + q() * (W.n - 40), d = edge + 3 + q() * (far(u) - edge - 4); if (d > edge + 2.5 && Math.abs(d - 21) > 3.2) Build.grass(g, W.pos(u, at(u, d), -.05), [0x9a8448, 0x8a7a40, 0xb09a5c][i % 3], .25 + q() * .35, q); }
+      swell();
+      Build.show(g);
+      W.step = (c, dt, G, w) => {
+        easeRound(W, c, dt, G, w);
+        // the freight train is solid: drive into its side and you are shouldered off it, unhurt. It is as long as its roof (see trainStep in roofs.js)
+        const T = trainPad; if (T.v && (w.up || 0) < 3.3) { const on = lapGap(c.s, T.s), lat = W.get(W.D, w.u) + w.x - TRAIN.d, need = 1.65 + c.wid / 2 + .1 - Math.abs(lat); if (need > 0 && on > -c.len / 2 - Math.max(0, c.v - T.v) * .4 && on < T.flat + c.len / 2 + Math.max(0, T.v - c.v) * .4) { w.x += (Math.sign(lat) || -1) * Math.min(need, 16 * dt); G.follow(c); } }
+        if (w.up || c.v < 8 || W.get(W.D, w.u) + w.x < edge + 1.5) return; for (let i = 0; i < 2; i++) G.fx.p(0, W.pos(w.u - 2, w.x + (i - .5) * 1.4, .2, G.v[0]), { x: c.vel.x * .3 + (Math.random() - .5) * 6, y: 1 + Math.random() * 4 * Math.min(1, c.v / 50), z: c.vel.z * .3 + (Math.random() - .5) * 6 }, .9, .5, 2.4, [.66, .48, .3], .45, 5); };
     });
   }
   if (DIRT) {
